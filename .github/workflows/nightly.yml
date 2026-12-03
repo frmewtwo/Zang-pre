@@ -1,4 +1,4 @@
-name: Nightly debug build
+name: Nightly ARM64 release build
 
 on:
   schedule:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: nightly-debug
+  group: nightly-arm64
   cancel-in-progress: true
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -33,21 +33,139 @@ jobs:
           channel: stable
           cache: true
 
+      # Release builds must be signed, and the nightly is only updatable if every
+      # nightly uses the SAME key. A fresh debug keystore per run (the old
+      # behaviour) breaks install-over-previous-nightly with a signature mismatch.
+      - name: Configure Nightly signing
+        env:
+          NIGHTLY_KEYSTORE_BASE64: ${{ secrets.NIGHTLY_KEYSTORE_BASE64 }}
+          NIGHTLY_KEYSTORE_PASSWORD: ${{ secrets.NIGHTLY_KEYSTORE_PASSWORD }}
+          NIGHTLY_KEY_ALIAS: ${{ secrets.NIGHTLY_KEY_ALIAS }}
+          NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$NIGHTLY_KEYSTORE_BASE64" ] || missing="$missing NIGHTLY_KEYSTORE_BASE64"
+          [ -n "$NIGHTLY_KEYSTORE_PASSWORD" ] || missing="$missing NIGHTLY_KEYSTORE_PASSWORD"
+          [ -n "$NIGHTLY_KEY_ALIAS" ] || missing="$missing NIGHTLY_KEY_ALIAS"
+          [ -n "$NIGHTLY_KEY_PASSWORD" ] || missing="$missing NIGHTLY_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing nightly signing secrets:$missing. Add them in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/zangetsu-nightly.jks"
+          printf '%s' "$NIGHTLY_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+
+          # Fail here, not at install time, if the alias/password do not match.
+          keytool -list -alias "$NIGHTLY_KEY_ALIAS" -keystore "$KEYSTORE" \
+            -storepass "$NIGHTLY_KEYSTORE_PASSWORD" > /dev/null
+
+          # Backslash is the only character Java properties treats specially
+          # inside a value, so double it. Never echo the values.
+          esc() { printf '%s' "${1//\\/\\\\}"; }
+          {
+            printf 'storePassword=%s\n' "$(esc "$NIGHTLY_KEYSTORE_PASSWORD")"
+            printf 'keyPassword=%s\n' "$(esc "$NIGHTLY_KEY_PASSWORD")"
+            printf 'keyAlias=%s\n' "$(esc "$NIGHTLY_KEY_ALIAS")"
+            printf 'storeFile=%s\n' "$KEYSTORE"
+          } > android/key.properties
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build debug APK
+      - name: Build release APK (arm64 only)
         # The proprietary Discord SDK is gitignored, so CI builds without it.
         # ZANGETSU_NIGHTLY gives it its own package (.nightly) + launcher name
         # so it installs alongside release instead of "updating" it.
         env:
           ZANGETSU_NO_DISCORD: "1"
           ZANGETSU_NIGHTLY: "1"
-        run: flutter build apk --debug
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Validate APK
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          fail() { echo "::error::$1"; exit 1; }
+          [ -f "$APK" ] || fail "release APK missing"
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK/build-tools" ]; then
+            fail "Android SDK build-tools not found"
+          fi
+          BT=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
+          AAPT="$SDK/build-tools/$BT/aapt"
+          APKSIGNER="$SDK/build-tools/$BT/apksigner"
+          BADGING=$("$AAPT" dump badging "$APK")
+
+          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$BADGING")
+          [ "$PKG" = "com.spyou.watch_app.nightly" ] \
+            || fail "package is '$PKG', expected com.spyou.watch_app.nightly (side-by-side install)"
+
+          grep -q "application-label:'Zangetsu Nightly'" <<<"$BADGING" \
+            || fail "launcher label is not 'Zangetsu Nightly'"
+          LAUNCH=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" <<<"$BADGING")
+          [ -n "$LAUNCH" ] || fail "no launchable activity in the APK"
+          ! grep -q "application-debuggable" <<<"$BADGING" || fail "APK is debuggable"
+
+          # Exactly one ABI, and it is the one we ship.
+          ENTRIES=$("$AAPT" list "$APK")
+          ABIS=$(sed -n 's#^lib/\([^/]*\)/.*#\1#p' <<<"$ENTRIES" | sort -u | tr '\n' ' ')
+          [ "$ABIS" = "arm64-v8a " ] || fail "ABIs are '$ABIS', expected only arm64-v8a"
+
+          # Flutter AOT payload + the native libs playback depends on.
+          for lib in libflutter.so libapp.so libmpv.so; do
+            grep -qx "lib/arm64-v8a/$lib" <<<"$ENTRIES" \
+              || fail "missing lib/arm64-v8a/$lib"
+          done
+
+          "$APKSIGNER" verify "$APK" > /dev/null || fail "APK signature verification failed"
+          FINGERPRINT=$("$APKSIGNER" verify --print-certs "$APK" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [ -n "$FINGERPRINT" ] || fail "no signer certificate in APK"
+
+          VERSION=$(sed -n "s/^package: name='[^']*' versionCode='\([^']*\)' versionName='\([^']*\)'.*/\2+\1/p" <<<"$BADGING")
+
+          {
+            echo "APK_VERSION=$VERSION"
+            echo "APK_PACKAGE=$PKG"
+            echo "APK_ABIS=${ABIS% }"
+            echo "APK_LAUNCH=$LAUNCH"
+            echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)"
+            echo "APK_SIZE=$(du -h "$APK" | cut -f1)"
+            echo "APK_SIGNER=$FINGERPRINT"
+          } >> "$GITHUB_ENV"
+
+          mkdir -p dist
+          cp "$APK" dist/Zangetsu-Nightly-arm64.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: zangetsu-nightly
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: Zangetsu-Nightly-arm64
+          path: dist/Zangetsu-Nightly-arm64.apk
           retention-days: 14
+
+      - name: Write build summary
+        run: |
+          {
+            echo "## Zangetsu Nightly (ARM64)"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Version | \`$APK_VERSION\` |"
+            echo "| Package | \`$APK_PACKAGE\` |"
+            echo "| Build mode | release (Dart AOT, non-debuggable) |"
+            echo "| ABI | \`$APK_ABIS\` |"
+            echo "| Launcher | \`$APK_LAUNCH\` |"
+            echo "| Size | $APK_SIZE |"
+            echo "| SHA-256 | \`$APK_SHA256\` |"
+            echo "| Signer cert SHA-256 | \`$APK_SIGNER\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo ""
+            echo "Installs **alongside** the production Zangetsu app as \`$APK_PACKAGE\`."
+            echo "The signer fingerprint must stay identical between nightlies for in-place updates to work."
+            echo "Older debug-signed nightlies (same package, different key) need a one-time uninstall."
+          } >> "$GITHUB_STEP_SUMMARY"

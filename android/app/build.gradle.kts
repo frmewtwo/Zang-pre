@@ -100,6 +100,12 @@ android {
                 "**/libsherpa-onnx-c-api.so",
                 "**/libsherpa-onnx-cxx-api.so",
             )
+            // Nightly ships arm64 only. --target-platform covers Flutter's own
+            // engine, but prebuilt AAR libs (libmpv, libtorrent) keep their other
+            // ABIs, so drop the 32-bit ones here too.
+            if (isNightly) {
+                excludes += listOf("**/armeabi/**", "**/armeabi-v7a/**")
+            }
             // Extract native libs to the device's lib dir (extractNativeLibs=true).
             // The modern default (false = libs stay uncompressed inside the APK)
             // makes media_kit's libmpv.so lookup fail on some devices (old Android
@@ -181,6 +187,12 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
+
+            // Nightly (isNightly): own package so it installs alongside the
+            // production app and keeps separate data. The nightly is built with
+            // `flutter build apk --release` (AOT), so the suffix has to be on
+            // the release build type too, not just debug.
+            if (isNightly) applicationIdSuffix = ".nightly"
 
             // Minification stays OFF: CloudStream `.cs3` plugins are external
             // DEX loaded at runtime that link BY NAME against the bundled
