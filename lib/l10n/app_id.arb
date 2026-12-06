@@ -3019,5 +3019,8 @@
 	"nextUpHeader": "BERIKUTNYA · {seconds}d",
 	"nextUpEpisodePrefix": "Ep {number}",
 	"nextEpisodeCountdown": "Hitung mundur Episode Berikutnya",
-	"showNextEpisodePopup": "Tampilkan popup Episode Berikutnya"
+	"showNextEpisodePopup": "Tampilkan popup Episode Berikutnya",
+	"seekbarStyle": "Gaya bilah pencari",
+	"seekbarStyleWavy": "Bergelombang",
+	"seekbarStyleNormal": "Normal"
 }

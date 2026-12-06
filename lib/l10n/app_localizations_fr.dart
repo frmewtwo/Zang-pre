@@ -6179,4 +6179,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get showNextEpisodePopupDescription =>
       'Show a countdown card near the end of an episode, before the next one starts. Needs autoplay next.';
+  @override
+  String get seekbarStyle => 'Style de la barre de progression';
+
+  @override
+  String get seekbarStyleWavy => 'Ondulé';
+
+  @override
+  String get seekbarStyleNormal => 'Normal';
 }

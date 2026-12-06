@@ -2867,5 +2867,8 @@
 	"nextUpHeader": "PROSSIMO · {seconds}s",
 	"nextUpEpisodePrefix": "Ep {number}",
 	"nextEpisodeCountdown": "Conto alla rovescia episodio successivo",
-	"showNextEpisodePopup": "Mostra popup Episodio successivo"
+	"showNextEpisodePopup": "Mostra popup Episodio successivo",
+	"seekbarStyle": "Stile barra di avanzamento",
+	"seekbarStyleWavy": "Ondulato",
+	"seekbarStyleNormal": "Normale"
 }

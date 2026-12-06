@@ -5992,6 +5992,14 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get showNextEpisodePopupDescription =>
       'Show a countdown card near the end of an episode, before the next one starts. Needs autoplay next.';
+  @override
+  String get seekbarStyle => '进度条样式';
+
+  @override
+  String get seekbarStyleWavy => '波浪';
+
+  @override
+  String get seekbarStyleNormal => '普通';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -10756,4 +10764,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get showNextEpisodePopup => '顯示下一集彈窗';
+  @override
+  String get seekbarStyle => '進度條樣式';
+
+  @override
+  String get seekbarStyleWavy => '波浪';
+
+  @override
+  String get seekbarStyleNormal => '一般';
 }

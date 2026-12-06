@@ -2867,5 +2867,8 @@
 	"nextUpHeader": "ALS NÄCHSTES · {seconds}s",
 	"nextUpEpisodePrefix": "Ep {number}",
 	"nextEpisodeCountdown": "Countdown für nächste Folge",
-	"showNextEpisodePopup": "„Nächste Folge“-Popup anzeigen"
+	"showNextEpisodePopup": "„Nächste Folge“-Popup anzeigen",
+	"seekbarStyle": "Stil der Suchleiste",
+	"seekbarStyleWavy": "Wellig",
+	"seekbarStyleNormal": "Normal"
 }

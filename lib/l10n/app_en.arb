@@ -3375,5 +3375,8 @@
 	},
 	"nextEpisodeCountdown": "Next Episode countdown",
 	"showNextEpisodePopup": "Show Next Episode popup",
-	"showNextEpisodePopupDescription": "Show a countdown card near the end of an episode, before the next one starts. Needs autoplay next."
+	"showNextEpisodePopupDescription": "Show a countdown card near the end of an episode, before the next one starts. Needs autoplay next.",
+	"seekbarStyle": "Seekbar style",
+	"seekbarStyleWavy": "Wavy",
+	"seekbarStyleNormal": "Normal"
 }

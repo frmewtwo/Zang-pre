@@ -2867,5 +2867,8 @@
 	"nextUpHeader": "À SUIVRE · {seconds}s",
 	"nextUpEpisodePrefix": "Ép {number}",
 	"nextEpisodeCountdown": "Compte à rebours de l'épisode suivant",
-	"showNextEpisodePopup": "Afficher la fenêtre Épisode suivant"
+	"showNextEpisodePopup": "Afficher la fenêtre Épisode suivant",
+	"seekbarStyle": "Style de la barre de progression",
+	"seekbarStyleWavy": "Ondulé",
+	"seekbarStyleNormal": "Normal"
 }

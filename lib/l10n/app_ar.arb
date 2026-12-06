@@ -3019,5 +3019,8 @@
 	"nextUpHeader": "التالي · {seconds}ث",
 	"nextUpEpisodePrefix": "ح {number}",
 	"nextEpisodeCountdown": "عدّاد الحلقة التالية",
-	"showNextEpisodePopup": "إظهار نافذة الحلقة التالية"
+	"showNextEpisodePopup": "إظهار نافذة الحلقة التالية",
+	"seekbarStyle": "نمط شريط التمرير",
+	"seekbarStyleWavy": "متموج",
+	"seekbarStyleNormal": "عادي"
 }

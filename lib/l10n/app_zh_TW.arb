@@ -2867,5 +2867,8 @@
 	"nextUpHeader": "即將播放 · {seconds}秒",
 	"nextUpEpisodePrefix": "第{number}集",
 	"nextEpisodeCountdown": "下一集倒數時間",
-	"showNextEpisodePopup": "顯示下一集彈窗"
+	"showNextEpisodePopup": "顯示下一集彈窗",
+	"seekbarStyle": "進度條樣式",
+	"seekbarStyleWavy": "波浪",
+	"seekbarStyleNormal": "一般"
 }

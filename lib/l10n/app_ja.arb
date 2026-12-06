@@ -2867,5 +2867,8 @@
 	"nextUpHeader": "次は · {seconds}秒",
 	"nextUpEpisodePrefix": "第{number}話",
 	"nextEpisodeCountdown": "次のエピソードのカウントダウン",
-	"showNextEpisodePopup": "次のエピソードポップアップを表示"
+	"showNextEpisodePopup": "次のエピソードポップアップを表示",
+	"seekbarStyle": "シークバーのスタイル",
+	"seekbarStyleWavy": "ウェーブ",
+	"seekbarStyleNormal": "標準"
 }
