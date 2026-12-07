@@ -695,6 +695,7 @@ class PlaybackResolver {
         final partialAcc = <VideoSource>[];
         final candidateToken = _isNuvioId(sourceId) ? CancelToken() : null;
         if (candidateToken != null) {
+          _activeSweeps[candidateToken] = zmEpisodeUrl;
           unawaited(sweepNuvioToken.whenCancel.then((_) {
             if (!candidateToken.isCancelled) candidateToken.cancel('sweep_closed');
           }));
@@ -743,8 +744,9 @@ class PlaybackResolver {
         } catch (_) {
           note(sourceId, SweepReason.failed);
         } finally {
-          if (candidateToken != null && !candidateToken.isCancelled) {
-            candidateToken.cancel('candidate_finished');
+          if (candidateToken != null) {
+            _activeSweeps.remove(candidateToken);
+            if (!candidateToken.isCancelled) candidateToken.cancel('candidate_finished');
           }
         }
         return attempt;
@@ -1085,9 +1087,14 @@ class PlaybackResolver {
       // the sweep below.
       final pinned = _matcher.pinnedSource(p.show);
       final selected = _matcher.sourceForTitle(p.show);
-      final ordered = selected == null
-          ? _orderedCandidates(p.show)
-          : [selected];
+      final ordered = [
+        if (pinned != null)
+          pinned
+        else if (selected != null && _isNuvioId(selected))
+          selected
+        else
+          ..._orderedCandidates(p.show),
+      ];
       final dead =
           _unplayable[_winKey(zmEpisodeUrl, category)] ?? const <String>{};
       final explicitNuvio = selected != null && _isNuvioId(selected);
@@ -1147,6 +1154,7 @@ class PlaybackResolver {
         final partialAcc = <VideoSource>[];
         final candidateToken = _isNuvioId(sourceId) ? CancelToken() : null;
         if (candidateToken != null) {
+          if (accept == null) _activeSweeps[candidateToken] = zmEpisodeUrl;
           unawaited(sweepNuvioToken.whenCancel.then((_) {
             if (!candidateToken.isCancelled) candidateToken.cancel('sweep_closed');
           }));
@@ -1206,8 +1214,9 @@ class PlaybackResolver {
             '[playback] _resolve · $sourceId → error during resolution: $e',
           );
         } finally {
-          if (candidateToken != null && !candidateToken.isCancelled) {
-            candidateToken.cancel('candidate_finished');
+          if (candidateToken != null) {
+            _activeSweeps.remove(candidateToken);
+            if (!candidateToken.isCancelled) candidateToken.cancel('candidate_finished');
           }
         }
         return attempt;
@@ -1302,7 +1311,9 @@ class PlaybackResolver {
       final remembered = (accept == null && selected == null)
           ? _rememberedPlaybackSource(p.show, ordered)
           : null;
-      final waveSource = ordered;
+      final waveSource = selected == null
+          ? ordered
+          : ordered.where((id) => !_isNuvioId(id)).toList();
       outer:
       for (final candidates in _candidateWaves(
         waveSource,
@@ -1513,7 +1524,9 @@ class PlaybackResolver {
         done: live?.done ?? true,
       );
     }
-    if (_isNuvioId(winner.sourceId) && !_sources.hasSource(winner.sourceId)) {
+    final nuvio = _effectiveNuvio;
+    if (_isNuvioId(winner.sourceId) &&
+        (nuvio == null || !_isNuvioTargetEnabled(nuvio, winner.sourceId))) {
       _winners.remove(key);
       _nuvioLive.remove(key);
       return (sources: const <VideoSource>[], done: true);
