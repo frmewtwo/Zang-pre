@@ -113,7 +113,10 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     final session = widget.manager.openLinks(
       widget.ref,
       inlineStreams: widget.inlineStreams,
-      nuvioProvider: widget.nuvioProvider,
+      // The visible sheet opts in to Nuvio. Catalogue and Auto Resolve
+      // lookups also open sessions, without requesting plugin execution.
+      nuvioProvider: widget.nuvioProvider ??
+          (sl.isRegistered<NuvioProvider>() ? sl<NuvioProvider>() : null),
       nuvioQueryResolver: widget.nuvioQueryResolver,
       nuvioHints: widget.nuvioHints,
     );
@@ -246,10 +249,6 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     for (final group in visible) {
       rows.add(_HeaderRow(group: group, count: _playable(group).length));
       final choices = _playable(group);
-      if (group.state == StremioLinkGroupState.idle) {
-        rows.add(_LoadNuvioRow(group: group));
-        continue;
-      }
       if (group.state == StremioLinkGroupState.pending) {
         rows.add(const _PendingRow());
       }
@@ -277,7 +276,6 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       }
     }
     if (_done && playable.isEmpty && !visible.any((group) =>
-        group.state == StremioLinkGroupState.idle ||
         group.state == StremioLinkGroupState.pending || group.hasMore)) {
       // An error row already carries its own retry; the footer button is
       // only for the silent-empty case.
@@ -375,13 +373,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                       ),
                       label: _groups[i].installation.name,
                       selected: tab == i + 1,
-                      onTap: () {
-                        final group = _groups[i];
-                        setState(() => _tab = i + 1);
-                        if (group.state == StremioLinkGroupState.idle) {
-                          unawaited(_session?.loadNuvioGroup(group.installation.id));
-                        }
-                      },
+                      onTap: () => setState(() => _tab = i + 1),
                     ),
                 ],
               ),
@@ -415,10 +407,8 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                         alignment: AlignmentDirectional.centerStart,
                         child: TextButton(
                           key: ValueKey('load-nuvio:${group.installation.id}'),
-                          onPressed: () => _session?.loadNuvioGroup(group.installation.id),
-                          child: Text(group.hasMore
-                              ? context.l10n.nuvioLoadMore
-                              : context.l10n.nuvioTapToLoad),
+                          onPressed: () => _session?.loadMoreNuvioGroup(group.installation.id),
+                          child: Text(context.l10n.nuvioLoadMore),
                         ),
                       );
                     case _ErrorRow(:final group):
@@ -447,7 +437,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                             TextButton(
                               onPressed: group.state == StremioLinkGroupState.error &&
                                       isNuvioSourceId(group.installation.id)
-                                  ? () => _session?.loadNuvioGroup(group.installation.id)
+                                  ? () => _session?.loadMoreNuvioGroup(group.installation.id)
                                   : _start,
                               child: const Text('Retry'),
                             ),
@@ -768,8 +758,7 @@ class _SectionHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (group.state == StremioLinkGroupState.idle ||
-              (group.state == StremioLinkGroupState.pending && count == 0))
+          if (group.state == StremioLinkGroupState.pending && count == 0)
             const SizedBox.shrink()
           else if (group.state == StremioLinkGroupState.error ||
               group.state == StremioLinkGroupState.stale)

@@ -6205,7 +6205,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nuvioConcurrencyIncrease => '最大同時実行数を増やす';
 
   @override
-  String get nuvioTapToLoad => 'タップして読み込む';
+  String get nuvioPluginSettings => 'プラグイン設定';
+
+  @override
+  String get nuvioInvalidNumber => '有効な数値を入力してください';
 
   @override
   String get nuvioLoadMore => 'さらに読み込む';

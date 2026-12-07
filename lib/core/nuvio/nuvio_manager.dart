@@ -560,6 +560,11 @@ class NuvioManager extends ChangeNotifier {
 
     if (uids.isNotEmpty) await _scrapersBox!.deleteAll(uids);
     await _reposBox!.delete(repoId);
+    await _prefsBox!.deleteAll([
+      for (final key in _prefsBox!.keys.whereType<String>())
+        if (key.startsWith('$_settingsPrefix$repoId:') ||
+            uids.any((uid) => key == '$_settingsPrefix$uid')) key,
+    ]);
     for (final uid in uids) {
       _scrapers.remove(uid);
     }
@@ -644,6 +649,35 @@ class NuvioManager extends ChangeNotifier {
   }) => _fetchText(scriptUrl.trim(), cancelToken: cancelToken);
 
   /// Exports light metadata snapshot for [SourcesBackup] & [ProfileSources].
+  static const _settingsPrefix = 'scraperSettings:';
+
+  Map<String, dynamic> scraperConfig(NuvioScraper scraper) {
+    final saved = _prefsBox?.get('$_settingsPrefix${scraper.uid}');
+    return {
+      for (final field in scraper.settings)
+        if ((field.normalize(saved is Map ? saved[field.key] : null) ??
+                field.defaultValue) case final value?)
+          field.key: value,
+    };
+  }
+
+  Future<void> setScraperConfig(String uid, Map<String, dynamic> values) async {
+    await _ensureReady();
+    final scraper = _scrapers[uid];
+    if (scraper == null || _removals.containsKey(scraper.repoId)) return;
+    final overrides = <String, dynamic>{
+      for (final field in scraper.settings)
+        if (field.normalize(values[field.key]) case final value?)
+          if (value != field.defaultValue) field.key: value,
+    };
+    final key = '$_settingsPrefix$uid';
+    if (overrides.isEmpty) {
+      await _prefsBox!.delete(key);
+    } else {
+      await _prefsBox!.put(key, overrides);
+    }
+  }
+
   Map<String, dynamic> exportBackupState() => <String, dynamic>{
     'globalEnabled': _globalEnabled,
     'maxConcurrentPlugins': _maxConcurrentPlugins,
@@ -658,6 +692,11 @@ class NuvioManager extends ChangeNotifier {
       ),
     'repos': _repos.values.map((r) => r.toMap()).toList(),
     'scrapers': _scrapers.values.map((s) => s.toMap()).toList(),
+    'scraperSettings': {
+      for (final uid in _scrapers.keys)
+        if (_prefsBox?.get('$_settingsPrefix$uid') case final Map values)
+          uid: Map<String, dynamic>.from(values),
+    },
   };
 
   /// Restores light metadata snapshot without erasing unaffected repos if merging,
@@ -753,6 +792,18 @@ class NuvioManager extends ChangeNotifier {
         if (scraper != null) {
           _scrapers[scraper.uid] = scraper;
           await _scrapersBox!.put(scraper.uid, scraper.toMap());
+        }
+      }
+    }
+
+    final rawSettings = raw['scraperSettings'];
+    if (rawSettings is Map) {
+      for (final entry in rawSettings.entries) {
+        if (entry.key is String && entry.value is Map) {
+          await setScraperConfig(entry.key as String, {
+            for (final value in (entry.value as Map).entries)
+              if (value.key is String) value.key as String: value.value,
+          });
         }
       }
     }

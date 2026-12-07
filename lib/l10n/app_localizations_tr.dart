@@ -6320,7 +6320,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get nuvioConcurrencyIncrease => 'Maks. eşzamanlı eklentiyi artır';
 
   @override
-  String get nuvioTapToLoad => 'Yüklemek için dokunun';
+  String get nuvioPluginSettings => 'Eklenti ayarları';
+
+  @override
+  String get nuvioInvalidNumber => 'Geçerli bir sayı girin';
 
   @override
   String get nuvioLoadMore => 'Daha fazla yükle';

@@ -1081,7 +1081,7 @@
     return 'ok';
   };
 
-  global.__nuvioInvoke = function (tmdbId, mediaType, season, episode) {
+  global.__nuvioInvoke = function (tmdbId, mediaType, season, episode, userConfig) {
     __runState = {
       done: false,
       ok: false,
@@ -1110,7 +1110,7 @@
       return 'done';
     }
     try {
-      Promise.resolve(fn(tmdbId, mediaType, season, episode))
+      Promise.resolve(fn(tmdbId, mediaType, season, episode, userConfig || {}))
         .then(function (raw) {
           var list = [];
           if (Array.isArray(raw)) {

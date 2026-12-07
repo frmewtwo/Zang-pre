@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_js/flutter_js.dart';
 
+import '../metadata/tmdb_fallback.dart';
 import '../provider/js_call_scheduler.dart';
 import 'nuvio_models.dart';
 
@@ -180,6 +181,16 @@ class NuvioRuntime {
   static const String cheerioAssetPath = 'assets/js/lnreader_cheerio.js';
   static const String harnessAssetPath = 'assets/js/nuvio_harness.js';
 
+  @visibleForTesting
+  static Dio createWorkerDio(String? userAgent) {
+    final dio = Dio(BaseOptions(
+      connectTimeout: _workerConnectTimeout,
+      headers: {if (userAgent != null) 'user-agent': userAgent},
+    ));
+    dio.interceptors.add(TmdbFallbackInterceptor(dio));
+    return dio;
+  }
+
   final Dio _dio;
   final NuvioHttpHandler? _httpHandler;
   final Future<String> Function(String assetPath) _assetLoader;
@@ -230,6 +241,7 @@ class NuvioRuntime {
     Duration? timeout,
     CancelToken? cancelToken,
     bool captureLogs = true,
+    Map<String, dynamic> userConfig = const {},
   }) async {
     final sw = Stopwatch()..start();
     final stale = staleProviderCaller();
@@ -257,6 +269,7 @@ class NuvioRuntime {
       if (currentProviderLane() == CallLane.background) {
         throw _NuvioCancelledException();
       }
+      final userConfigJson = jsonEncode(userConfig);
       return await _semaphore.run(() async {
         final code = scriptCode ?? await loadScript?.call(runCancel);
         if (code == null || code.isEmpty) {
@@ -280,6 +293,7 @@ class NuvioRuntime {
             cheerioJs: cheerioJs,
             harnessJs: harnessJs,
             scriptCode: code,
+            userConfigJson: userConfigJson,
             tmdbId: tmdbId,
             mediaType: normalizedType,
             season: season,
@@ -295,6 +309,7 @@ class NuvioRuntime {
           cheerioJs: cheerioJs,
           harnessJs: harnessJs,
           scriptCode: code,
+          userConfigJson: userConfigJson,
           tmdbId: tmdbId,
           mediaType: normalizedType,
           season: season,
@@ -329,6 +344,7 @@ class NuvioRuntime {
     required String cheerioJs,
     required String harnessJs,
     required String scriptCode,
+    required String userConfigJson,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -345,6 +361,7 @@ class NuvioRuntime {
         cheerioJs: cheerioJs,
         harnessJs: harnessJs,
         scriptCode: scriptCode,
+        userConfigJson: userConfigJson,
         tmdbId: tmdbId,
         mediaType: mediaType,
         season: season,
@@ -363,10 +380,24 @@ class NuvioRuntime {
     }
   }
 
+  String get _workerUserAgent {
+    for (final header in _dio.options.headers.entries) {
+      if (header.key.toLowerCase() != 'user-agent') continue;
+      final value = header.value?.toString().trim();
+      if (value != null && value.isNotEmpty &&
+          !value.toLowerCase().startsWith('dart/')) {
+        return value;
+      }
+    }
+    return 'Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  }
+
   Future<NuvioExecutionResult> _executeInIsolate({
     required String cheerioJs,
     required String harnessJs,
     required String scriptCode,
+    required String userConfigJson,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -386,7 +417,7 @@ class NuvioRuntime {
         worker = await _NuvioPoolWorker.spawn(
           cheerioJs: cheerioJs,
           harnessJs: harnessJs,
-          userAgent: _dio.options.headers['user-agent']?.toString(),
+          userAgent: _workerUserAgent,
           cancelToken: cancelToken,
         );
       }
@@ -395,6 +426,7 @@ class NuvioRuntime {
       final result = await worker.run(
         runId: runId,
         scriptCode: scriptCode,
+        userConfigJson: userConfigJson,
         tmdbId: tmdbId,
         mediaType: mediaType,
         season: season,
@@ -453,9 +485,9 @@ class NuvioRuntime {
   }
 }
 
-const _workerConnectTimeout = Duration(seconds: 4);
+const _workerConnectTimeout = Duration(seconds: 8);
 const _workerSendTimeout = Duration(seconds: 4);
-const _workerReceiveTimeout = Duration(seconds: 6);
+const _workerReceiveTimeout = Duration(seconds: 10);
 const _maxHttpBodyBytes = 2 * 1024 * 1024;
 
 Future<NuvioHttpResponse> _requestHttp(
@@ -476,7 +508,7 @@ Future<NuvioHttpResponse> _requestHttp(
       maxRedirects: req.followRedirects ? 5 : 0,
       validateStatus: (_) => true,
       receiveTimeout: receiveTimeout,
-      sendTimeout: sendTimeout,
+      sendTimeout: req.body == null ? null : sendTimeout,
     ),
     cancelToken: cancelToken,
   );
@@ -638,6 +670,7 @@ class _NuvioPoolWorker {
   Future<NuvioExecutionResult> run({
     required int runId,
     required String scriptCode,
+    required String userConfigJson,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -657,6 +690,7 @@ class _NuvioPoolWorker {
       'type': 'run',
       'runId': runId,
       'scriptCode': scriptCode,
+      'userConfigJson': userConfigJson,
       'tmdbId': tmdbId,
       'mediaType': mediaType,
       'season': season,
@@ -760,10 +794,7 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
       }
 
       final runToken = CancelToken();
-      final dio = Dio(BaseOptions(
-        connectTimeout: _workerConnectTimeout,
-        headers: {if (userAgent != null) 'user-agent': userAgent},
-      ));
+      final dio = NuvioRuntime.createWorkerDio(userAgent);
       void closeHttp() {
         if (runToken.isCancelled) return;
         runToken.cancel('run closed');
@@ -778,6 +809,7 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
           harnessJs: harnessJs,
           skipBundleEval: true,
           scriptCode: message['scriptCode'] as String,
+          userConfigJson: message['userConfigJson'] as String,
           tmdbId: message['tmdbId'] as String,
           mediaType: message['mediaType'] as String,
           season: message['season'] as int?,
@@ -853,6 +885,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   required String harnessJs,
   bool skipBundleEval = false,
   required String scriptCode,
+  required String userConfigJson,
   required String tmdbId,
   required String mediaType,
   int? season,
@@ -929,7 +962,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
     '${jsonEncode(tmdbId)},'
     '${jsonEncode(mediaType)},'
     '${jsonEncode(season)},'
-    '${jsonEncode(episode)})',
+    '${jsonEncode(episode)},JSON.parse(${jsonEncode(userConfigJson)}))',
   );
   drainLogs();
   if (invokeRes.isError) {
@@ -944,6 +977,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   final deadline = DateTime.now().add(timeout);
   final completedEvents = <_DriverEvent>[];
   final inFlightIds = <int>{};
+  final timers = <Timer>{};
   Completer<void>? wakeCompleter;
 
   void wake() {
@@ -964,149 +998,162 @@ Future<NuvioExecutionResult> _runDriverLoop({
     return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
   }
 
-  while (true) {
-    if (isCancelled()) {
-      drainLogs();
-      return NuvioExecutionResult(
-        rawStreams: const [],
-        elapsed: stopwatch.elapsed,
-        logs: capturedLogs,
-        cancelled: true,
-        error: 'Cancelled',
-      );
-    }
-
-    // Apply any finished HTTP or timer callbacks before pumping jobs.
-    if (completedEvents.isNotEmpty) {
-      final batch = List<_DriverEvent>.from(completedEvents);
-      completedEvents.clear();
-      for (final ev in batch) {
-        if (ev.kind == 'http') {
-          if (ev.error != null) {
-            rt.evaluate(
-              'globalThis.__nuvioRejectHttp(${ev.id}, ${jsonEncode(ev.error!)})',
-            );
-          } else {
-            rt.evaluate(
-              'globalThis.__nuvioResolveHttp(${ev.id}, ${jsonEncode(ev.payload!)})',
-            );
-          }
-        } else if (ev.kind == 'timer') {
-          rt.evaluate('globalThis.__nuvioResolveTimer(${ev.id})');
-        }
-      }
-    }
-
-    // Pump microtasks safely.
-    for (var i = 0; i < 32; i++) {
-      rt.executePendingJob();
-    }
-    drainLogs();
-
-    final state = pollState();
-    if (state != null && state['done'] == true) {
-      drainLogs();
-      if (state['ok'] == true) {
-        final streamsRaw = state['streamsJson'] as String? ?? '[]';
-        final list = jsonDecode(streamsRaw);
-        final rawStreams = list is List
-            ? list
-                  .whereType<Map>()
-                  .map((m) => Map<String, dynamic>.from(m))
-                  .toList()
-            : const <Map<String, dynamic>>[];
+  try {
+    while (true) {
+      if (isCancelled()) {
+        drainLogs();
         return NuvioExecutionResult(
-          rawStreams: rawStreams,
+          rawStreams: const [],
           elapsed: stopwatch.elapsed,
           logs: capturedLogs,
+          cancelled: true,
+          error: 'Cancelled',
         );
       }
-      return NuvioExecutionResult(
-        rawStreams: const [],
-        elapsed: stopwatch.elapsed,
-        logs: capturedLogs,
-        error: (state['error'] ?? 'Plugin execution failed').toString(),
-      );
-    }
 
-    // Drain outbox HTTP/timer requests and dispatch them asynchronously.
-    var dispatchedAny = false;
-    final outboxRaw = rt
-        .evaluate('globalThis.__nuvioDrainOutbox()')
-        .stringResult;
-    if (outboxRaw.isNotEmpty && outboxRaw != '[]') {
-      final outbox = jsonDecode(outboxRaw);
-      if (outbox is List && outbox.isNotEmpty) {
-        dispatchedAny = true;
-        for (final item in outbox) {
-          if (item is! Map) continue;
-          final m = Map<String, dynamic>.from(item);
-          final kind = m['kind']?.toString();
-          final id = (m['id'] as num?)?.toInt();
-          if (id == null) continue;
-          if (kind == 'http') {
-            final req = NuvioHttpRequest.fromMap(m);
-            inFlightIds.add(id);
-            unawaited(
-              Future<dynamic>.sync(() => onHttp(req))
-                  .then((result) {
-                    inFlightIds.remove(id);
-                    final payload = result is NuvioHttpResponse
-                        ? result.toPayloadJson()
-                        : result.toString();
-                    completedEvents.add(_DriverEvent.httpOk(id, payload));
-                    wake();
-                  })
-                  .catchError((Object err) {
-                    inFlightIds.remove(id);
-                    completedEvents.add(
-                      _DriverEvent.httpErr(id, err.toString()),
-                    );
-                    wake();
-                  }),
-            );
-          } else if (kind == 'timer') {
-            final delayMs = (m['delayMs'] as num?)?.toInt() ?? 0;
-            inFlightIds.add(id);
-            unawaited(
-              Future<void>.delayed(Duration(milliseconds: delayMs)).then((_) {
-                inFlightIds.remove(id);
-                completedEvents.add(_DriverEvent.timer(id));
-                wake();
-              }),
-            );
+      // Apply any finished HTTP or timer callbacks before pumping jobs.
+      if (completedEvents.isNotEmpty) {
+        final batch = List<_DriverEvent>.from(completedEvents);
+        completedEvents.clear();
+        for (final ev in batch) {
+          if (ev.kind == 'http') {
+            if (ev.error != null) {
+              rt.evaluate(
+                'globalThis.__nuvioRejectHttp(${ev.id}, ${jsonEncode(ev.error!)})',
+              );
+            } else {
+              rt.evaluate(
+                'globalThis.__nuvioResolveHttp(${ev.id}, ${jsonEncode(ev.payload!)})',
+              );
+            }
+          } else if (ev.kind == 'timer') {
+            rt.evaluate('globalThis.__nuvioResolveTimer(${ev.id})');
           }
         }
       }
-    }
 
-    final remaining = deadline.difference(DateTime.now());
-    if (remaining <= Duration.zero) {
+      // Pump microtasks safely.
+      for (var i = 0; i < 32; i++) {
+        rt.executePendingJob();
+      }
       drainLogs();
-      return NuvioExecutionResult(
-        rawStreams: const [],
-        elapsed: stopwatch.elapsed,
-        logs: capturedLogs,
-        timedOut: true,
-        error: 'Timed out after ${timeout.inSeconds}s',
-      );
-    }
 
-    if (completedEvents.isNotEmpty) {
-      continue;
-    }
+      final state = pollState();
+      if (state != null && state['done'] == true) {
+        drainLogs();
+        if (state['ok'] == true) {
+          final streamsRaw = state['streamsJson'] as String? ?? '[]';
+          final list = jsonDecode(streamsRaw);
+          final rawStreams = list is List
+              ? list
+                    .whereType<Map>()
+                    .map((m) => Map<String, dynamic>.from(m))
+                    .toList()
+              : const <Map<String, dynamic>>[];
+          return NuvioExecutionResult(
+            rawStreams: rawStreams,
+            elapsed: stopwatch.elapsed,
+            logs: capturedLogs,
+          );
+        }
+        return NuvioExecutionResult(
+          rawStreams: const [],
+          elapsed: stopwatch.elapsed,
+          logs: capturedLogs,
+          error: (state['error'] ?? 'Plugin execution failed').toString(),
+        );
+      }
 
-    if (dispatchedAny || inFlightIds.isNotEmpty) {
-      wakeCompleter = Completer<void>();
-      await Future.any([wakeCompleter.future, Future<void>.delayed(remaining)]);
-      wakeCompleter = null;
-    } else {
-      // Microtasks didn't finish synchronously and nothing was queued on outbox;
-      // yield briefly until remaining timeout in case of an unresolved Promise.
-      final step = remaining < const Duration(milliseconds: 10)
-          ? remaining
-          : const Duration(milliseconds: 10);
-      await Future<void>.delayed(step);
+      // Drain outbox HTTP/timer requests and dispatch them asynchronously.
+      var dispatchedAny = false;
+      final outboxRaw = rt
+          .evaluate('globalThis.__nuvioDrainOutbox()')
+          .stringResult;
+      if (outboxRaw.isNotEmpty && outboxRaw != '[]') {
+        final outbox = jsonDecode(outboxRaw);
+        if (outbox is List && outbox.isNotEmpty) {
+          dispatchedAny = true;
+          for (final item in outbox) {
+            if (item is! Map) continue;
+            final m = Map<String, dynamic>.from(item);
+            final kind = m['kind']?.toString();
+            final id = (m['id'] as num?)?.toInt();
+            if (id == null) continue;
+            if (kind == 'http') {
+              final req = NuvioHttpRequest.fromMap(m);
+              inFlightIds.add(id);
+              unawaited(
+                Future<dynamic>.sync(() => onHttp(req))
+                    .then((result) {
+                      inFlightIds.remove(id);
+                      final payload = result is NuvioHttpResponse
+                          ? result.toPayloadJson()
+                          : result.toString();
+                      completedEvents.add(_DriverEvent.httpOk(id, payload));
+                      wake();
+                    })
+                    .catchError((Object err) {
+                      inFlightIds.remove(id);
+                      completedEvents.add(
+                        _DriverEvent.httpErr(id, err.toString()),
+                      );
+                      wake();
+                    }),
+              );
+            } else if (kind == 'timer') {
+              final delayMs = (m['delayMs'] as num?)?.toInt() ?? 0;
+              inFlightIds.add(id);
+              unawaited(
+                late final Timer timer;
+                timer = Timer(Duration(milliseconds: delayMs), () {
+                  timers.remove(timer);
+                  inFlightIds.remove(id);
+                  completedEvents.add(_DriverEvent.timer(id));
+                  wake();
+                });
+                timers.add(timer);
+            }
+          }
+        }
+      }
+
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        drainLogs();
+        return NuvioExecutionResult(
+          rawStreams: const [],
+          elapsed: stopwatch.elapsed,
+          logs: capturedLogs,
+          timedOut: true,
+          error: 'Timed out after ${timeout.inSeconds}s',
+        );
+      }
+
+      if (completedEvents.isNotEmpty) {
+        continue;
+      }
+
+      if (!dispatchedAny && inFlightIds.isEmpty) {
+        return NuvioExecutionResult(
+          rawStreams: const [],
+          elapsed: stopwatch.elapsed,
+          logs: capturedLogs,
+          error: 'Scraper promise cannot finish without pending work',
+        );
+      }
+
+      final waiting = wakeCompleter = Completer<void>();
+      final deadlineTimer = Timer(remaining, wake);
+      try {
+        await waiting.future;
+      } finally {
+        deadlineTimer.cancel();
+        wakeCompleter = null;
+      }
+    }
+  } finally {
+    for (final timer in timers) {
+      timer.cancel();
     }
   }
 }

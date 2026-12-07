@@ -128,6 +128,130 @@ class NuvioRepo extends Equatable {
   ];
 }
 
+enum NuvioSettingType { select, text, password, toggle, number }
+
+class NuvioSetting extends Equatable {
+  const NuvioSetting({
+    required this.key,
+    required this.label,
+    required this.type,
+    this.description,
+    this.defaultValue,
+    this.options = const {},
+  });
+
+  final String key;
+  final String label;
+  final NuvioSettingType type;
+  final String? description;
+  final Object? defaultValue;
+  final Map<Object, String> options;
+
+  Object? normalize(Object? value) => switch (type) {
+    NuvioSettingType.text || NuvioSettingType.password =>
+      value is String ? value : null,
+    NuvioSettingType.toggle => value is bool ? value : null,
+    NuvioSettingType.number => switch (value) {
+      final num n when n.isFinite => n,
+      final String s => _number(s),
+      _ => null,
+    },
+    NuvioSettingType.select => options.containsKey(value) ? value : null,
+  };
+
+  static num? _number(String value) {
+    final number = num.tryParse(value.trim());
+    return number?.isFinite == true ? number : null;
+  }
+
+  Map<String, dynamic> toMap() => {
+    'key': key,
+    'label': label,
+    'type': type.name,
+    if (description != null) 'description': description,
+    if (defaultValue != null) 'default': defaultValue,
+    if (options.isNotEmpty)
+      'options': [
+        for (final entry in options.entries)
+          {'value': entry.key, 'label': entry.value},
+      ],
+  };
+
+  static List<NuvioSetting> parse(Object? raw) {
+    final fields = <NuvioSetting>[];
+    final seen = <String>{};
+    void read(Object? data, [String? mapKey]) {
+      if (data is! Map) return;
+      final key = _optStr(data['key'] ?? data['id'] ?? mapKey ?? data['name']);
+      if (key == null || key == '__proto__' || seen.contains(key)) return;
+      final type = switch (_optStr(data['type'])?.toLowerCase()) {
+        'select' || 'dropdown' => NuvioSettingType.select,
+        'text' || 'string' => NuvioSettingType.text,
+        'password' => NuvioSettingType.password,
+        'toggle' || 'boolean' || 'bool' => NuvioSettingType.toggle,
+        'number' => NuvioSettingType.number,
+        _ => null,
+      };
+      if (type == null) return;
+      final options = <Object, String>{};
+      void addOption(Object? value, Object? label) {
+        if (value is String || value is bool || (value is num && value.isFinite)) {
+          options[value!] = _optStr(label) ?? value.toString();
+        }
+      }
+      final rawOptions = data['options'];
+      if (rawOptions is List) {
+        for (final option in rawOptions) {
+          if (option is Map) {
+            addOption(
+              option['value'] ?? option['id'] ?? option['key'] ?? option['name'],
+              option['label'] ?? option['title'] ?? option['name'],
+            );
+          } else {
+            addOption(option, null);
+          }
+        }
+      } else if (rawOptions is Map) {
+        for (final entry in rawOptions.entries) {
+          addOption(entry.key, entry.value);
+        }
+      }
+      if (type == NuvioSettingType.select && options.isEmpty) return;
+      final label = _optStr(data['label'] ?? data['title'] ?? data['name']) ?? key;
+      final description = _optStr(data['description']);
+      final field = NuvioSetting(
+        key: key,
+        label: label,
+        type: type,
+        options: Map.unmodifiable(options),
+      );
+      fields.add(NuvioSetting(
+        key: key,
+        label: label,
+        type: type,
+        description: description,
+        options: field.options,
+        defaultValue: field.normalize(data['default'] ?? data['defaultValue']),
+      ));
+      seen.add(key);
+    }
+
+    if (raw is List) {
+      for (final field in raw) {
+        read(field);
+      }
+    } else if (raw is Map) {
+      for (final entry in raw.entries) {
+        if (entry.key is String) read(entry.value, entry.key as String);
+      }
+    }
+    return List.unmodifiable(fields);
+  }
+
+  @override
+  List<Object?> get props => [key, label, type, description, defaultValue, options];
+}
+
 /// Metadata for a single JavaScript scraper inside a [NuvioRepo].
 class NuvioScraper extends Equatable {
   const NuvioScraper({
@@ -144,6 +268,7 @@ class NuvioScraper extends Equatable {
     this.logo,
     this.contentLanguage,
     this.enabled = true,
+    this.settings = const [],
     required this.updatedAtMs,
   });
 
@@ -161,6 +286,7 @@ class NuvioScraper extends Equatable {
   final String? logo;
   final String? contentLanguage;
   final bool enabled;
+  final List<NuvioSetting> settings;
   final int updatedAtMs;
 
   static String buildUid(String repoId, String manifestId) =>
@@ -204,6 +330,7 @@ class NuvioScraper extends Equatable {
     logo: logo ?? this.logo,
     contentLanguage: contentLanguage ?? this.contentLanguage,
     enabled: enabled ?? this.enabled,
+    settings: settings,
     updatedAtMs: updatedAtMs ?? this.updatedAtMs,
   );
 
@@ -221,6 +348,7 @@ class NuvioScraper extends Equatable {
     if (logo != null) 'logo': logo,
     if (contentLanguage != null) 'contentLanguage': contentLanguage,
     'enabled': enabled,
+    if (settings.isNotEmpty) 'settings': settings.map((field) => field.toMap()).toList(),
     'updatedAtMs': updatedAtMs,
   };
 
@@ -258,6 +386,7 @@ class NuvioScraper extends Equatable {
       logo: _optStr(m['logo']),
       contentLanguage: _optStr(m['contentLanguage']),
       enabled: m['enabled'] != false,
+      settings: NuvioSetting.parse(m['settings'] ?? m['config']),
       updatedAtMs: (m['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
   }
@@ -277,6 +406,7 @@ class NuvioScraper extends Equatable {
     logo,
     contentLanguage,
     enabled,
+    settings,
     updatedAtMs,
   ];
 }
@@ -384,6 +514,7 @@ abstract final class NuvioManifestParser {
           logo: _resolveOptionalUrl(baseUri, _optStr(m['logo'])),
           contentLanguage: _parseContentLanguage(m['contentLanguage']),
           enabled: m['enabled'] != false,
+          settings: NuvioSetting.parse(m['settings'] ?? m['config']),
           updatedAtMs: ts,
         ),
       );

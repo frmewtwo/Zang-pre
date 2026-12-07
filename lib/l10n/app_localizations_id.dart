@@ -6325,7 +6325,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get nuvioConcurrencyIncrease => 'Tambah batas plugin bersamaan';
 
   @override
-  String get nuvioTapToLoad => 'Ketuk untuk memuat';
+  String get nuvioPluginSettings => 'Setelan plugin';
+
+  @override
+  String get nuvioInvalidNumber => 'Masukkan angka yang valid';
 
   @override
   String get nuvioLoadMore => 'Muat lainnya';

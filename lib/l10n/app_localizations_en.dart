@@ -6299,7 +6299,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nuvioConcurrencyIncrease => 'Increase max concurrent plugins';
 
   @override
-  String get nuvioTapToLoad => 'Tap to load';
+  String get nuvioPluginSettings => 'Plugin settings';
+
+  @override
+  String get nuvioInvalidNumber => 'Enter a valid number';
 
   @override
   String get nuvioLoadMore => 'Load more';

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:watch_app/core/provider/js_call_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:watch_app/core/logging/app_logger.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
 import 'package:watch_app/core/nuvio/nuvio_models.dart';
 import 'package:watch_app/core/nuvio/nuvio_provider.dart';
@@ -23,6 +25,26 @@ class _RecordingManager extends NuvioManager {
     loaded.add(scraper.uid);
     return super.loadScript(scraper, cancelToken: cancelToken);
   }
+}
+
+class _BlockedTmdbAdapter implements HttpClientAdapter {
+  final requests = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    if (options.uri.host == 'api.themoviedb.org') {
+      throw DioException.connectionError(requestOptions: options, reason: 'offline');
+    }
+    return ResponseBody.fromString('ok', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 void main() {
@@ -63,6 +85,29 @@ void main() {
       }
     });
 
+    test('worker transport retries blocked TMDB without a GET send timeout', () async {
+      final adapter = _BlockedTmdbAdapter();
+      final dio = NuvioRuntime.createWorkerDio('Fixture Android')
+        ..httpClientAdapter = adapter;
+      addTearDown(() => dio.close(force: true));
+      final runtime = NuvioRuntime(dio: dio, assetLoader: _readAssetFile);
+      addTearDown(runtime.dispose);
+      final result = await runtime.execute(
+        scriptCode: """
+          module.exports = { async getStreams() {
+            const result = await fetch('https://api.themoviedb.org/3/movie/1');
+            return [{url: result.url}];
+          }};
+        """,
+        tmdbId: '1',
+        mediaType: 'movie',
+      );
+      expect(result.ok, isTrue, reason: result.error);
+      expect(adapter.requests.map((request) => request.uri.host),
+          ['api.themoviedb.org', 'api.tmdb.org']);
+      expect(adapter.requests.map((request) => request.sendTimeout), everyElement(isNull));
+    });
+
     test('releases an idle worker after its TTL', () async {
       const ttl = Duration(milliseconds: 80);
       final runtime = NuvioRuntime(
@@ -98,11 +143,12 @@ void main() {
           await response.close();
         } else {
           response.headers.set('x-fixture', 'worker');
+          response.headers.set('x-agent', request.headers.value('user-agent') ?? 'missing');
           response.write('ok');
           await response.close();
         }
       });
-      final dio = Dio();
+      final dio = Dio(BaseOptions(headers: {'User-Agent': 'Configured UA'}));
       addTearDown(() => dio.close(force: true));
       var callerRequests = 0;
       dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
@@ -123,6 +169,7 @@ void main() {
             const second = await require('axios').get('$base/ok');
             if (!response.redirected || response.url !== '$base/ok' ||
                 response.headers.get('x-fixture') !== 'worker' ||
+                response.headers.get('x-agent') !== 'Configured UA' ||
                 await response.text() !== 'ok' || second.data !== 'ok') {
               throw new Error('Invalid HTTP response');
             }
@@ -195,6 +242,24 @@ void main() {
         expect(result.timedOut, !cancel);
         await disconnected.future.timeout(const Duration(seconds: 2));
         expect(runtime.idleWorkerCount, 0);
+      });
+    }
+
+    for (final useWorker in [false, true]) {
+      test('passes settings as the fifth argument (worker: $useWorker)', () async {
+        final runtime = NuvioRuntime(
+          assetLoader: _readAssetFile,
+          useBackgroundIsolate: useWorker,
+        );
+        addTearDown(runtime.dispose);
+        final result = await runtime.execute(
+          scriptCode: 'module.exports = { getStreams: (id, type, s, e, config) => [config] };',
+          userConfig: {'region': 'gb', 'enabled': true},
+          tmdbId: '550',
+          mediaType: 'movie',
+        );
+        expect(result.ok, isTrue, reason: result.error);
+        expect(result.rawStreams.single, {'region': 'gb', 'enabled': true});
       });
     }
 
@@ -386,7 +451,8 @@ function getStreams(tmdbId, mediaType) {
           timeout: const Duration(milliseconds: 80),
         );
         expect(timeoutRes.ok, isFalse);
-        expect(timeoutRes.timedOut, isTrue);
+        expect(timeoutRes.timedOut, isFalse);
+        expect(timeoutRes.error, contains('without pending work'));
         expect(timeoutRes.rawStreams, isEmpty);
       },
     );
@@ -490,6 +556,8 @@ function getStreams(tmdbId, mediaType) {
       expect(streams, hasLength(1));
       expect(streams.single.url, 'https://cdn.example.com/ok.m3u8');
       expect(streams.single.headers, {'Origin': 'https://cdn.example.com'});
+      expect(AppLogger.instance.contents, contains('[nuvio] ${crashing.uid}:'));
+      expect(AppLogger.instance.contents, contains('without pending work'));
 
       await mgr.setMaxConcurrentPlugins(1);
       mgr.loaded.clear();

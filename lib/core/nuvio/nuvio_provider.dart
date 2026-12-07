@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../logging/app_logger.dart';
 import '../models/episode.dart';
 import '../models/home_section.dart';
 import '../models/media_detail.dart';
@@ -228,7 +229,9 @@ class NuvioProvider implements BaseProvider {
     bool abandoned() => runToken.isCancelled || (stale?.call() ?? false);
     Future<void> scrape(NuvioScraper scraper) async {
       if (abandoned()) return;
+      final config = manager.scraperConfig(scraper);
       final exec = await runtime.execute(
+        userConfig: config,
         loadScript: (token) => manager.loadScript(scraper, cancelToken: token),
         tmdbId: query.tmdbId,
         mediaType: normalizedType,
@@ -239,9 +242,21 @@ class NuvioProvider implements BaseProvider {
         cancelToken: runToken,
       );
 
-      if (abandoned() ||
-          !exec.ok ||
-          exec.rawStreams.isEmpty) {
+      if (abandoned() || exec.cancelled) return;
+      if (!exec.ok || exec.rawStreams.isEmpty) {
+        var message = exec.error ?? 'No streams returned';
+        for (final field in scraper.settings) {
+          final value = config[field.key];
+          if (field.type == NuvioSettingType.password &&
+              value is String && value.isNotEmpty) {
+            message = message.replaceAll(value, '[redacted]');
+          }
+        }
+        final summary = message.split(RegExp(r'[\r\n]')).first;
+        AppLogger.instance.log(
+          '[nuvio] ${scraper.uid}: ${summary.length > 160 ? summary.substring(0, 160) : summary}',
+          level: exec.ok ? 'I' : 'W',
+        );
         return;
       }
 
@@ -250,7 +265,10 @@ class NuvioProvider implements BaseProvider {
         scraperName: scraper.name,
         scraperUid: scraper.uid,
       );
-      if (parsed.isEmpty) return;
+      if (parsed.isEmpty) {
+        AppLogger.instance.log('[nuvio] ${scraper.uid}: No usable streams');
+        return;
+      }
       _recordSuccess(scraper.uid, exec.elapsed);
 
       for (final src in parsed) {
@@ -363,6 +381,7 @@ class NuvioProvider implements BaseProvider {
 
     final exec = await runtime.execute(
       scriptCode: scriptCode,
+      userConfig: scraper == null ? const {} : manager.scraperConfig(scraper),
       tmdbId: cleanId,
       mediaType: normalizedType,
       season: normSeason,

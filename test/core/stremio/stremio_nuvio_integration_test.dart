@@ -53,9 +53,15 @@ class _FakeNuvioManager extends NuvioManager {
     bool globalEnabled = true,
     bool enableInStremioMode = false,
     bool groupByRepo = true,
+    this.concurrency = 3,
   }) : _global = globalEnabled,
        _enableInStremio = enableInStremioMode,
        _groupByRepo = groupByRepo;
+
+  final int concurrency;
+
+  @override
+  int get maxConcurrentPlugins => concurrency;
 
   final List<NuvioScraper> scrapersList;
   final Map<String, NuvioRepo> reposMap;
@@ -393,7 +399,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // An idle group stays visible while the native addon is still loading.
+      // The first Nuvio wave appears while the native addon is still loading.
       expect(
         find.byKey(const ValueKey('filter-chip:Nuvio · VidSrc')),
         findsOneWidget,
@@ -401,16 +407,6 @@ void main() {
       expect(find.byKey(const Key('stremio_nuvio_beta_badge')), findsOneWidget);
       expect(find.text('NUVIO · VIDSRC'), findsOneWidget);
       expect(find.text('Nuvio · DisabledNuvio'), findsNothing);
-      expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsNothing);
-      final load = find.text('Tap to load');
-      expect(load, findsOneWidget);
-      await tester.ensureVisible(load);
-      await tester.tap(load);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsWidgets);
 
       // Complete the Stremio addon so both merged groups exist cleanly.
@@ -475,23 +471,20 @@ void main() {
       expect(disabledStremio.map((s) => s.url), ['https://stremio.cdn/ep.mp4']);
 
       await nuvioManager.setEnableInStremioMode(true);
-      final first = stremioManager.openLinks(ref);
-      await first.done;
+      expect(await provider.getVideoSources(ref.encode()), hasLength(1));
       expect(calls, 0);
-      final id = first.currentGroups.singleWhere(
-        (group) => group.state == StremioLinkGroupState.idle,
-      ).installation.id;
-      await first.loadNuvioGroup(id);
+
+      final first = stremioManager.openLinks(ref, nuvioProvider: nuvio);
+      await first.done;
       expect(calls, 1);
+      const id = 'nuvio_repo:r1';
       expect(first.currentGroups.singleWhere(
         (group) => group.installation.id == id,
       ).state, StremioLinkGroupState.empty);
       first.dispose();
 
-      final second = stremioManager.openLinks(ref);
+      final second = stremioManager.openLinks(ref, nuvioProvider: nuvio);
       await second.done;
-      expect(calls, 1);
-      await second.loadNuvioGroup(id);
       expect(calls, 2);
       final choice = second.currentGroups.singleWhere(
         (group) => group.installation.id == id,
@@ -501,10 +494,10 @@ void main() {
       second.dispose();
 
       await nuvioManager.setGlobalEnabled(false);
-      final disabled = stremioManager.openLinks(ref);
+      final disabled = stremioManager.openLinks(ref, nuvioProvider: nuvio);
       await disabled.done;
       expect(disabled.currentGroups.any(
-        (group) => group.state == StremioLinkGroupState.idle,
+        (group) => group.installation.id.startsWith('nuvio'),
       ), isFalse);
       expect(calls, 2);
       disabled.dispose();
@@ -528,11 +521,9 @@ void main() {
         ref,
         nuvioProvider: slowNuvio,
       );
-      final pending = session.loadNuvioGroup(id);
       await started.future;
       session.dispose();
       expect(capturedToken?.isCancelled, isTrue);
-      await pending;
     },
   );
 
@@ -541,6 +532,7 @@ void main() {
     (tester) async {
       final groupedMgr = _FakeNuvioManager(
         enableInStremioMode: true,
+        concurrency: 1,
         reposMap: const {
           'r1': NuvioRepo(
             id: 'r1',
@@ -595,27 +587,31 @@ void main() {
       sl.registerSingleton<NuvioManager>(groupedMgr);
 
       var calls = 0;
+      var otherCalls = 0;
       final nuvio = _StubNuvioProvider((
         query, {
         cancelToken,
         specificScraperUid,
         specificRepoId,
       }) async {
-        calls++;
+        if (specificRepoId == 'r2') {
+          otherCalls++;
+          return const [];
+        }
         expect(specificRepoId, 'r1');
         expect(specificScraperUid, isNull);
-        return const [
-          VideoSource(
-            url: 'https://r1.cdn/vid.m3u8',
-            quality: '1080p',
-            label: 'VidSrc · Server 1',
-          ),
-          VideoSource(
-            url: 'https://r1.cdn/hub.mp4',
-            quality: '720p',
-            label: 'HubCloud · Direct',
-          ),
-        ];
+        calls++;
+        return calls == 1
+            ? const [VideoSource(
+                url: 'https://r1.cdn/vid.m3u8',
+                quality: '1080p',
+                label: 'VidSrc · Server 1',
+              )]
+            : const [VideoSource(
+                url: 'https://r1.cdn/hub.mp4',
+                quality: '720p',
+                label: 'HubCloud · Direct',
+              )];
       }, manager: groupedMgr);
       sl.registerSingleton<NuvioProvider>(nuvio);
 
@@ -663,7 +659,8 @@ void main() {
       );
       expect(find.text('NUVIO · ALPHA REPO'), findsOneWidget);
       expect(find.byKey(const ValueKey('filter-chip:Nuvio · Other Repo')), findsOneWidget);
-      expect(calls, 0);
+      expect(calls, 1);
+      expect(otherCalls, 1);
 
       await tester.tap(find.byKey(const ValueKey('filter-chip:Nuvio · Alpha Repo')));
       await tester.runAsync(
@@ -673,12 +670,15 @@ void main() {
 
       // Individual plugin names are preserved on streams in the loaded group.
       expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsWidgets);
+      expect(find.textContaining('Nuvio · HubCloud · 720p'), findsNothing);
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Nuvio · HubCloud · 720p'), findsWidgets);
 
       await tester.tap(find.text('Nuvio · HubCloud · 720p').first);
       await tester.pumpAndSettle();
       expect(picked?.url, 'https://r1.cdn/hub.mp4');
-      expect(calls, 1);
+      expect(calls, 2);
     },
   );
 }

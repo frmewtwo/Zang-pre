@@ -18,6 +18,17 @@ import 'package:watch_app/features/sources/providers_hub_screen.dart';
 import 'package:watch_app/l10n/app_localizations.dart';
 
 class _MemNuvioManager extends NuvioManager {
+  List<NuvioSetting> declaredSettings = const [];
+  Map<String, dynamic> savedSettings = {};
+
+  @override
+  Map<String, dynamic> scraperConfig(NuvioScraper scraper) => savedSettings;
+
+  @override
+  Future<void> setScraperConfig(String uid, Map<String, dynamic> values) async {
+    savedSettings = Map.of(values);
+  }
+
   bool _global = true;
   bool _stremio = false;
   bool _groupByRepo = true;
@@ -110,6 +121,7 @@ class _MemNuvioManager extends NuvioManager {
     );
     final scraper = NuvioScraper(
       uid: 'repo_1:vid',
+      settings: declaredSettings,
       repoId: 'repo_1',
       manifestId: 'vid',
       name: 'VidPlugin',
@@ -157,6 +169,32 @@ void main() {
     supportedLocales: AppLocalizations.supportedLocales,
     home: child,
   );
+
+  testWidgets('plugin settings gear edits and saves masked fields', (tester) async {
+    final manager = _MemNuvioManager()
+      ..declaredSettings = const [
+        NuvioSetting(key: 'secret', label: 'API token', type: NuvioSettingType.password),
+      ];
+    await manager.addRepo('https://repo.test/manifest.json');
+    await tester.pumpWidget(wrap(NuvioSourcesScreen(
+      manager: manager,
+      provider: NuvioProvider(manager: manager, runtime: NuvioRuntime()),
+    )));
+    final expand = find.byKey(const Key('nuvio_expand_repo_1'));
+    await tester.ensureVisible(expand);
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
+    await tester.ensureVisible(gear);
+    await tester.tap(gear);
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('nuvio_config_secret'));
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+    await tester.enterText(field, 'fixture-token');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(manager.savedSettings, {'secret': 'fixture-token'});
+  });
 
   testWidgets('adds, toggles, refreshes, shows errors, and removes repo', (
     tester,
@@ -237,6 +275,7 @@ void main() {
     await tester.tap(expand);
     await tester.pumpAndSettle();
     expect(find.text('VidPlugin'), findsOneWidget);
+    expect(find.byKey(const Key('nuvio_settings_repo_1:vid')), findsNothing);
     expect(find.text('v2.1.0'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('nuvio_switch_repo_1:vid')));
     await tester.pumpAndSettle();

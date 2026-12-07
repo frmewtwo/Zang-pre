@@ -10972,11 +10972,17 @@ abstract class AppLocalizations {
   /// **'Increase max concurrent plugins'**
   String get nuvioConcurrencyIncrease;
 
-  /// No description provided for @nuvioTapToLoad.
+  /// No description provided for @nuvioPluginSettings.
   ///
   /// In en, this message translates to:
-  /// **'Tap to load'**
-  String get nuvioTapToLoad;
+  /// **'Plugin settings'**
+  String get nuvioPluginSettings;
+
+  /// No description provided for @nuvioInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number'**
+  String get nuvioInvalidNumber;
 
   /// No description provided for @nuvioLoadMore.
   ///

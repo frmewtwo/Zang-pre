@@ -6163,7 +6163,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nuvioConcurrencyIncrease => '增加最大并发插件数';
 
   @override
-  String get nuvioTapToLoad => '点击加载';
+  String get nuvioPluginSettings => '插件设置';
+
+  @override
+  String get nuvioInvalidNumber => '请输入有效数字';
 
   @override
   String get nuvioLoadMore => '加载更多';
@@ -11112,7 +11115,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get nuvioConcurrencyIncrease => '增加最大並行外掛數';
 
   @override
-  String get nuvioTapToLoad => '點一下以載入';
+  String get nuvioPluginSettings => '外掛設定';
+
+  @override
+  String get nuvioInvalidNumber => '請輸入有效數字';
 
   @override
   String get nuvioLoadMore => '載入更多';

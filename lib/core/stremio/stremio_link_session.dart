@@ -211,7 +211,7 @@ class StremioLinkChoice {
   final bool inline;
 }
 
-enum StremioLinkGroupState { idle, pending, ready, empty, error, stale }
+enum StremioLinkGroupState { pending, ready, empty, error, stale }
 
 class StremioLinkGroup {
   const StremioLinkGroup({
@@ -242,9 +242,7 @@ class StremioLinkSession {
     NuvioProvider? nuvioProvider,
     Future<NuvioTmdbQuery?> Function(StremioRef ref)? nuvioQueryResolver,
     StremioNuvioHints? nuvioHints,
-  }) : _nuvio =
-           nuvioProvider ??
-           (sl.isRegistered<NuvioProvider>() ? sl<NuvioProvider>() : null),
+  }) : _nuvio = nuvioProvider,
        _nuvioQueryResolver = nuvioQueryResolver,
        _nuvioHints = nuvioHints {
     final origin = _manager.byId(_ref.installationId);
@@ -306,7 +304,6 @@ class StremioLinkSession {
           _revisions[installation.id] = revision;
           _groups[installation.id] = StremioLinkGroup(
             installation: installation,
-            state: StremioLinkGroupState.idle,
           );
           _nuvioTasks[installation.id] = (
             repoId: repoId,
@@ -323,7 +320,6 @@ class StremioLinkSession {
           _revisions[installation.id] = revision;
           _groups[installation.id] = StremioLinkGroup(
             installation: installation,
-            state: StremioLinkGroupState.idle,
           );
           _nuvioTasks[installation.id] = (
             repoId: null,
@@ -334,12 +330,14 @@ class StremioLinkSession {
       }
     }
 
+    _initialNuvioPending = _nuvioTasks.isNotEmpty;
     scheduleMicrotask(() {
       if (_disposed) return;
       for (final group in _groups.values) {
         if (group.hasPlayable) _controller.add(group);
       }
       _pump();
+      if (_initialNuvioPending) unawaited(_loadInitialNuvioGroups());
       _finishIfIdle();
     });
   }
@@ -387,6 +385,7 @@ class StremioLinkSession {
       StreamController<StremioLinkGroup>();
   final Completer<void> _done = Completer<void>();
   var _active = 0;
+  var _initialNuvioPending = false;
   var _disposed = false;
 
   Stream<StremioLinkGroup> get groups => _controller.stream;
@@ -503,14 +502,34 @@ class StremioLinkSession {
     logo: scraper.logo,
   );
 
-  Future<void> loadNuvioGroup(String installationId) async {
+  Future<void> _loadInitialNuvioGroups() async {
+    // Queue one page per group, sharing the runtime's global worker cap.
+    final ids = _nuvioTasks.keys.iterator;
+    Future<void> load() async {
+      while (!_disposed && ids.moveNext()) {
+        await _loadNuvioGroup(ids.current, initial: true);
+      }
+    }
+
+    try {
+      await Future.wait(List.generate(
+        _nuvio!.manager.maxConcurrentPlugins.clamp(1, _nuvioTasks.length),
+        (_) => load(),
+      ));
+    } finally {
+      _initialNuvioPending = false;
+      _finishIfIdle();
+    }
+  }
+
+  Future<void> _loadNuvioGroup(String installationId, {bool initial = false}) async {
     final group = _groups[installationId];
     final task = _nuvioTasks[installationId];
     final nuvio = _nuvio;
     if (_disposed || group == null || task == null || nuvio == null ||
-        group.state == StremioLinkGroupState.pending ||
-        (group.state != StremioLinkGroupState.idle &&
-            group.state != StremioLinkGroupState.error && !group.hasMore)) {
+        (!initial &&
+            (group.state == StremioLinkGroupState.pending ||
+                (group.state != StremioLinkGroupState.error && !group.hasMore)))) {
       return;
     }
     bool isCurrent() => !_disposed &&
@@ -614,7 +633,7 @@ class StremioLinkSession {
   }
 
   Future<void> loadMoreNuvioGroup(String installationId) =>
-      loadNuvioGroup(installationId);
+      _loadNuvioGroup(installationId);
 
   Future<NuvioTmdbQuery?> _resolveNuvioQuerySafe() async {
     try {
@@ -843,7 +862,7 @@ class StremioLinkSession {
 
   void _finishIfIdle() {
     if (_disposed || _done.isCompleted) return;
-    if (_active == 0 && _queue.isEmpty) {
+    if (_active == 0 && _queue.isEmpty && !_initialNuvioPending) {
       _done.complete();
     }
   }

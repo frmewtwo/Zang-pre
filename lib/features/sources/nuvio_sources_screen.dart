@@ -252,6 +252,19 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
     }
   }
 
+  Future<void> _openSettings(NuvioScraper scraper) async {
+    final manager = _manager;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _PluginSettingsDialog(
+        scraper: scraper,
+        values: manager.scraperConfig(scraper),
+        isTv: _isTv,
+        onSave: (values) => manager.setScraperConfig(scraper.uid, values),
+      ),
+    );
+  }
+
   void _openTester({NuvioScraper? scraper}) {
     showNuvioTesterDialog(
       context,
@@ -490,6 +503,9 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
                         scraper.uid, enabled,
                       ),
                       onTest: () => _openTester(scraper: scraper),
+                      onSettings: scraper.settings.isEmpty
+                          ? null
+                          : () => _openSettings(scraper),
                     ),
                   ));
                 }
@@ -1126,6 +1142,7 @@ class _ScraperRow extends StatelessWidget {
     required this.globalEnabled,
     required this.onToggle,
     required this.onTest,
+    this.onSettings,
   });
 
   final bool isTv;
@@ -1133,6 +1150,7 @@ class _ScraperRow extends StatelessWidget {
   final bool globalEnabled;
   final ValueChanged<bool> onToggle;
   final VoidCallback onTest;
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -1168,6 +1186,27 @@ class _ScraperRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onSettings case final open?)
+            if (isTv)
+              TvFocusable(
+                key: Key('nuvio_settings_${scraper.uid}'),
+                variant: TvFocusVariant.float,
+                scale: 1.04,
+                borderRadius: 10,
+                semanticLabel: l10n.nuvioPluginSettings,
+                onTap: open,
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.tune_rounded, color: AppColors.textSecondary),
+                ),
+              )
+            else
+              IconButton(
+                key: Key('nuvio_settings_${scraper.uid}'),
+                tooltip: l10n.nuvioPluginSettings,
+                onPressed: open,
+                icon: const Icon(Icons.tune_rounded, color: AppColors.textSecondary),
+              ),
           if (isTv)
             TvFocusable(
               key: Key('nuvio_test_${scraper.uid}'),
@@ -1220,6 +1259,187 @@ class _ScraperRow extends StatelessWidget {
       borderRadius: 10,
       onTap: () => onToggle(!scraper.enabled),
       child: row,
+    );
+  }
+}
+
+class _PluginSettingsDialog extends StatefulWidget {
+  const _PluginSettingsDialog({
+    required this.scraper,
+    required this.values,
+    required this.isTv,
+    required this.onSave,
+  });
+
+  final NuvioScraper scraper;
+  final Map<String, dynamic> values;
+  final bool isTv;
+  final Future<void> Function(Map<String, dynamic>) onSave;
+
+  @override
+  State<_PluginSettingsDialog> createState() => _PluginSettingsDialogState();
+}
+
+class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
+  final _controllers = <String, TextEditingController>{};
+  late Map<String, dynamic> _values = Map.of(widget.values);
+  String? _invalidField;
+  bool _saving = false;
+  bool _saveFailed = false;
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _reset() {
+    setState(() {
+      _invalidField = null;
+      _saveFailed = false;
+      _values = {
+        for (final field in widget.scraper.settings)
+          if (field.defaultValue != null) field.key: field.defaultValue,
+      };
+      for (final entry in _controllers.entries) {
+        entry.value.text = _values[entry.key]?.toString() ?? '';
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final values = Map<String, dynamic>.of(_values);
+    for (final field in widget.scraper.settings) {
+      final text = _controllers[field.key]?.text;
+      if (text == null) continue;
+      if (field.type == NuvioSettingType.number && text.trim().isEmpty) {
+        values.remove(field.key);
+        continue;
+      }
+      final value = field.normalize(text);
+      if (value == null) {
+        setState(() => _invalidField = field.key);
+        return;
+      }
+      values[field.key] = value;
+    }
+
+    setState(() {
+      _saving = true;
+      _invalidField = null;
+      _saveFailed = false;
+    });
+    try {
+      await widget.onSave(values);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
+      }
+    }
+  }
+
+  Widget _buildField(NuvioSetting field) {
+    final value = _values[field.key];
+    void update(Object? value) => setState(() => _values[field.key] = value);
+    final description = field.description;
+    if (field.type == NuvioSettingType.toggle) {
+      return SwitchListTile(
+        title: Text(field.label),
+        subtitle: description == null ? null : Text(description),
+        value: value == true,
+        onChanged: _saving ? null : update,
+        contentPadding: EdgeInsets.zero,
+      );
+    }
+    final decoration = InputDecoration(
+      labelText: field.label,
+      helperText: description,
+      helperMaxLines: 3,
+      errorText: _invalidField == field.key ? context.l10n.nuvioInvalidNumber : null,
+    );
+    if (field.type == NuvioSettingType.select) {
+      return InputDecorator(
+        decoration: decoration,
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<Object>(
+            isExpanded: true,
+            value: field.normalize(value),
+            items: [
+              for (final option in field.options.entries)
+                DropdownMenuItem(value: option.key, child: Text(option.value)),
+            ],
+            onChanged: _saving ? null : update,
+          ),
+        ),
+      );
+    }
+
+    final controller = _controllers.putIfAbsent(
+      field.key,
+      () => TextEditingController(text: value?.toString()),
+    );
+    final masked = field.type == NuvioSettingType.password;
+    final keyboardType = field.type == NuvioSettingType.number
+        ? const TextInputType.numberWithOptions(signed: true, decimal: true)
+        : TextInputType.text;
+    // Passwords use a local field so the TV companion keyboard does not
+    // expose the value through its text bridge.
+    if (widget.isTv && !masked) {
+      return TvTextField(
+        controller: controller,
+        enabled: !_saving,
+        decoration: decoration,
+        keyboardType: keyboardType,
+      );
+    }
+    return TextField(
+      key: ValueKey('nuvio_config_${field.key}'),
+      controller: controller,
+      decoration: decoration,
+      enabled: !_saving,
+      keyboardType: keyboardType,
+      obscureText: masked,
+      enableSuggestions: !masked,
+      autocorrect: !masked,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(widget.scraper.name),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final field in widget.scraper.settings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildField(field),
+                ),
+              if (_saveFailed) Text(l10n.error),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : _reset, child: Text(l10n.resetToDefaults)),
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(l10n.save)),
+      ],
     );
   }
 }

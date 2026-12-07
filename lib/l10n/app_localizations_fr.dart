@@ -6350,7 +6350,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nuvioConcurrencyIncrease => 'Augmenter les plugins simultanés max.';
 
   @override
-  String get nuvioTapToLoad => 'Toucher pour charger';
+  String get nuvioPluginSettings => 'Réglages du module';
+
+  @override
+  String get nuvioInvalidNumber => 'Saisissez un nombre valide';
 
   @override
   String get nuvioLoadMore => 'Charger plus';

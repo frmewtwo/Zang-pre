@@ -6352,7 +6352,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nuvioConcurrencyIncrease => 'Aumentar máximo de plugins simultâneos';
 
   @override
-  String get nuvioTapToLoad => 'Toque para carregar';
+  String get nuvioPluginSettings => 'Configurações do plugin';
+
+  @override
+  String get nuvioInvalidNumber => 'Insira um número válido';
 
   @override
   String get nuvioLoadMore => 'Carregar mais';

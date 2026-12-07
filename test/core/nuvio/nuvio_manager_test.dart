@@ -94,6 +94,12 @@ void main() {
                 'filename': 'alpha.js',
                 'version': '1.0.0',
                 'supportedTypes': ['movie', 'series'],
+                'settings': [
+                  {'key': 'region', 'type': 'select', 'options': ['us', 'gb'], 'default': 'us'},
+                  {'id': 'account', 'type': 'text', 'defaultValue': 'guest'},
+                  {'name': 'secret', 'type': 'password'},
+                  {'key': 'enabled', 'type': 'toggle', 'default': true},
+                ],
               },
               {
                 'id': 'beta',
@@ -128,6 +134,10 @@ void main() {
       final beta = mgr.scrapers.firstWhere((s) => s.manifestId == 'beta');
       expect(await scriptStore.hasScript(alpha.uid), isTrue);
       expect(await scriptStore.readScript(alpha.uid), contains('getStreams'));
+      expect(mgr.scraperConfig(alpha), {'region': 'us', 'account': 'guest', 'enabled': true});
+      await mgr.setScraperConfig(alpha.uid, {
+        'region': 'gb', 'account': 'viewer', 'secret': 'fixture', 'enabled': false,
+      });
 
       // Disable beta and flip global toggle off then back on across restart.
       await mgr.setScraperEnabled(beta.uid, false);
@@ -161,6 +171,13 @@ void main() {
               'filename': 'alpha.js',
               'version': '2.0.0',
               'supportedTypes': ['movie'],
+              'config': {
+                'region': {'type': 'dropdown', 'options': {'us': 'US', 'gb': 'UK'}, 'default': 'us'},
+                'account': {'type': 'text'},
+                'secret': {'type': 'password'},
+                'enabled': {'type': 'boolean', 'default': true},
+                'limit': {'type': 'number', 'defaultValue': 3},
+              },
             },
             {
               'id': 'gamma',
@@ -193,13 +210,21 @@ void main() {
       expect(reloaded.scrapers.map((s) => s.manifestId), contains('gamma'));
 
       // Backup round-trip & lazy re-download when script deleted from disk.
+      final updated = reloaded.scraperByUid(alpha.uid)!;
+      final settings = {
+        'region': 'gb', 'account': 'viewer', 'secret': 'fixture', 'enabled': false, 'limit': 3,
+      };
+      expect(reloaded.scraperConfig(updated), settings);
       final snapshot = reloaded.exportBackupState();
       await reloaded.removeRepo(added.repo.id);
       expect(reloaded.repos, isEmpty);
       expect(reloaded.scrapers, isEmpty);
       expect(await scriptStore.hasScript(alpha.uid), isFalse);
 
+      expect(reloaded.exportBackupState()['scraperSettings'], isEmpty);
+      expect(reloaded.scraperConfig(updated), {'region': 'us', 'enabled': true, 'limit': 3});
       await reloaded.restoreBackupState(snapshot);
+      expect(reloaded.scraperConfig(reloaded.scraperByUid(alpha.uid)!), settings);
       expect(reloaded.repos, hasLength(1));
       expect(reloaded.scraperByUid(alpha.uid)?.enabled, isFalse);
       final lazyLoaded = await reloaded.loadScript(
