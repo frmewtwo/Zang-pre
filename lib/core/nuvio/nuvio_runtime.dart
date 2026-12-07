@@ -369,6 +369,7 @@ class NuvioRuntime {
         worker = await _NuvioPoolWorker.spawn(
           cheerioJs: cheerioJs,
           harnessJs: harnessJs,
+          cancelToken: cancelToken,
         );
       }
 
@@ -390,6 +391,8 @@ class NuvioRuntime {
         tainted = true;
       }
       return result;
+    } on _NuvioCancelledException {
+      rethrow;
     } catch (e) {
       tainted = true;
       return NuvioExecutionResult(
@@ -478,31 +481,52 @@ class _NuvioPoolWorker {
   static Future<_NuvioPoolWorker> spawn({
     required String cheerioJs,
     required String harnessJs,
+    required CancelToken? cancelToken,
   }) async {
     final receivePort = ReceivePort();
     final readyCompleter = Completer<SendPort>();
-    final isolate = await Isolate.spawn(_nuvioPoolWorkerEntry, <String, dynamic>{
-      'replyPort': receivePort.sendPort,
-      'cheerioJs': cheerioJs,
-      'harnessJs': harnessJs,
-    });
-
+    Isolate? isolate;
     _NuvioPoolWorker? worker;
-
-    receivePort.listen((dynamic msg) {
-      if (msg is Map && msg['type'] == 'ready') {
-        final cmdPort = msg['sendPort'] as SendPort;
-        if (!readyCompleter.isCompleted) {
-          readyCompleter.complete(cmdPort);
+    try {
+      isolate = await Isolate.spawn(
+        _nuvioPoolWorkerEntry,
+        <String, dynamic>{
+          'replyPort': receivePort.sendPort,
+          'cheerioJs': cheerioJs,
+          'harnessJs': harnessJs,
+        },
+        onError: receivePort.sendPort,
+        onExit: receivePort.sendPort,
+      );
+      receivePort.listen((dynamic msg) {
+        if (msg is Map && msg['type'] == 'ready') {
+          if (!readyCompleter.isCompleted) {
+            readyCompleter.complete(msg['sendPort'] as SendPort);
+          }
+        } else if ((msg == null || msg is List) &&
+            !readyCompleter.isCompleted) {
+          readyCompleter.completeError(
+            StateError('Nuvio worker exited during startup: $msg'),
+          );
+        } else {
+          worker?._onMessage(msg);
         }
-        return;
-      }
-      worker?._onMessage(msg);
-    });
+      });
 
-    final cmdPort = await readyCompleter.future;
-    worker = _NuvioPoolWorker._(isolate, receivePort, cmdPort);
-    return worker;
+      final cmdPort = await Future.any([
+        readyCompleter.future.timeout(const Duration(seconds: 5)),
+        if (cancelToken != null)
+          cancelToken.whenCancel.then<SendPort>(
+            (_) => throw _NuvioCancelledException(),
+          ),
+      ]);
+      worker = _NuvioPoolWorker._(isolate, receivePort, cmdPort);
+      return worker;
+    } catch (_) {
+      isolate?.kill(priority: Isolate.immediate);
+      receivePort.close();
+      rethrow;
+    }
   }
 
   void _onMessage(dynamic message) {

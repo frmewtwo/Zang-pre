@@ -597,30 +597,34 @@ class EpisodeMetadataService {
               if (best.airDate != null &&
                   startDate.difference(best.airDate!).inDays > 30) {
                 // Likely Part 2 / Cour 2 within the same TMDB season.
-                final sRes = await _dio
-                    .get<dynamic>(
-                      '$_tmdbBase/tv/$tmdbId/season/${best.number}',
-                      options: Options(
-                        validateStatus: (s) => s != null && s < 500,
-                      ),
-                    )
-                    .timeout(const Duration(seconds: 6));
-                final eps = (sRes.data is Map) ? sRes.data['episodes'] : null;
-                if (eps is List) {
-                  final cutoff = startDate.subtract(const Duration(days: 7));
-                  for (final ep in eps) {
-                    if (ep is! Map) continue;
-                    final epAir = DateTime.tryParse(
-                      ep['air_date']?.toString() ?? '',
-                    );
-                    final number = (ep['episode_number'] as num?)?.toInt();
-                    if (epAir != null &&
-                        epAir.isBefore(cutoff) &&
-                        number != null &&
-                        number > offset) {
-                      offset = number;
+                try {
+                  final sRes = await _dio
+                      .get<dynamic>(
+                        '$_tmdbBase/tv/$tmdbId/season/${best.number}',
+                        options: Options(
+                          validateStatus: (s) => s != null && s < 500,
+                        ),
+                      )
+                      .timeout(const Duration(seconds: 6));
+                  final eps = (sRes.data is Map) ? sRes.data['episodes'] : null;
+                  if (eps is List) {
+                    final cutoff = startDate.subtract(const Duration(days: 7));
+                    for (final ep in eps) {
+                      if (ep is! Map) continue;
+                      final epAir = DateTime.tryParse(
+                        ep['air_date']?.toString() ?? '',
+                      );
+                      final number = (ep['episode_number'] as num?)?.toInt();
+                      if (epAir != null &&
+                          epAir.isBefore(cutoff) &&
+                          number != null &&
+                          number > offset) {
+                        offset = number;
+                      }
                     }
                   }
+                } catch (_) {
+                  // Keep the season selected from the show-level dates.
                 }
               }
               return (season: best.number, episodeOffset: offset);

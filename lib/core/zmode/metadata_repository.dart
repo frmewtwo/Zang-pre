@@ -1136,7 +1136,7 @@ class MetadataRepository implements CatalogueRepository {
       ...d.synonyms,
     ];
     _titles[c.key] = (title: d.title, alt: d.englishTitle, malId: d.malId);
-    if (d.startDate != null) _startDates[c.key] = d.startDate!;
+    _rememberStartDate(c, d.startDate);
     if (d.tmdbId != null && d.tmdbId! > 0) _tmdbByKey[c.key] = d.tmdbId!;
     if (d.imdbId != null && d.imdbId!.startsWith('tt')) {
       _imdbByKey[c.key] = d.imdbId!;
@@ -1536,8 +1536,14 @@ class MetadataRepository implements CatalogueRepository {
         : await _viaAnime((x) => x.detail(c));
     t = (title: d.title, alt: d.englishTitle, malId: d.malId);
     _titles[c.key] = t;
-    if (d.startDate != null) _startDates[c.key] = d.startDate!;
+    _rememberStartDate(c, d.startDate);
     return t;
+  }
+
+  void _rememberStartDate(ZCanonical c, DateTime? date) {
+    if (date == null || _startDates[c.key] == date) return;
+    _startDates[c.key] = date;
+    _animeSeasonCache.remove(c.key);
   }
 
   void _remember(MediaItem i) {

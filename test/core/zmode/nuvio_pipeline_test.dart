@@ -1212,6 +1212,33 @@ void main() {
     expect((await resolver.polledSources(url)).sources, isEmpty);
   });
 
+  test('cancelling a progressive subscription cancels its scraper', () async {
+    final manager = _FakeNuvioManager();
+    final started = Completer<CancelToken>();
+    final provider = _StubNuvioProvider((
+      query, {
+      cancelToken,
+      onPartialStreams,
+      specificScraperUid,
+      specificRepoId,
+    }) async {
+      final token = cancelToken!;
+      started.complete(token);
+      await token.whenCancel;
+      return const [];
+    }, manager: manager);
+    final resolver = buildResolver(provider, src: _EmptySrc(nuvioManager: manager));
+    await prefs.set(ZKind.movie, 'nuvio_repo:r1');
+    final subscription = resolver
+        .resolveProgressive('zm://movie/tmdb:550/ep/1')
+        .listen((_) {});
+    final token = await started.future;
+
+    await subscription.cancel();
+
+    expect(token.isCancelled, isTrue);
+  });
+
   test('season-aware Stremio playback selects the mapped anime episode', () async {
     final provider = _StubNuvioProvider((
       query, {

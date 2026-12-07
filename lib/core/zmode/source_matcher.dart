@@ -379,7 +379,10 @@ class SourceMatcher {
   /// Stop the current Auto Resolve title sweep after its active provider call
   /// returns. The provider API has no cancellation handle for that call.
   void cancelResolve(ZCanonical c) {
-    _cancelInFlight[c.key]?.call();
+    _cancelInFlight.remove(c.key)?.call();
+    _inFlight.remove(c.key);
+    _resolveProgress.remove(c.key);
+    _resolveProgressListeners.remove(c.key);
     if (_recentResolve?.key == c.key) _recentResolve = null;
   }
 
@@ -429,8 +432,9 @@ class SourceMatcher {
           metadataAliases: metadataAliases,
           malId: malId,
           abandoned: gone,
-          onProgress: (sourceName, current, total) =>
-              _publishProgress(c.key, sourceName, current, total),
+          onProgress: (sourceName, current, total) {
+            if (!gone()) _publishProgress(c.key, sourceName, current, total);
+          },
         ).then((match) {
           if (match != null && !gone()) {
             _recentResolve = (
@@ -440,14 +444,13 @@ class SourceMatcher {
               at: DateTime.now(),
             );
           }
-          return match;
+          return gone() ? null : match;
         }).whenComplete(() {
+          if (!identical(_cancelInFlight[c.key], cancel)) return;
           _inFlight.remove(c.key);
           _resolveProgress.remove(c.key);
           _resolveProgressListeners.remove(c.key);
-          if (identical(_cancelInFlight[c.key], cancel)) {
-            _cancelInFlight.remove(c.key);
-          }
+          _cancelInFlight.remove(c.key);
         });
     _inFlight[c.key] = f;
     return f;

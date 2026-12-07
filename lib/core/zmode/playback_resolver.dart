@@ -298,7 +298,6 @@ class PlaybackResolver {
     if (_nuvioLive.length > 16) _nuvioLive.remove(_nuvioLive.keys.first);
   }
 
-
   /// Cached winning source episode url per `zm://…/ep/n` for poll/prefetch.
   ///
   /// Keyed by url AND category: sub and dub are different episode lists for
@@ -458,12 +457,9 @@ class PlaybackResolver {
     for (final token in _activeSweeps.keys.toList()) {
       if (!token.isCancelled) token.cancel('aborted');
     }
-    for (final k in _nuvioLive.keys.toList()) {
-      final cur = _nuvioLive[k];
-      if (cur != null && !cur.done) {
-        _nuvioLive[k] = (streams: cur.streams, done: true);
-      }
-    }
+    _inFlight.clear();
+    _inFlightSourcesFrom.removeWhere((key, _) => key.endsWith('|true'));
+    _nuvioLive.clear();
     // The native hunt behind the in-flight candidate is uncancellable from
     // here by waiting — tell it to stop so dead servers stop holding a pool
     // thread to their cap after the screen is gone.
@@ -570,12 +566,36 @@ class PlaybackResolver {
     String zmEpisodeUrl, {
     String category = 'sub',
     bool stopAfterFirstWave = false,
+  }) => Stream<ProgressiveResolve>.multi((out) {
+    final token = CancelToken();
+    final subscription = _resolveProgressive(
+      zmEpisodeUrl,
+      category: category,
+      stopAfterFirstWave: stopAfterFirstWave,
+      sweepNuvioToken: token,
+    ).listen(
+      out.addSync,
+      onError: out.addErrorSync,
+      onDone: out.closeSync,
+    );
+    out.onPause = subscription.pause;
+    out.onResume = subscription.resume;
+    out.onCancel = () {
+      if (!token.isCancelled) token.cancel('subscription_closed');
+      return subscription.cancel();
+    };
+  });
+
+  Stream<ProgressiveResolve> _resolveProgressive(
+    String zmEpisodeUrl, {
+    required String category,
+    required bool stopAfterFirstWave,
+    required CancelToken sweepNuvioToken,
   }) async* {
     final p = ZmodeIds.parseEpisode(zmEpisodeUrl);
     if (p == null) {
       throw ArgumentError('not a metadata episode url: $zmEpisodeUrl');
     }
-    final sweepNuvioToken = CancelToken();
     _activeSweeps[sweepNuvioToken] = zmEpisodeUrl;
     final abortFuture = sweepNuvioToken.whenCancel.then<_Attempt?>((_) => null);
     try {
@@ -1300,6 +1320,7 @@ class PlaybackResolver {
             : await future;
         if (sweepNuvioToken.isCancelled) throw const PlaybackAborted();
         final resolvedNuvio = await acceptNuvio(attempt);
+        if (sweepNuvioToken.isCancelled) throw const PlaybackAborted();
         if (resolvedNuvio != null) return resolvedNuvio;
         throw NoSourceMatch(
           p.show,
@@ -1433,6 +1454,7 @@ class PlaybackResolver {
             : await future;
         if (sweepNuvioToken.isCancelled) throw const PlaybackAborted();
         final resolvedNuvio = await acceptNuvio(nuvioAttempt);
+        if (sweepNuvioToken.isCancelled) throw const PlaybackAborted();
         if (resolvedNuvio != null) return resolvedNuvio;
       }
 
@@ -1496,8 +1518,6 @@ class PlaybackResolver {
     }
     if (hit != null) {
       if (_isNuvioId(hit.sourceId)) {
-        final live = _nuvioLive[winKey];
-        if (live != null && live.streams.isNotEmpty) return [...live.streams];
         return sourcesFrom(zmEpisodeUrl, hit.sourceId, fast: fast, category: category);
       }
       return _sources.sources(
@@ -1521,10 +1541,7 @@ class PlaybackResolver {
     final live = _nuvioLive[key];
     final winner = _winners[key];
     if (winner == null) {
-      return (
-        sources: List<VideoSource>.of(live?.streams ?? const <VideoSource>[]),
-        done: live?.done ?? true,
-      );
+      return (sources: const <VideoSource>[], done: live?.done ?? true);
     }
     final nuvio = _effectiveNuvio;
     if (_isNuvioId(winner.sourceId) &&
@@ -1560,6 +1577,7 @@ class PlaybackResolver {
     // BOTH maps, independently. A sweep that found nothing leaves a _noSource
     // entry and no winner at all, so walking _winners alone would clear
     // nothing and Retry would keep answering from the remembered no.
+    _cancelEpisodeSweeps(mine);
     final winners = _winners.keys.where(mine).toList();
     final misses = _noSource.keys.where(mine).toList();
     for (final k in winners) {
@@ -1582,6 +1600,18 @@ class PlaybackResolver {
         '(${winners.length} winner(s), ${misses.length} miss(es)'
         '${clearedBudget ? ', over-budget cleared' : ''})',
       );
+    }
+  }
+
+  void _cancelEpisodeSweeps(bool Function(String) matches) {
+    _inFlight.removeWhere((key, _) => matches(key));
+    _inFlightSourcesFrom.removeWhere(
+      (key, _) => key.endsWith('|true') && matches(key),
+    );
+    for (final entry in _activeSweeps.entries.toList()) {
+      if (matches(entry.value) && !entry.key.isCancelled) {
+        entry.key.cancel('invalidated');
+      }
     }
   }
 
@@ -1610,20 +1640,8 @@ class PlaybackResolver {
     for (final k in misses) {
       _noSource.remove(k);
     }
-    for (final k in flights) {
-      _inFlight.remove(k);
-    }
-    _inFlightSourcesFrom.removeWhere(
-      (key, _) => key.startsWith(prefix) && key.endsWith('|true'),
-    );
-    for (final k in _nuvioLive.keys.where((k) => k.startsWith(prefix)).toList()) {
-      _nuvioLive.remove(k);
-    }
-    for (final entry in _activeSweeps.entries.toList()) {
-      if (entry.value.startsWith(prefix) && !entry.key.isCancelled) {
-        entry.key.cancel('show_invalidated');
-      }
-    }
+    _cancelEpisodeSweeps((key) => key.startsWith(prefix));
+    _nuvioLive.removeWhere((key, _) => key.startsWith(prefix));
     // Source switch / CF solve — same "try again" intent as an episode tap.
     final clearedBudget = _overBudget.isNotEmpty;
     if (clearedBudget) _overBudget.clear();
@@ -1866,7 +1884,7 @@ class PlaybackResolver {
     final flightKey = '$zmEpisodeUrl|$sourceId|$category|$fast';
     final existing = _inFlightSourcesFrom[flightKey];
     if (existing != null) return existing;
-    final token = fast && _isNuvioId(sourceId) ? CancelToken() : null;
+    final token = fast ? CancelToken() : null;
     if (token != null) _activeSweeps[token] = zmEpisodeUrl;
     late final Future<List<VideoSource>> future;
     final lookup = _sourcesFromImpl(
@@ -1907,15 +1925,18 @@ class PlaybackResolver {
         return const [];
       }
       final query = await _resolveNuvioQuery(p.show, p.episode);
-      if (query == null) return const [];
+      if (query == null || (cancelToken?.isCancelled ?? false)) return const [];
       return nuvio.fetchStreamsForTmdb(
         query,
-        cancelToken: cancelToken,        specificScraperUid: _nuvioScraperUid(sourceId),
+        cancelToken: cancelToken,
+        specificScraperUid: _nuvioScraperUid(sourceId),
         specificRepoId: _nuvioRepoId(sourceId),
       );
     }
     final t = await _titleLookup(p.show);
+    if (cancelToken?.isCancelled ?? false) return const [];
     final (match, ep) = await _hasEpisode(p, sourceId, t, category: category);
+    if (cancelToken?.isCancelled ?? false) return const [];
     if (match == null || ep == null) {
       debugPrint('[playback] sourcesFrom · $sourceId has no ep ${p.episode}');
       return const [];

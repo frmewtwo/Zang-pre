@@ -78,6 +78,7 @@ class NuvioManager extends ChangeNotifier {
   final Map<String, CancelToken> _activeSyncTokens = {};
   final Map<CancelToken, Completer<void>> _syncDone = {};
   final Map<String, Future<void>> _removals = {};
+  final Map<String, Future<void>> _cacheWrites = {};
 
   bool get isInitialized => _initialized;
   bool get globalEnabled => _globalEnabled;
@@ -557,36 +558,44 @@ class NuvioManager extends ChangeNotifier {
         .map((s) => s.uid)
         .toList();
 
+    if (uids.isNotEmpty) await _scrapersBox!.deleteAll(uids);
+    await _reposBox!.delete(repoId);
     for (final uid in uids) {
       _scrapers.remove(uid);
     }
-    if (uids.isNotEmpty) {
-      await _scrapersBox!.deleteAll(uids);
-    }
     _repos.remove(repoId);
     _bumpRevision();
-    await _reposBox!.delete(repoId);
 
-    final sourceIds = {'nuvio_repo:$repoId', for (final uid in uids) 'nuvio:$uid'};
+    // A cache write that was already issued can finish after cancellation.
+    // Wait for it before deleting the files and allowing a re-install.
+    await Future.wait([
+      for (final uid in uids)
+        if (_cacheWrites[uid] case final write?) write,
+    ]);
+    await _scriptStore.deleteScripts(uids);
+
+    final scraperIds = {for (final uid in uids) 'nuvio:$uid'};
     bool belongsToRepo(String id) =>
-        sourceIds.contains(id) || id.startsWith('nuvio:$repoId:');
-    await PinnedSources.removeAll(
-      PinnedSources.notifier.value.where(belongsToRepo).toList(),
-    );
-    if (Hive.isBoxOpen(MatchStore.boxName)) {
+        id == 'nuvio_repo:$repoId' ||
+        scraperIds.contains(id) ||
+        id.startsWith('nuvio:$repoId:');
+    await PinnedSources.removeMatching(belongsToRepo);
+    if (Hive.isBoxOpen(MatchStore.boxName) ||
+        await Hive.boxExists(MatchStore.boxName)) {
       await (await MatchStore.open()).removeSources(belongsToRepo);
     }
-    if (Hive.isBoxOpen(ZSourcePrefs.boxName)) {
+    if (Hive.isBoxOpen(ZSourcePrefs.boxName) ||
+        await Hive.boxExists(ZSourcePrefs.boxName)) {
       await (await ZSourcePrefs.open()).removeSources(belongsToRepo);
     }
     final profiles = _profiles;
     if (profiles != null) {
       await profiles.dropKey(ProfileSources.nsNuvioRepo, repoId);
-      for (final uid in uids) {
-        await profiles.dropKey(ProfileSources.nsNuvio, 'nuvio:$uid');
-      }
+      await profiles.dropMatchingKeys(
+        ProfileSources.nsNuvio,
+        (id) => belongsToRepo(id) || belongsToRepo('nuvio:$id'),
+      );
     }
-    await _scriptStore.deleteScripts(uids);
     AppLogger.instance.log(
       '[nuvio] removeRepo id=$repoId scrapers=${uids.length}',
     );
@@ -598,18 +607,31 @@ class NuvioManager extends ChangeNotifier {
     NuvioScraper scraper, {
     CancelToken? cancelToken,
   }) async {
-    if (cancelToken?.isCancelled ?? false) return null;
+    bool unavailable() =>
+        (cancelToken?.isCancelled ?? false) ||
+        _removals.containsKey(scraper.repoId) ||
+        !_scrapers.containsKey(scraper.uid);
+    if (unavailable()) return null;
     try {
       final cached = await _scriptStore.readScript(scraper.uid);
-      if (cancelToken?.isCancelled ?? false) return null;
+      if (unavailable()) return null;
       if (cached != null && cached.isNotEmpty) return cached;
       final fetched = await _fetchText(
         scraper.scriptUrl,
         cancelToken: cancelToken,
       );
-      if (fetched.isNotEmpty && !(cancelToken?.isCancelled ?? false)) {
-        await _scriptStore.writeScript(scraper.uid, fetched);
-        return fetched;
+      if (fetched.isNotEmpty && !unavailable()) {
+        final write = _cacheWrites[scraper.uid] ??= _scriptStore
+            .writeScript(scraper.uid, fetched)
+            .catchError((Object _) {});
+        try {
+          await write;
+        } finally {
+          if (identical(_cacheWrites[scraper.uid], write)) {
+            _cacheWrites.remove(scraper.uid);
+          }
+        }
+        if (!unavailable()) return fetched;
       }
     } catch (_) {}
     return null;

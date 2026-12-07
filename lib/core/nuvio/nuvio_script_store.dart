@@ -34,7 +34,18 @@ class NuvioScriptStore {
     if (!await file.parent.exists()) {
       await file.parent.create(recursive: true);
     }
-    await file.writeAsString(code);
+    final staging = await file.parent.createTemp('.nuvio-');
+    try {
+      final stagedFile = File('${staging.path}${Platform.pathSeparator}script.js');
+      await stagedFile.writeAsString(code);
+      await stagedFile.rename(file.path);
+    } finally {
+      try {
+        await staging.delete(recursive: true);
+      } on FileSystemException {
+        // A cleanup failure must not turn a successful install into a failure.
+      }
+    }
   }
 
   Future<String?> readScript(String uid) async {

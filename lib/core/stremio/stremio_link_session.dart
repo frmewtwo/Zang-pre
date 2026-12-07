@@ -509,8 +509,18 @@ class StremioLinkSession {
     final nuvio = _nuvio!;
     final queryFuture = _resolveNuvioQuerySafe();
     _nuvioPending = _nuvioTasks.length;
-    for (final task in _nuvioTasks) {
-      unawaited(_runNuvioTask(nuvio, task, queryFuture));
+    var next = 0;
+    Future<void> runTasks() async {
+      while (!_disposed &&
+          !_nuvioCancelToken.isCancelled &&
+          next < _nuvioTasks.length) {
+        await _runNuvioTask(nuvio, _nuvioTasks[next++], queryFuture);
+      }
+    }
+
+    final workers = nuvio.manager.maxConcurrentPlugins.clamp(1, _nuvioTasks.length);
+    for (var i = 0; i < workers; i++) {
+      unawaited(runTasks());
     }
   }
 

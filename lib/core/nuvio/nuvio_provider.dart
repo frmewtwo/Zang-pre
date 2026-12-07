@@ -129,17 +129,23 @@ class NuvioProvider implements BaseProvider {
 
     final pending = <VideoSource>[];
     Timer? flushTimer;
+    (Object, StackTrace)? partialFailure;
     void flush() {
       flushTimer?.cancel();
       flushTimer = null;
       if (pending.isEmpty ||
+          partialFailure != null ||
           runToken.isCancelled ||
           (cancelToken?.isCancelled ?? false)) {
         return;
       }
       final batch = List<VideoSource>.of(pending);
       pending.clear();
-      onPartialStreams?.call(batch);
+      try {
+        onPartialStreams?.call(batch);
+      } catch (error, stack) {
+        partialFailure = (error, stack);
+      }
     }
 
     if (cancelToken != null) {
@@ -155,59 +161,65 @@ class NuvioProvider implements BaseProvider {
       }
     }
 
+    var next = 0;
+    Future<void> scrape() async {
+      while (next < targets.length && !runToken.isCancelled) {
+        final scraper = targets[next++];
+        final scriptCode = await manager.loadScript(
+          scraper,
+          cancelToken: runToken,
+        );
+        if (scriptCode == null ||
+            scriptCode.isEmpty ||
+            runToken.isCancelled) {
+          continue;
+        }
+
+        final exec = await runtime.execute(
+          scriptCode: scriptCode,
+          tmdbId: query.tmdbId,
+          mediaType: normalizedType,
+          season: normalizedType == 'tv' ? (query.season ?? 1) : null,
+          episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
+          timeout: perScraperTimeout,
+          captureLogs: false,
+          cancelToken: runToken,
+        );
+
+        if (runToken.isCancelled ||
+            !exec.ok ||
+            exec.rawStreams.isEmpty) {
+          continue;
+        }
+
+        final parsed = NuvioStreamParser.toVideoSources(
+          exec.rawStreams,
+          scraperName: scraper.name,
+          scraperUid: scraper.uid,
+        );
+        if (parsed.isEmpty) continue;
+
+        for (final src in parsed) {
+          final key = '${src.url}|${src.headers ?? const {}}';
+          if (seen.add(key)) {
+            collected.add(src);
+            if (onPartialStreams != null) pending.add(src);
+          }
+        }
+        if (pending.isNotEmpty) {
+          flushTimer ??= Timer(const Duration(milliseconds: 100), flush);
+        }
+      }
+    }
+
     manager.addListener(sourcesChanged);
     try {
-      await Future.wait(
-        targets.map((scraper) async {
-          if (runToken.isCancelled) return;
-          final scriptCode = await manager.loadScript(
-            scraper,
-            cancelToken: runToken,
-          );
-          if (scriptCode == null ||
-              scriptCode.isEmpty ||
-              runToken.isCancelled) {
-            return;
-          }
-
-          final exec = await runtime.execute(
-            scriptCode: scriptCode,
-            tmdbId: query.tmdbId,
-            mediaType: normalizedType,
-            season: normalizedType == 'tv' ? (query.season ?? 1) : null,
-            episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
-            timeout: perScraperTimeout,
-            captureLogs: false,
-            cancelToken: runToken,
-          );
-
-          if (runToken.isCancelled ||
-              !exec.ok ||
-              exec.rawStreams.isEmpty) {
-            return;
-          }
-
-          final parsed = NuvioStreamParser.toVideoSources(
-            exec.rawStreams,
-            scraperName: scraper.name,
-            scraperUid: scraper.uid,
-          );
-          if (parsed.isEmpty) return;
-
-          for (final src in parsed) {
-            final key = '${src.url}|${src.headers ?? const {}}';
-            if (seen.add(key)) {
-              collected.add(src);
-              if (onPartialStreams != null) pending.add(src);
-            }
-          }
-          if (pending.isNotEmpty) {
-            flushTimer ??= Timer(const Duration(milliseconds: 100), flush);
-          }
-        }),
-      );
-
+      final workers = manager.maxConcurrentPlugins.clamp(1, targets.length);
+      await Future.wait(List.generate(workers, (_) => scrape()));
       flush();
+      if (partialFailure case (final error, final stack)) {
+        Error.throwWithStackTrace(error, stack);
+      }
     } finally {
       flushTimer?.cancel();
       manager.removeListener(sourcesChanged);
