@@ -547,6 +547,21 @@ class StremioLinkSession {
         final offset = _nuvioOffsets[installationId] ?? 0;
         final limit = nuvio.manager.maxConcurrentPlugins;
         if (order == null || offset < order.length) {
+          final seen = {for (final choice in choices) _dedupeKey(choice.stream)};
+          final collected = [...choices];
+          void merge(List<VideoSource> sources) {
+            final batch = _choices(group.installation, [
+              for (final source in sources)
+                _toStremioStream(
+                  source,
+                  scraperName: repoId == null ? task.scrapers.single.name : null,
+                ),
+            ]);
+            collected.addAll(
+              batch.where((choice) => seen.add(_dedupeKey(choice.stream))),
+            );
+          }
+
           final sources = await nuvio.fetchStreamsForTmdb(
             query,
             cancelToken: _nuvioCancelToken,
@@ -555,21 +570,23 @@ class StremioLinkSession {
             scraperOrder: order,
             offset: offset,
             limit: limit,
+            onPartialStreams: (batch) {
+              if (!isCurrent()) return;
+              merge(batch);
+              if (collected.isNotEmpty) {
+                _emit(StremioLinkGroup(
+                  installation: group.installation,
+                  choices: List.unmodifiable(collected),
+                ));
+              }
+            },
           );
           if (!isCurrent()) return;
           final next = offset + limit;
           _nuvioOffsets[installationId] = next;
           hasMore = order != null && next < order.length;
-          final seen = {for (final choice in choices) _dedupeKey(choice.stream)};
-          choices = [
-            ...choices,
-            for (final choice in _choices(group.installation, [
-              for (final source in sources)
-                _toStremioStream(source,
-                  scraperName: repoId == null ? task.scrapers.single.name : null),
-            ]))
-              if (seen.add(_dedupeKey(choice.stream))) choice,
-          ];
+          merge(sources);
+          choices = collected;
         }
       }
       _emit(StremioLinkGroup(

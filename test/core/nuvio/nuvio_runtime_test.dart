@@ -349,6 +349,17 @@ function getStreams(tmdbId, mediaType) {
       expect(firstWave.single.url, 'https://cdn.example.com/ok.m3u8');
       expect(mgr.loaded, [fast.uid]);
 
+      mgr.loaded.clear();
+      final continuation = await provider.fetchStreamsForTmdb(
+        const NuvioTmdbQuery(tmdbId: '550', mediaType: 'movie'),
+        specificRepoId: repoId,
+        scraperOrder: [slow.uid, fast.uid, crashing.uid],
+        offset: 1,
+        limit: 1,
+      );
+      expect(continuation.single.url, 'https://cdn.example.com/ok.m3u8');
+      expect(mgr.loaded, [fast.uid]);
+
     });
 
     test('honors dynamic maxConcurrentProvider changes across parallel runs', () async {

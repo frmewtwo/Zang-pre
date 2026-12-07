@@ -549,6 +549,13 @@ void main() {
             addedAtMs: 1,
             updatedAtMs: 1,
           ),
+          'r2': NuvioRepo(
+            id: 'r2',
+            name: 'Other Repo',
+            manifestUrl: 'https://r2.test/manifest.json',
+            addedAtMs: 1,
+            updatedAtMs: 1,
+          ),
         },
         scrapersList: const [
           NuvioScraper(
@@ -571,18 +578,30 @@ void main() {
             supportedTypes: ['movie', 'tv'],
             updatedAtMs: 1,
           ),
+          NuvioScraper(
+            uid: 'r2:other',
+            repoId: 'r2',
+            manifestId: 'other',
+            name: 'OtherPlugin',
+            scriptUrl: 'https://r2.test/other.js',
+            filename: 'other.js',
+            supportedTypes: ['tv'],
+            updatedAtMs: 1,
+          ),
         ],
       );
       expect(groupedMgr.groupByRepo, isTrue);
       await sl.unregister<NuvioManager>();
       sl.registerSingleton<NuvioManager>(groupedMgr);
 
+      var calls = 0;
       final nuvio = _StubNuvioProvider((
         query, {
         cancelToken,
         specificScraperUid,
         specificRepoId,
       }) async {
+        calls++;
         expect(specificRepoId, 'r1');
         expect(specificScraperUid, isNull);
         return const [
@@ -643,7 +662,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('NUVIO · ALPHA REPO'), findsOneWidget);
-      expect(find.byKey(const Key('stremio_nuvio_beta_badge')), findsOneWidget);
+      expect(find.byKey(const ValueKey('filter-chip:Nuvio · Other Repo')), findsOneWidget);
+      expect(calls, 0);
 
       await tester.tap(find.byKey(const ValueKey('filter-chip:Nuvio · Alpha Repo')));
       await tester.runAsync(
@@ -658,6 +678,7 @@ void main() {
       await tester.tap(find.text('Nuvio · HubCloud · 720p').first);
       await tester.pumpAndSettle();
       expect(picked?.url, 'https://r1.cdn/hub.mp4');
+      expect(calls, 1);
     },
   );
 }

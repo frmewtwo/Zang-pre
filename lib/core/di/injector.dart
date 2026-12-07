@@ -855,9 +855,6 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
     ),
     dispose: (runtime) => runtime.dispose(),
   );
-  sl.registerLazySingleton<NuvioProvider>(
-    () => NuvioProvider(manager: nuvioManager, runtimeFactory: () => sl<NuvioRuntime>()),
-  );
 
   // --- Provider registry data layer ---------------------------------
   await ProviderReposRegistry.init();
@@ -1160,6 +1157,15 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   // Z Mode: the catalogue router and its metadata side. Off by default;
   // registering it costs nothing but makes the toggle instant.
   await registerZangetsuMode(sl);
+
+  // The repositories can look up the optional provider on demand. Register
+  // after their construction so boot never resolves the lazy singleton.
+  sl.registerLazySingleton<NuvioProvider>(
+    () => NuvioProvider(
+      manager: nuvioManager,
+      runtimeFactory: () => sl<NuvioRuntime>(),
+    ),
+  );
 
   // TV loads JS providers on demand. Reapply any source already available
   // when its shell opens.

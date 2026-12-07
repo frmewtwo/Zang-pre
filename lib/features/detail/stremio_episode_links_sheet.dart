@@ -255,7 +255,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       }
       if ((group.state == StremioLinkGroupState.error ||
               group.state == StremioLinkGroupState.stale) &&
-          choices.isEmpty) {
+          (choices.isEmpty || isNuvioSourceId(group.installation.id))) {
         rows.add(_ErrorRow(group: group));
       }
       for (final choice in choices) {
