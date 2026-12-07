@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_mode.dart';
+import '../../core/logging/app_logger.dart';
 import '../../core/di/injector.dart';
 import '../../core/nuvio/nuvio_manager.dart';
 import '../../core/nuvio/nuvio_models.dart';
@@ -148,6 +149,7 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
       await _manager.addRepo(url.trim());
       if (mounted) _toast(context.l10n.nuvioRepoAdded);
     } catch (e) {
+      AppLogger.instance.log('[nuvio] UI addRepo failed: $e', level: 'E');
       if (mounted) {
         setState(() => _bannerError = context.l10n.failedToAddRepository('$e'));
       }
@@ -240,7 +242,11 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
     }
     if (_isTv && mounted) focus?.requestFocus();
     if (confirmed == true) {
-      await _manager.removeRepo(repo.id);
+      try {
+        await _manager.removeRepo(repo.id);
+      } catch (e) {
+        AppLogger.instance.log('[nuvio] UI removeRepo failed: $e', level: 'E');
+      }
     }
   }
 

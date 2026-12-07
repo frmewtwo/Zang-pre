@@ -1074,6 +1074,91 @@ void main() {
       expect(ep1Query?.episode, 1);
     },
   );
+
+  test(
+    'EpisodeMetadataService.resolveSeasonAndOffsetForAnime maps Season 3 and Cour 2 offset accurately and invalidateShow cancels active Nuvio tokens',
+    () async {
+      final dio = Dio()
+        ..httpClientAdapter = _LambdaHttpAdapter((options) async {
+          if (options.uri.path == '/3/tv/2000') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'seasons': [
+                  {'season_number': 0, 'air_date': '2023-01-01', 'episode_count': 5},
+                  {'season_number': 1, 'air_date': '2023-10-22', 'episode_count': 24},
+                  {'season_number': 2, 'air_date': '2025-01-10', 'episode_count': 24},
+                  {'season_number': 3, 'air_date': '2026-10-01', 'episode_count': 12},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.uri.path == '/3/tv/2000/season/1') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'episodes': [
+                  for (var i = 1; i <= 12; i++)
+                    {'episode_number': i, 'air_date': '2023-10-22'},
+                  for (var i = 13; i <= 24; i++)
+                    {'episode_number': i, 'air_date': '2024-04-06'},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 200);
+        });
+
+      final epMeta = EpisodeMetadataService(dio);
+
+      // Season 3 title cue maps to season 3, offset 0.
+      final s3 = await epMeta.resolveSeasonAndOffsetForAnime(
+        tmdbId: 2000,
+        title: 'The Apothecary Diaries Season 3',
+      );
+      expect(s3.season, 3);
+      expect(s3.episodeOffset, 0);
+
+      // Cour 2 / Part 2 air-date within Season 1 maps ep/1 to (season=1, offset=12 -> ep=13).
+      final cour2 = await epMeta.resolveSeasonAndOffsetForAnime(
+        tmdbId: 2000,
+        title: 'Cour 2',
+        startDate: DateTime(2024, 4, 6),
+      );
+      expect(cour2.season, 1);
+      expect(cour2.episodeOffset, 12);
+
+      // Verify invalidateShow cancels active in-flight Nuvio tokens immediately.
+      CancelToken? captured;
+      final gate = Completer<void>();
+      final nuvioMgr = _FakeNuvioManager();
+      final nuvioProv = _StubNuvioProvider((
+        query, {
+        cancelToken,
+        onPartialStreams,
+        specificScraperUid,
+        specificRepoId,
+      }) async {
+        captured = cancelToken;
+        await gate.future;
+        return const [];
+      }, manager: nuvioMgr);
+      final src = _EmptySrc(nuvioManager: nuvioMgr);
+      final resolver = buildResolver(nuvioProv, src: src);
+      const c = ZCanonical(ZKind.movie, 'tmdb:550');
+      unawaited(resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1').catchError((_) => throw StateError('done')));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      resolver.invalidateShow(c);
+      expect(captured?.isCancelled, isTrue);
+      if (!gate.isCompleted) gate.complete();
+    },
+  );
 }
 
 class _LambdaHttpAdapter implements HttpClientAdapter {

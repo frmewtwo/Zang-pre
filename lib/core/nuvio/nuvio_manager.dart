@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
 import '../hive/safe_box.dart';
+import '../logging/app_logger.dart';
 import '../profiles/profile_scope.dart';
 import '../profiles/profile_sources.dart';
 import 'nuvio_models.dart';
@@ -70,6 +71,7 @@ class NuvioManager extends ChangeNotifier {
 
   final Map<String, NuvioRepo> _repos = {};
   final Map<String, NuvioScraper> _scrapers = {};
+  final Map<String, CancelToken> _activeSyncTokens = {};
 
   bool get isInitialized => _initialized;
   bool get globalEnabled => _globalEnabled;
@@ -247,6 +249,7 @@ class NuvioManager extends ChangeNotifier {
   }) async {
     await _ensureReady();
     final trimmedUrl = manifestUrl.trim();
+    AppLogger.instance.log('[nuvio] addRepo start url=$trimmedUrl');
     final existing = _repos.values
         .where(
           (r) => r.manifestUrl.trim().toLowerCase() == trimmedUrl.toLowerCase(),
@@ -256,55 +259,81 @@ class NuvioManager extends ChangeNotifier {
       return refreshRepo(existing.id, cancelToken: cancelToken);
     }
 
-    final rawJson = await _fetchText(trimmedUrl, cancelToken: cancelToken);
-    final parsed = NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
+    final syncToken = CancelToken();
+    cancelToken?.whenCancel.then((_) {
+      if (!syncToken.isCancelled) syncToken.cancel('caller_cancelled');
+    });
+    _activeSyncTokens[trimmedUrl.toLowerCase()] = syncToken;
 
-    final downloadedUids = <String>[];
-    final failedNames = <String>[];
-    final installedScrapers = <NuvioScraper>[];
+    try {
+      final rawJson = await _fetchText(trimmedUrl, cancelToken: syncToken);
+      final parsed = NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
+      _activeSyncTokens[parsed.repo.id] = syncToken;
 
-    await _downloadBatch(
-      parsed.scrapers,
-      cancelToken: cancelToken,
-      onEach: (s, code, err) async {
-        if (code != null) {
-          await _scriptStore.writeScript(s.uid, code);
-          downloadedUids.add(s.uid);
-          installedScrapers.add(s);
-        } else {
-          failedNames.add(s.name);
-        }
-      },
-    );
+      final downloadedUids = <String>[];
+      final failedNames = <String>[];
+      final installedScrapers = <NuvioScraper>[];
 
-    if (installedScrapers.isEmpty) {
-      await _scriptStore.deleteScripts(downloadedUids);
-      throw const NuvioManifestException(
-        'Failed to download any scraper script from repository',
+      await _downloadBatch(
+        parsed.scrapers,
+        cancelToken: syncToken,
+        onEach: (s, code, err) async {
+          if (code != null) {
+            await _scriptStore.writeScript(s.uid, code);
+            downloadedUids.add(s.uid);
+            installedScrapers.add(s);
+          } else {
+            failedNames.add(s.name);
+            AppLogger.instance.log(
+              '[nuvio] addRepo script failed name=${s.name} err=$err',
+              level: 'W',
+            );
+          }
+        },
       );
+
+      if (installedScrapers.isEmpty) {
+        await _scriptStore.deleteScripts(downloadedUids);
+        AppLogger.instance.log(
+          '[nuvio] addRepo failed: 0/${parsed.scrapers.length} scripts downloaded for $trimmedUrl',
+          level: 'E',
+        );
+        throw const NuvioManifestException(
+          'Failed to download any scraper script from repository',
+        );
+      }
+
+      final repoToSave = failedNames.isEmpty
+          ? parsed.repo
+          : parsed.repo.copyWith(
+              lastError: () =>
+                  'Failed to fetch ${failedNames.length} script(s): ${failedNames.join(', ')}',
+            );
+
+      _repos[repoToSave.id] = repoToSave;
+      await _reposBox!.put(repoToSave.id, repoToSave.toMap());
+
+      for (final s in installedScrapers) {
+        _scrapers[s.uid] = s;
+        await _scrapersBox!.put(s.uid, s.toMap());
+      }
+
+      _bumpRevision();
+      AppLogger.instance.log(
+        '[nuvio] addRepo done repo=${repoToSave.id} installed=${installedScrapers.length} failed=${failedNames.length}',
+      );
+      return NuvioRepoSyncResult(
+        repo: repoToSave,
+        scrapers: installedScrapers,
+        failedScrapers: failedNames,
+      );
+    } catch (e) {
+      AppLogger.instance.log('[nuvio] addRepo error url=$trimmedUrl: $e', level: 'E');
+      rethrow;
+    } finally {
+      _activeSyncTokens.remove(trimmedUrl.toLowerCase());
+      _activeSyncTokens.removeWhere((_, v) => identical(v, syncToken));
     }
-
-    final repoToSave = failedNames.isEmpty
-        ? parsed.repo
-        : parsed.repo.copyWith(
-            lastError: () =>
-                'Failed to fetch ${failedNames.length} script(s): ${failedNames.join(', ')}',
-          );
-
-    _repos[repoToSave.id] = repoToSave;
-    await _reposBox!.put(repoToSave.id, repoToSave.toMap());
-
-    for (final s in installedScrapers) {
-      _scrapers[s.uid] = s;
-      await _scrapersBox!.put(s.uid, s.toMap());
-    }
-
-    _bumpRevision();
-    return NuvioRepoSyncResult(
-      repo: repoToSave,
-      scrapers: installedScrapers,
-      failedScrapers: failedNames,
-    );
   }
 
   /// Re-fetches `manifest.json` and updates scripts for [repoId], preserving
@@ -426,6 +455,20 @@ class NuvioManager extends ChangeNotifier {
   /// Deletes [repoId], all of its scraper metadata, and its cached `.js` files.
   Future<void> removeRepo(String repoId) async {
     await _ensureReady();
+    final repo = _repos[repoId];
+    final tokenById = _activeSyncTokens.remove(repoId);
+    if (tokenById != null && !tokenById.isCancelled) {
+      tokenById.cancel('repo_removed');
+    }
+    if (repo != null) {
+      final tokenByUrl = _activeSyncTokens.remove(
+        repo.manifestUrl.trim().toLowerCase(),
+      );
+      if (tokenByUrl != null && !tokenByUrl.isCancelled) {
+        tokenByUrl.cancel('repo_removed');
+      }
+    }
+
     final uids = _scrapers.values
         .where((s) => s.repoId == repoId)
         .map((s) => s.uid)
@@ -439,6 +482,9 @@ class NuvioManager extends ChangeNotifier {
     await _reposBox!.delete(repoId);
     await _scriptStore.deleteScripts(uids);
     _bumpRevision();
+    AppLogger.instance.log(
+      '[nuvio] removeRepo id=$repoId scrapers=${uids.length}',
+    );
   }
 
   /// Reads cached `.js` code for [scraper], falling back to network download if

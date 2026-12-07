@@ -184,6 +184,16 @@ class NuvioRuntime {
 
   String? _cachedCheerioJs;
   String? _cachedHarnessJs;
+  final List<_NuvioPoolWorker> _idleWorkers = [];
+  int _nextRunId = 1;
+
+  /// Disposes any cached idle worker isolates.
+  void dispose() {
+    for (final w in _idleWorkers) {
+      w.dispose();
+    }
+    _idleWorkers.clear();
+  }
 
   Future<(String, String)> _loadBundles() async {
     _cachedCheerioJs ??= await _assetLoader(cheerioAssetPath);
@@ -335,144 +345,50 @@ class NuvioRuntime {
     required CancelToken? cancelToken,
     required Stopwatch stopwatch,
   }) async {
-    final receivePort = ReceivePort();
-    Isolate? isolate;
-    SendPort? workerCmdPort;
-    final doneCompleter = Completer<NuvioExecutionResult>();
-    final latestLogs = <NuvioLogEntry>[];
-    var finished = false;
-
-    void finish(NuvioExecutionResult result) {
-      if (finished) return;
-      finished = true;
-      if (!doneCompleter.isCompleted) {
-        doneCompleter.complete(result);
-      }
-      receivePort.close();
-    }
-
-    receivePort.listen((dynamic message) {
-      if (message is! Map) return;
-      final type = message['type'];
-      if (type == 'ready') {
-        workerCmdPort = message['sendPort'] as SendPort?;
-        return;
-      }
-      if (type == 'http') {
-        final reqMap = Map<String, dynamic>.from(message['request'] as Map);
-        final req = NuvioHttpRequest.fromMap(reqMap);
-        unawaited(
-          _performHttp(req, cancelToken, timeout)
-              .then((resp) {
-                workerCmdPort?.send(<String, dynamic>{
-                  'type': 'httpResult',
-                  'id': req.id,
-                  'ok': true,
-                  'payload': resp.toPayloadJson(),
-                });
-              })
-              .catchError((Object err) {
-                workerCmdPort?.send(<String, dynamic>{
-                  'type': 'httpResult',
-                  'id': req.id,
-                  'ok': false,
-                  'error': err.toString(),
-                });
-              }),
-        );
-        return;
-      }
-      if (type == 'logs') {
-        final rawLogs = message['logs'];
-        if (rawLogs is List) {
-          for (final l in rawLogs) {
-            if (l is Map) {
-              latestLogs.add(
-                NuvioLogEntry.fromMap(Map<String, dynamic>.from(l)),
-              );
-            }
-          }
-        }
-        return;
-      }
-      if (type == 'done') {
-        final rawStreams = (message['streams'] as List? ?? const [])
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .toList();
-        final logs = (message['logs'] as List? ?? const [])
-            .whereType<Map>()
-            .map((m) => NuvioLogEntry.fromMap(Map<String, dynamic>.from(m)))
-            .toList();
-        finish(
-          NuvioExecutionResult(
-            rawStreams: rawStreams,
-            elapsed: stopwatch.elapsed,
-            logs: logs.isNotEmpty ? logs : latestLogs,
-            error: message['error'] as String?,
-            timedOut: message['timedOut'] == true,
-            cancelled: message['cancelled'] == true,
-          ),
-        );
-      }
-    });
-
+    _NuvioPoolWorker? worker;
+    var tainted = false;
     try {
-      isolate = await Isolate.spawn(_nuvioIsolateEntry, <String, dynamic>{
-        'replyPort': receivePort.sendPort,
-        'cheerioJs': cheerioJs,
-        'harnessJs': harnessJs,
-        'scriptCode': scriptCode,
-        'tmdbId': tmdbId,
-        'mediaType': mediaType,
-        'season': season,
-        'episode': episode,
-        'timeoutMs': timeout.inMilliseconds,
-      });
-
-      if (cancelToken != null) {
-        unawaited(
-          cancelToken.whenCancel.then((_) {
-            workerCmdPort?.send(const <String, dynamic>{'type': 'abort'});
-            finish(
-              NuvioExecutionResult(
-                rawStreams: const [],
-                elapsed: stopwatch.elapsed,
-                logs: latestLogs,
-                cancelled: true,
-                error: 'Cancelled',
-              ),
+      worker = _idleWorkers.isNotEmpty
+          ? _idleWorkers.removeLast()
+          : await _NuvioPoolWorker.spawn(
+              cheerioJs: cheerioJs,
+              harnessJs: harnessJs,
             );
-          }),
-        );
+
+      final runId = _nextRunId++;
+      final result = await worker.run(
+        runId: runId,
+        scriptCode: scriptCode,
+        tmdbId: tmdbId,
+        mediaType: mediaType,
+        season: season,
+        episode: episode,
+        timeout: timeout,
+        cancelToken: cancelToken,
+        stopwatch: stopwatch,
+        onHttp: (req) => _performHttp(req, cancelToken, timeout),
+      );
+      if (result.timedOut || result.cancelled) {
+        tainted = true;
       }
-
-      final timer = Timer(timeout + const Duration(milliseconds: 250), () {
-        workerCmdPort?.send(const <String, dynamic>{'type': 'abort'});
-        finish(
-          NuvioExecutionResult(
-            rawStreams: const [],
-            elapsed: stopwatch.elapsed,
-            logs: latestLogs,
-            timedOut: true,
-            error: 'Timed out after ${timeout.inSeconds}s',
-          ),
-        );
-      });
-
-      final result = await doneCompleter.future;
-      timer.cancel();
       return result;
     } catch (e) {
+      tainted = true;
       return NuvioExecutionResult(
         rawStreams: const [],
         elapsed: stopwatch.elapsed,
-        logs: latestLogs,
         error: e.toString(),
       );
     } finally {
-      receivePort.close();
-      isolate?.kill(priority: Isolate.immediate);
+      if (worker != null) {
+        if (tainted ||
+            worker.isDisposed ||
+            _idleWorkers.length >= _semaphore._limit) {
+          worker.dispose();
+        } else {
+          _idleWorkers.add(worker);
+        }
+      }
     }
   }
 
@@ -522,29 +438,246 @@ class NuvioRuntime {
   }
 }
 
-void _nuvioIsolateEntry(Map<String, dynamic> args) {
+class _NuvioPoolWorker {
+  _NuvioPoolWorker._(this._isolate, this._receivePort, this._cmdPort);
+
+  final Isolate _isolate;
+  final ReceivePort _receivePort;
+  final SendPort _cmdPort;
+  bool isDisposed = false;
+
+  int? _activeRunId;
+  Completer<NuvioExecutionResult>? _doneCompleter;
+  List<NuvioLogEntry> _latestLogs = [];
+  Stopwatch? _stopwatch;
+  Future<NuvioHttpResponse> Function(NuvioHttpRequest req)? _onHttp;
+
+  static Future<_NuvioPoolWorker> spawn({
+    required String cheerioJs,
+    required String harnessJs,
+  }) async {
+    final receivePort = ReceivePort();
+    final readyCompleter = Completer<SendPort>();
+    final isolate = await Isolate.spawn(_nuvioPoolWorkerEntry, <String, dynamic>{
+      'replyPort': receivePort.sendPort,
+      'cheerioJs': cheerioJs,
+      'harnessJs': harnessJs,
+    });
+
+    _NuvioPoolWorker? worker;
+
+    receivePort.listen((dynamic msg) {
+      if (msg is Map && msg['type'] == 'ready') {
+        final cmdPort = msg['sendPort'] as SendPort;
+        if (!readyCompleter.isCompleted) {
+          readyCompleter.complete(cmdPort);
+        }
+        return;
+      }
+      worker?._onMessage(msg);
+    });
+
+    final cmdPort = await readyCompleter.future;
+    worker = _NuvioPoolWorker._(isolate, receivePort, cmdPort);
+    return worker;
+  }
+
+  void _onMessage(dynamic message) {
+    if (message is! Map) return;
+    final msgRunId = (message['runId'] as num?)?.toInt();
+    if (_activeRunId == null || msgRunId != _activeRunId) return;
+
+    final type = message['type'];
+    if (type == 'http') {
+      final reqMap = Map<String, dynamic>.from(message['request'] as Map);
+      final req = NuvioHttpRequest.fromMap(reqMap);
+      final handler = _onHttp;
+      if (handler == null) return;
+      unawaited(
+        handler(req)
+            .then((resp) {
+              _cmdPort.send(<String, dynamic>{
+                'type': 'httpResult',
+                'runId': msgRunId,
+                'id': req.id,
+                'ok': true,
+                'payload': resp.toPayloadJson(),
+              });
+            })
+            .catchError((Object err) {
+              _cmdPort.send(<String, dynamic>{
+                'type': 'httpResult',
+                'runId': msgRunId,
+                'id': req.id,
+                'ok': false,
+                'error': err.toString(),
+              });
+            }),
+      );
+      return;
+    }
+    if (type == 'logs') {
+      final rawLogs = message['logs'];
+      if (rawLogs is List) {
+        for (final l in rawLogs) {
+          if (l is Map) {
+            _latestLogs.add(
+              NuvioLogEntry.fromMap(Map<String, dynamic>.from(l)),
+            );
+          }
+        }
+      }
+      return;
+    }
+    if (type == 'done') {
+      final rawStreams = (message['streams'] as List? ?? const [])
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+      final logs = (message['logs'] as List? ?? const [])
+          .whereType<Map>()
+          .map((m) => NuvioLogEntry.fromMap(Map<String, dynamic>.from(m)))
+          .toList();
+      _finish(
+        NuvioExecutionResult(
+          rawStreams: rawStreams,
+          elapsed: _stopwatch?.elapsed ?? Duration.zero,
+          logs: logs.isNotEmpty ? logs : _latestLogs,
+          error: message['error'] as String?,
+          timedOut: message['timedOut'] == true,
+          cancelled: message['cancelled'] == true,
+        ),
+      );
+    }
+  }
+
+  void _finish(NuvioExecutionResult result) {
+    final c = _doneCompleter;
+    _activeRunId = null;
+    _doneCompleter = null;
+    _onHttp = null;
+    if (c != null && !c.isCompleted) {
+      c.complete(result);
+    }
+  }
+
+  Future<NuvioExecutionResult> run({
+    required int runId,
+    required String scriptCode,
+    required String tmdbId,
+    required String mediaType,
+    int? season,
+    int? episode,
+    required Duration timeout,
+    required CancelToken? cancelToken,
+    required Stopwatch stopwatch,
+    required Future<NuvioHttpResponse> Function(NuvioHttpRequest req) onHttp,
+  }) async {
+    _activeRunId = runId;
+    _latestLogs = [];
+    _stopwatch = stopwatch;
+    _onHttp = onHttp;
+    final completer = Completer<NuvioExecutionResult>();
+    _doneCompleter = completer;
+
+    _cmdPort.send(<String, dynamic>{
+      'type': 'run',
+      'runId': runId,
+      'scriptCode': scriptCode,
+      'tmdbId': tmdbId,
+      'mediaType': mediaType,
+      'season': season,
+      'episode': episode,
+      'timeoutMs': timeout.inMilliseconds,
+    });
+
+    if (cancelToken != null) {
+      unawaited(
+        cancelToken.whenCancel.then((_) {
+          if (_activeRunId != runId) return;
+          _cmdPort.send(<String, dynamic>{'type': 'abort', 'runId': runId});
+          _finish(
+            NuvioExecutionResult(
+              rawStreams: const [],
+              elapsed: stopwatch.elapsed,
+              logs: _latestLogs,
+              cancelled: true,
+              error: 'Cancelled',
+            ),
+          );
+        }),
+      );
+    }
+
+    final timer = Timer(timeout + const Duration(milliseconds: 250), () {
+      if (_activeRunId != runId) return;
+      _cmdPort.send(<String, dynamic>{'type': 'abort', 'runId': runId});
+      _finish(
+        NuvioExecutionResult(
+          rawStreams: const [],
+          elapsed: stopwatch.elapsed,
+          logs: _latestLogs,
+          timedOut: true,
+          error: 'Timed out after ${timeout.inSeconds}s',
+        ),
+      );
+    });
+
+    try {
+      return await completer.future;
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  void dispose() {
+    if (isDisposed) return;
+    isDisposed = true;
+    _activeRunId = null;
+    _receivePort.close();
+    _isolate.kill(priority: Isolate.immediate);
+  }
+}
+
+void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
   final replyPort = args['replyPort'] as SendPort;
+  final cheerioJs = args['cheerioJs'] as String;
+  final harnessJs = args['harnessJs'] as String;
   final cmdPort = ReceivePort();
+
+  final rt = getJavascriptRuntime(xhr: false);
+  final cheerioRes = rt.evaluate(cheerioJs);
+  final harnessRes = rt.evaluate(harnessJs);
+  final initError = cheerioRes.isError
+      ? 'JS runtime cheerio init failed: ${cheerioRes.stringResult}'
+      : (harnessRes.isError
+            ? 'JS runtime harness init failed: ${harnessRes.stringResult}'
+            : null);
+
   replyPort.send(<String, dynamic>{
     'type': 'ready',
     'sendPort': cmdPort.sendPort,
   });
 
   final pendingHttp = <int, Completer<String>>{};
+  int? activeRunId;
   var aborted = false;
 
   cmdPort.listen((dynamic message) {
     if (message is! Map) return;
     final type = message['type'];
     if (type == 'abort') {
-      aborted = true;
-      for (final c in pendingHttp.values) {
-        if (!c.isCompleted) c.completeError('Aborted');
+      if (message['runId'] == activeRunId) {
+        aborted = true;
+        for (final c in pendingHttp.values) {
+          if (!c.isCompleted) c.completeError('Aborted');
+        }
+        pendingHttp.clear();
       }
-      pendingHttp.clear();
       return;
     }
     if (type == 'httpResult') {
+      if (message['runId'] != activeRunId) return;
       final id = (message['id'] as num).toInt();
       final completer = pendingHttp.remove(id);
       if (completer == null || completer.isCompleted) return;
@@ -553,22 +686,38 @@ void _nuvioIsolateEntry(Map<String, dynamic> args) {
       } else {
         completer.completeError((message['error'] ?? 'HTTP error').toString());
       }
+      return;
     }
-  });
+    if (type == 'run') {
+      final runId = (message['runId'] as num).toInt();
+      activeRunId = runId;
+      aborted = false;
+      pendingHttp.clear();
+      final sw = Stopwatch()..start();
 
-  final rt = getJavascriptRuntime(xhr: false);
-  final sw = Stopwatch()..start();
-  unawaited(
-    _runDriverLoop(
+      if (initError != null) {
+        replyPort.send(<String, dynamic>{
+          'type': 'done',
+          'runId': runId,
+          'streams': const <Map<String, dynamic>>[],
+          'logs': const <Map<String, dynamic>>[],
+          'error': initError,
+        });
+        return;
+      }
+
+      unawaited(
+        _runDriverLoop(
           rt: rt,
-          cheerioJs: args['cheerioJs'] as String,
-          harnessJs: args['harnessJs'] as String,
-          scriptCode: args['scriptCode'] as String,
-          tmdbId: args['tmdbId'] as String,
-          mediaType: args['mediaType'] as String,
-          season: args['season'] as int?,
-          episode: args['episode'] as int?,
-          timeout: Duration(milliseconds: args['timeoutMs'] as int),
+          cheerioJs: cheerioJs,
+          harnessJs: harnessJs,
+          skipBundleEval: true,
+          scriptCode: message['scriptCode'] as String,
+          tmdbId: message['tmdbId'] as String,
+          mediaType: message['mediaType'] as String,
+          season: message['season'] as int?,
+          episode: message['episode'] as int?,
+          timeout: Duration(milliseconds: message['timeoutMs'] as int),
           stopwatch: sw,
           isCancelled: () => aborted,
           cancelNotifier: null,
@@ -577,6 +726,7 @@ void _nuvioIsolateEntry(Map<String, dynamic> args) {
             pendingHttp[req.id] = c;
             replyPort.send(<String, dynamic>{
               'type': 'http',
+              'runId': runId,
               'request': req.toMap(),
             });
             return c.future;
@@ -585,6 +735,7 @@ void _nuvioIsolateEntry(Map<String, dynamic> args) {
             if (logs.isEmpty) return;
             replyPort.send(<String, dynamic>{
               'type': 'logs',
+              'runId': runId,
               'logs': logs
                   .map(
                     (l) => <String, dynamic>{
@@ -596,10 +747,10 @@ void _nuvioIsolateEntry(Map<String, dynamic> args) {
                   .toList(),
             });
           },
-        )
-        .then((res) {
+        ).then((res) {
           replyPort.send(<String, dynamic>{
             'type': 'done',
+            'runId': runId,
             'streams': res.rawStreams,
             'logs': res.logs
                 .map(
@@ -614,14 +765,10 @@ void _nuvioIsolateEntry(Map<String, dynamic> args) {
             'timedOut': res.timedOut,
             'cancelled': res.cancelled,
           });
-        })
-        .whenComplete(() {
-          try {
-            rt.dispose();
-          } catch (_) {}
-          cmdPort.close();
         }),
-  );
+      );
+    }
+  });
 }
 
 class _DriverEvent {
@@ -639,6 +786,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   required JavascriptRuntime rt,
   required String cheerioJs,
   required String harnessJs,
+  bool skipBundleEval = false,
   required String scriptCode,
   required String tmdbId,
   required String mediaType,
@@ -674,22 +822,24 @@ Future<NuvioExecutionResult> _runDriverLoop({
     } catch (_) {}
   }
 
-  // Evaluate bundled cheerio + Nuvio harness.
-  final cheerioRes = rt.evaluate(cheerioJs);
-  if (cheerioRes.isError) {
-    return NuvioExecutionResult(
-      rawStreams: const [],
-      elapsed: stopwatch.elapsed,
-      error: 'JS runtime cheerio init failed: ${cheerioRes.stringResult}',
-    );
-  }
-  final harnessRes = rt.evaluate(harnessJs);
-  if (harnessRes.isError) {
-    return NuvioExecutionResult(
-      rawStreams: const [],
-      elapsed: stopwatch.elapsed,
-      error: 'JS runtime harness init failed: ${harnessRes.stringResult}',
-    );
+  // Evaluate bundled cheerio + Nuvio harness once per runtime.
+  if (!skipBundleEval) {
+    final cheerioRes = rt.evaluate(cheerioJs);
+    if (cheerioRes.isError) {
+      return NuvioExecutionResult(
+        rawStreams: const [],
+        elapsed: stopwatch.elapsed,
+        error: 'JS runtime cheerio init failed: ${cheerioRes.stringResult}',
+      );
+    }
+    final harnessRes = rt.evaluate(harnessJs);
+    if (harnessRes.isError) {
+      return NuvioExecutionResult(
+        rawStreams: const [],
+        elapsed: stopwatch.elapsed,
+        error: 'JS runtime harness init failed: ${harnessRes.stringResult}',
+      );
+    }
   }
 
   // Load scraper module safely.

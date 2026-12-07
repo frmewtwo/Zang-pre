@@ -516,6 +516,113 @@ class EpisodeMetadataService {
     return null;
   }
 
+  /// Extracts an explicit season number from an anime title (e.g.,
+  /// `Season 3`, `3rd Season`, `2nd Season`, `S3`), returning `null` if none.
+  static int? parseTitleSeasonNumber(String? title) {
+    if (title == null || title.trim().isEmpty) return null;
+    final m1 = RegExp(
+      r'\bSeason\s+(\d+)\b',
+      caseSensitive: false,
+    ).firstMatch(title);
+    if (m1 != null) {
+      final n = int.tryParse(m1.group(1)!);
+      if (n != null && n > 0) return n;
+    }
+    final m2 = RegExp(
+      r'\b(\d+)(?:st|nd|rd|th)\s+Season\b',
+      caseSensitive: false,
+    ).firstMatch(title);
+    if (m2 != null) {
+      final n = int.tryParse(m2.group(1)!);
+      if (n != null && n > 0) return n;
+    }
+    return null;
+  }
+
+  /// Resolves `(season, episodeOffset)` for an anime on a multi-season TMDB TV
+  /// show using explicit title season cues and TMDB season/episode air dates
+  /// (including Part 2 / Cour 2 episode offsets within a single TMDB season).
+  Future<({int season, int episodeOffset})> resolveSeasonAndOffsetForAnime({
+    required int tmdbId,
+    String? title,
+    String? altTitle,
+    DateTime? startDate,
+  }) async {
+    final titleSeason =
+        parseTitleSeasonNumber(title) ?? parseTitleSeasonNumber(altTitle);
+    try {
+      final res = await _dio
+          .get<dynamic>(
+            '$_tmdbBase/tv/$tmdbId',
+            options: Options(validateStatus: (s) => s != null && s < 500),
+          )
+          .timeout(const Duration(seconds: 6));
+      final rawSeasons = (res.data is Map) ? res.data['seasons'] : null;
+      if (rawSeasons is List) {
+        final seasons = <({int number, DateTime? airDate, int count})>[
+          for (final s in rawSeasons)
+            if (s is Map && ((s['season_number'] as num?)?.toInt() ?? 0) > 0)
+              (
+                number: (s['season_number'] as num).toInt(),
+                airDate: DateTime.tryParse(
+                  s['air_date']?.toString() ?? '',
+                ),
+                count: (s['episode_count'] as num?)?.toInt() ?? 0,
+              ),
+        ]..sort((a, b) => a.number.compareTo(b.number));
+
+        if (seasons.isNotEmpty) {
+          if (titleSeason != null &&
+              seasons.any((s) => s.number == titleSeason)) {
+            return (season: titleSeason, episodeOffset: 0);
+          }
+          if (startDate != null) {
+            ({int number, DateTime? airDate, int count})? best;
+            for (final s in seasons) {
+              if (s.airDate == null) continue;
+              if (!s.airDate!.isAfter(
+                startDate.add(const Duration(days: 45)),
+              )) {
+                best = s;
+              }
+            }
+            if (best != null) {
+              var offset = 0;
+              if (best.airDate != null &&
+                  startDate.difference(best.airDate!).inDays > 30) {
+                // Likely Part 2 / Cour 2 within the same TMDB season.
+                final sRes = await _dio
+                    .get<dynamic>(
+                      '$_tmdbBase/tv/$tmdbId/season/${best.number}',
+                      options: Options(
+                        validateStatus: (s) => s != null && s < 500,
+                      ),
+                    )
+                    .timeout(const Duration(seconds: 6));
+                final eps = (sRes.data is Map) ? sRes.data['episodes'] : null;
+                if (eps is List) {
+                  final cutoff = startDate.subtract(const Duration(days: 7));
+                  for (final ep in eps) {
+                    if (ep is! Map) continue;
+                    final epAir = DateTime.tryParse(
+                      ep['air_date']?.toString() ?? '',
+                    );
+                    if (epAir != null && epAir.isBefore(cutoff)) {
+                      offset++;
+                    }
+                  }
+                }
+              }
+              return (season: best.number, episodeOffset: offset);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    return (season: titleSeason ?? 1, episodeOffset: 0);
+  }
+
   /// The TVDB/TMDB season this title belongs to, from an AniZip payload.
   ///
   /// AniList has no season number — it files every cour as its own title, so

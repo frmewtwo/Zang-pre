@@ -275,4 +275,64 @@ void main() {
       mgr.dispose();
     },
   );
+
+  test(
+    'removeRepo followed immediately by addRepo succeeds and tolerates individual script failures on 40+ plugin repos',
+    () async {
+      final plugins = List.generate(
+        42,
+        (i) => {
+          'id': 'p$i',
+          'name': 'Plugin $i',
+          'version': '1.0.0',
+          'types': ['movie', 'tv'],
+          'scriptUrl': 'https://repo.test/p$i.js',
+        },
+      );
+      var concurrentDownloads = 0;
+      var peakDownloads = 0;
+
+      final dio = Dio()
+        ..httpClientAdapter = _Adapter((options) async {
+          if (options.uri.path == '/manifest.json') {
+            return _json({
+              'name': 'Large Repo',
+              'version': '1.0.0',
+              'scrapers': plugins,
+            });
+          }
+          concurrentDownloads++;
+          if (concurrentDownloads > peakDownloads) {
+            peakDownloads = concurrentDownloads;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          concurrentDownloads--;
+          if (options.uri.path == '/p0.js') {
+            return ResponseBody.fromString('error', 500);
+          }
+          return ResponseBody.fromString(
+            'module.exports = { getStreams: () => [] };',
+            200,
+          );
+        });
+
+      final mgr = NuvioManager(dio: dio, scriptStore: scriptStore);
+      await mgr.init();
+
+      final first = await mgr.addRepo('https://repo.test/manifest.json');
+      expect(first.scrapers.length, 41);
+      expect(first.failedScrapers, ['Plugin 0']);
+      expect(peakDownloads, lessThanOrEqualTo(4));
+
+      await mgr.removeRepo(first.repo.id);
+      expect(mgr.repos, isEmpty);
+      expect(mgr.scrapers, isEmpty);
+
+      // Immediately re-add the same repo URL cleanly.
+      final second = await mgr.addRepo('https://repo.test/manifest.json');
+      expect(second.scrapers.length, 41);
+      expect(mgr.repos, hasLength(1));
+      mgr.dispose();
+    },
+  );
 }

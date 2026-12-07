@@ -1585,6 +1585,10 @@ class PlaybackResolver {
     for (final k in _nuvioLive.keys.where((k) => k.startsWith(prefix)).toList()) {
       _nuvioLive.remove(k);
     }
+    for (final token in _activeNuvioTokens.toList()) {
+      if (!token.isCancelled) token.cancel('show_invalidated');
+    }
+    _activeNuvioTokens.clear();
     // Source switch / CF solve — same "try again" intent as an episode tap.
     final clearedBudget = _overBudget.isNotEmpty;
     if (clearedBudget) _overBudget.clear();
