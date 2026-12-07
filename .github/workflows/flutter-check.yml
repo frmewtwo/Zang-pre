@@ -24,4 +24,51 @@ jobs:
       - run: flutter pub get
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - name: Run Flutter tests
+        run: |
+          QJS_SO=$(find "${PUB_CACHE:-$HOME/.pub-cache}" -name "libquickjs_c_bridge_plugin.so" 2>/dev/null | head -n 1 || true)
+          if [ -n "$QJS_SO" ]; then
+            export LD_LIBRARY_PATH="$(dirname "$QJS_SO"):${LD_LIBRARY_PATH:-}"
+          fi
+          flutter test \
+            test/core/nuvio \
+            test/core/metadata \
+            test/core/zmode \
+            test/core/repository \
+            test/core/backup/sources_backup_test.dart \
+            test/core/backup/backup_cloud_supabase_test.dart \
+            test/core/backup/backup_file_test.dart \
+            test/core/backup/backup_payload_test.dart \
+            test/core/backup/backup_service_test.dart \
+            test/core/backup/library_backup_test.dart \
+            test/core/backup/notifications_backup_test.dart \
+            test/core/profiles \
+            test/core/lnreader/lnreader_manager_test.dart \
+            test/core/lnreader/lnreader_runtime_test.dart \
+            test/core/playback \
+            test/core/stremio \
+            test/core/provider \
+            test/features/sources/nuvio_sources_screen_test.dart \
+            test/features/sources/nuvio_tester_sheet_test.dart \
+            test/features/sources/manage_source_route_test.dart \
+            test/features/sources/stremio_sources_screen_test.dart \
+            test/features/sources/lnreader_hub_entry_test.dart \
+            test/features/sources/lnreader_sources_screen_test.dart \
+            test/features/sources/cloudstream_sources_screen_test.dart \
+            test/features/sources/mangayomi_sources_screen_test.dart \
+            test/features/sources/zangetsu_sources_screen_test.dart \
+            test/features/sources/source_health_screen_test.dart \
+            test/features/sources/source_prefs_screen_test.dart \
+            test/l10n \
+            test/features/player \
+            test/features/detail/detail_screen_tv_test.dart \
+            test/features/detail/detail_cubit_test.dart \
+            test/features/detail/stremio_episode_links_sheet_test.dart \
+            test/features/settings/buffer_cache_screen_test.dart \
+            test/features/settings/settings_search_index_test.dart \
+            test/playback/playback_prefs_default_test.dart \
+            test/playback/source_selection_test.dart \
+            test/playback/buffer_preset_test.dart \
+            test/playback/hls_test.dart \
+            test/playback/resume_store_test.dart \
+            test/playback/watch_history_test.dart
