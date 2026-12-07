@@ -232,7 +232,7 @@ void main() {
   });
 
   test(
-    'SourceRepository & Auto Resolve provider list expose Nuvio plugins by plugin name when groupByRepo is disabled',
+    'manual picker exposes individual Nuvio plugins while Auto Resolve excludes them',
     () async {
       await nuvioManager.setGroupByRepo(false);
       final pickable = sourceRepo.pickableSources;
@@ -248,10 +248,7 @@ void main() {
       expect(sourceRepo.taggedName('nuvio:repo_secret:vid'), 'Nuvio · VidSrc');
 
       final autoList = sweepCandidates(ZKind.movie);
-      expect(
-        autoList.map((s) => s.id),
-        containsAll(['nuvio:repo_secret:vid', 'nuvio:repo_secret:emb']),
-      );
+      expect(autoList.map((s) => s.id), ['cs:AniKoto']);
 
       final buckets = categorizedSources();
       final nuvioRows = buckets.movies
@@ -265,7 +262,7 @@ void main() {
         expect(row.repo, isNull);
       }
 
-      // Disabling global Nuvio toggle removes Nuvio from Auto Resolve and picker.
+      // Disabling Nuvio also removes its entries from the manual picker.
       await nuvioManager.setGlobalEnabled(false);
       expect(
         sweepCandidates(ZKind.movie).where((s) => s.id.startsWith('nuvio:')),

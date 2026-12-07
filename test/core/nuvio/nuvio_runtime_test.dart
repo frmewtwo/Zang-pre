@@ -146,22 +146,28 @@ void main() {
 
     for (final cancel in [true, false]) {
       test('${cancel ? 'cancelling' : 'timing out'} closes worker HTTP', () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(() => server.close(force: true));
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(server.close);
         final started = Completer<void>();
         final disconnected = Completer<void>();
-        server.listen((request) async {
-          started.complete();
-          request.response.bufferOutput = false;
-          try {
-            while (true) {
-              request.response.write('chunk');
-              await request.response.flush();
-              await Future<void>.delayed(const Duration(milliseconds: 20));
-            }
-          } catch (_) {
-            disconnected.complete();
-          }
+        server.listen((socket) {
+          addTearDown(socket.destroy);
+          socket.listen(
+            (data) {
+              if (started.isCompleted) return;
+              // Leave the body open and observe TCP EOF directly. HttpResponse
+              // may accept writes even after its HTTP sink has detached.
+              socket.write('HTTP/1.1 200 OK\r\n'
+                  'Content-Length: 4096\r\nConnection: close\r\n\r\nchunk');
+              started.complete();
+            },
+            onDone: () {
+              if (!disconnected.isCompleted) disconnected.complete();
+            },
+            onError: (Object _) {
+              if (!disconnected.isCompleted) disconnected.complete();
+            },
+          );
         });
         final runtime = NuvioRuntime(
           assetLoader: _readAssetFile,
