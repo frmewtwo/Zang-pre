@@ -137,6 +137,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly-${{ github.ref_name }}-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: Zangetsu Nightly ARM64 #${{ github.run_number }} (${{ steps.version.outputs.build_name }}+${{ steps.version.outputs.build_number }})
           prerelease: true
           make_latest: false
