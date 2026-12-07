@@ -1152,7 +1152,11 @@ void main() {
       final src = _EmptySrc(nuvioManager: nuvioMgr);
       final resolver = buildResolver(nuvioProv, src: src);
       const c = ZCanonical(ZKind.movie, 'tmdb:550');
-      unawaited(resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1').catchError((_) => throw StateError('done')));
+      unawaited(
+        resolver
+            .resolveForPlayback('zm://movie/tmdb:550/ep/1')
+            .then<ResolvedPlayback?>((v) => v, onError: (_) => null),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 30));
       resolver.invalidateShow(c);
       expect(captured?.isCancelled, isTrue);
