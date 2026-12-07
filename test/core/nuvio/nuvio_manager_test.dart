@@ -293,13 +293,19 @@ void main() {
       var peakDownloads = 0;
 
       final dio = Dio()
-        ..httpClientAdapter = _Adapter((options) async {
+        ..httpClientAdapter = _AsyncHttpAdapter((options) async {
           if (options.uri.path == '/manifest.json') {
-            return _json({
-              'name': 'Large Repo',
-              'version': '1.0.0',
-              'scrapers': plugins,
-            });
+            return ResponseBody.fromString(
+              jsonEncode({
+                'name': 'Large Repo',
+                'version': '1.0.0',
+                'scrapers': plugins,
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
           }
           concurrentDownloads++;
           if (concurrentDownloads > peakDownloads) {
@@ -335,4 +341,19 @@ void main() {
       mgr.dispose();
     },
   );
+}
+
+class _AsyncHttpAdapter implements HttpClientAdapter {
+  _AsyncHttpAdapter(this._onFetch);
+  final Future<ResponseBody> Function(RequestOptions options) _onFetch;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => _onFetch(options);
+
+  @override
+  void close({bool force = false}) {}
 }
