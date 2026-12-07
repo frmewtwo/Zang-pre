@@ -818,6 +818,7 @@ class _ControlsOverlay extends StatelessWidget {
                           controller: c,
                           duration: d > Duration.zero ? d : duration,
                           onInteract: onInteract,
+                          hudVisible: visible,
                           // MegaSkip — manual jump-forward, riding the timestamp's
                           // line rather than a row of its own above it.
                           trailing: megaSkipEnabled

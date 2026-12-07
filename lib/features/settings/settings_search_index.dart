@@ -245,6 +245,11 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.seekbarStyle,
+    keywords: 'wavy normal aurora seek bar progress',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.doubleTapSkip,
     keywords: 'seek seconds gesture',
   ),
@@ -427,6 +432,11 @@ final settingsLeaves = <SettingsLeaf>[
     LeafParent.reader,
     (l) => l.paginated,
     keywords: 'novel pages scroll book',
+  ),
+  SettingsLeaf(
+    LeafParent.reader,
+    (l) => l.paperPageTurn,
+    keywords: 'page turn curl animation manga novel',
   ),
 
   SettingsLeaf(LeafParent.reader, (l) => l.showPageNumber),
