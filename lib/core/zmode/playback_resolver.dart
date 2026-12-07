@@ -1087,16 +1087,18 @@ class PlaybackResolver {
       // the sweep below.
       final pinned = _matcher.pinnedSource(p.show);
       final selected = _matcher.sourceForTitle(p.show);
+      final dead =
+          _unplayable[_winKey(zmEpisodeUrl, category)] ?? const <String>{};
+      // Native playback can ask for recovery after a non-Nuvio source
+      // actually supplied dead links. A pinned plugin stays source-specific.
       final ordered = [
-        if (pinned != null)
+        if (pinned != null && (!dead.contains(pinned) || _isNuvioId(pinned)))
           pinned
         else if (selected != null && _isNuvioId(selected))
           selected
         else
           ..._orderedCandidates(p.show),
       ];
-      final dead =
-          _unplayable[_winKey(zmEpisodeUrl, category)] ?? const <String>{};
       final explicitNuvio = selected != null && _isNuvioId(selected);
       final hasNuvioInPool =
           ordered.any(_isNuvioId) ||
