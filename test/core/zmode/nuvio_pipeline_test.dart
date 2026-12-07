@@ -33,10 +33,12 @@ class _EmptySrc implements SourceRepository {
     this.nonNuvioSources = const [],
     this.nuvioManager,
     this.onNonNuvioSources,
+    this.sourceEpisodes,
   });
 
   final List<({String id, String name})> nonNuvioSources;
   final NuvioManager? nuvioManager;
+  final List<Episode>? sourceEpisodes;
   final Future<List<VideoSource>> Function(String epUrl, String? sourceId)?
   onNonNuvioSources;
   final List<String> searchedSources = [];
@@ -128,7 +130,7 @@ class _EmptySrc implements SourceRepository {
     String url, {
     String category = 'sub',
     String? sourceId,
-  }) async => [
+  }) async => sourceEpisodes ?? [
     Episode(id: 'ep1', title: 'Episode 1', number: 1, url: '$url/ep1'),
   ];
 
@@ -1163,6 +1165,92 @@ void main() {
       gate.complete();
     },
   );
+
+  test('invalidating a progressive Nuvio sweep discards late streams', () async {
+    final manager = _FakeNuvioManager();
+    final started = Completer<CancelToken?>();
+    final release = Completer<void>();
+    final returned = Completer<void>();
+    final provider = _StubNuvioProvider((
+      query, {
+      cancelToken,
+      onPartialStreams,
+      specificScraperUid,
+      specificRepoId,
+    }) async {
+      started.complete(cancelToken);
+      await release.future;
+      const streams = [VideoSource(url: 'https://cdn.test/late.m3u8')];
+      onPartialStreams?.call(streams);
+      returned.complete();
+      return streams;
+    }, manager: manager);
+    final source = _EmptySrc(nuvioManager: manager);
+    final resolver = buildResolver(provider, src: source);
+    const show = ZCanonical(ZKind.movie, 'tmdb:550');
+    final url = ZmodeIds.episodeUrl(show, 1);
+    await prefs.set(ZKind.movie, 'nuvio_repo:r1');
+
+    final events = <ProgressiveResolve>[];
+    final ended = Completer<Object>();
+    final subscription = resolver.resolveProgressive(url).listen(
+      events.add,
+      onError: (Object error) => ended.complete(error),
+      onDone: () {
+        if (!ended.isCompleted) ended.complete(StateError('Expected abort'));
+      },
+    );
+    addTearDown(subscription.cancel);
+    final token = await started.future;
+    resolver.invalidateShow(show);
+    expect(token?.isCancelled, isTrue);
+    expect(await ended.future, isA<PlaybackAborted>());
+    release.complete();
+    await returned.future;
+    expect(events, isEmpty);
+    expect(resolver.resolvedSourceId(url), isNull);
+    expect((await resolver.polledSources(url)).sources, isEmpty);
+  });
+
+  test('season-aware Stremio playback selects the mapped anime episode', () async {
+    final provider = _StubNuvioProvider((
+      query, {
+      cancelToken,
+      onPartialStreams,
+      specificScraperUid,
+      specificRepoId,
+    }) async => throw StateError('Stremio is selected'));
+    final source = _EmptySrc(
+      nonNuvioSources: const [(id: 'stremio', name: 'Stremio')],
+      sourceEpisodes: const [
+        Episode(id: 'special', title: 'Special', number: 1, season: 0, url: 'special'),
+        Episode(id: 's1e1', title: 'Episode 1', number: 1, season: 1, url: 's1e1'),
+        Episode(id: 's3e13', title: 'Episode 13', number: 13, season: 3, url: 's3e13'),
+      ],
+      onNonNuvioSources: (url, _) async {
+        expect(url, 's3e13');
+        return const [VideoSource(url: 'https://cdn.test/s3e13.m3u8')];
+      },
+    );
+    final resolver = buildResolver(provider, src: source)
+      ..bindTmdbLookup((_, episode) async => NuvioTmdbQuery(
+        tmdbId: '220542',
+        mediaType: 'tv',
+        season: 3,
+        episode: 12 + episode,
+      ));
+    const show = ZCanonical(ZKind.anime, 'mal:61987');
+    await store.pin(show, const SourceMatch(
+      sourceId: 'stremio',
+      showUrl: 'show',
+      showId: 'show',
+      showTitle: 'Show Title',
+      pinned: true,
+    ));
+
+    final result = await resolver.resolveForPlayback('zm://anime/mal:61987/ep/1');
+    expect(result.episodeUrl, 's3e13');
+  });
 
   test(
     'MetadataRepository passes AniList startDate into Cour 2 offset mapping, multi-plugin nuvio_repo ignores _overBudget cooldown, and polledSources/sourcesFrom never duplicate sweeps',

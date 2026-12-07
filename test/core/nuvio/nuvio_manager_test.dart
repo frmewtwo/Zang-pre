@@ -35,6 +35,28 @@ class _MapHttpAdapter implements HttpClientAdapter {
   }
 }
 
+class _BatchRecordingBox implements Box<Map> {
+  _BatchRecordingBox(this.box);
+
+  final Box<Map> box;
+  final List<int> batchSizes = [];
+
+  @override
+  Iterable<Map> get values => box.values;
+
+  @override
+  Future<void> putAll(Map<dynamic, Map> entries) {
+    batchSizes.add(entries.length);
+    return box.putAll(entries);
+  }
+
+  @override
+  Future<void> deleteAll(Iterable<dynamic> keys) => box.deleteAll(keys);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late Directory tempDir;
   late Directory scriptDir;
@@ -327,11 +349,19 @@ void main() {
           );
         });
 
-      final mgr = NuvioManager(dio: dio, scriptStore: scriptStore);
+      final scraperBox = _BatchRecordingBox(
+        await Hive.openBox<Map>(NuvioManager.scrapersBoxName),
+      );
+      final mgr = NuvioManager(
+        dio: dio,
+        scriptStore: scriptStore,
+        scrapersBox: scraperBox,
+      );
       await mgr.init();
 
       final first = await mgr.addRepo('https://repo.test/manifest.json');
       expect(first.scrapers.length, 41);
+      expect(scraperBox.batchSizes, [41]);
       expect(first.failedScrapers, ['Plugin 0']);
       expect(peakDownloads, lessThanOrEqualTo(4));
 
@@ -347,6 +377,7 @@ void main() {
       // Immediately re-add the same repo URL cleanly (>16KB manifest exercises Isolate.run).
       final second = await mgr.addRepo('https://repo.test/manifest.json');
       expect(second.scrapers.length, 41);
+      expect(scraperBox.batchSizes, [41, 41]);
       expect(mgr.repos, hasLength(1));
       final matchStore = await MatchStore.open();
       final prefs = await ZSourcePrefs.open();

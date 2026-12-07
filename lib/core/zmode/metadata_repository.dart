@@ -1479,22 +1479,19 @@ class MetadataRepository implements CatalogueRepository {
     bool fast = false,
   }) async {
     final cut = _cutFor(episodeUrl);
-    if (sourceId != null &&
-        sourceId.isNotEmpty &&
-        sourceId != ZmodeIds.sourceId) {
+    final parsed = ZmodeIds.parseEpisode(episodeUrl);
+    final selected = parsed == null ? null : _matcher.sourceForTitle(parsed.show);
+    final requested = fast ? selected ?? sourceId : sourceId;
+    if (requested != null &&
+        requested.isNotEmpty &&
+        requested != ZmodeIds.sourceId) {
       final named = await _playback.sourcesFrom(
         episodeUrl,
-        sourceId,
+        requested,
         fast: fast,
         category: cut,
       );
-      final parsed = ZmodeIds.parseEpisode(episodeUrl);
-      final explicitlySelected =
-          parsed != null && _matcher.sourceForTitle(parsed.show) == sourceId;
-      if (named.isNotEmpty || explicitlySelected) return named;
-      // That source doesn't have it. Sweeping is better than nothing here —
-      // except when the viewer selected it for this title. Ordinary named
-      // lookups retain their fallback, while an explicit choice stays local.
+      if (named.isNotEmpty || selected == requested) return named;
     }
     return _playback.sources(episodeUrl, fast: fast, category: cut);
   }

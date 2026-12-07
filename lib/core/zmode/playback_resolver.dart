@@ -292,6 +292,13 @@ class PlaybackResolver {
   final Map<CancelToken, String> _activeSweeps = {};
   final Map<String, ({List<VideoSource> streams, bool done})> _nuvioLive = {};
 
+  void _recordNuvioLive(String key, List<VideoSource> streams, {required bool done}) {
+    _nuvioLive.remove(key);
+    _nuvioLive[key] = (streams: List<VideoSource>.of(streams), done: done);
+    if (_nuvioLive.length > 16) _nuvioLive.remove(_nuvioLive.keys.first);
+  }
+
+
   /// Cached winning source episode url per `zm://…/ep/n` for poll/prefetch.
   ///
   /// Keyed by url AND category: sub and dub are different episode lists for
@@ -832,10 +839,7 @@ class PlaybackResolver {
                 return;
               }
               nuvioAcc.addAll(batch);
-              _nuvioLive[flightKey] = (
-                streams: List<VideoSource>.of(nuvioAcc),
-                done: false,
-              );
+              _recordNuvioLive(flightKey, nuvioAcc, done: false);
               nuvioQueue.add(
                 _Attempt(match: nuvioMatch, episodeUrl: ref, streams: batch),
               );
@@ -848,10 +852,7 @@ class PlaybackResolver {
           if (!token.isCancelled && nuvioAcc.isEmpty) {
             _nuvioLive.remove(flightKey);
           } else if (!token.isCancelled) {
-            _nuvioLive[flightKey] = (
-              streams: List<VideoSource>.of(nuvioAcc),
-              done: true,
-            );
+            _recordNuvioLive(flightKey, nuvioAcc, done: true);
           }
           nuvioDone = true;
           notifyNuvio();
@@ -1360,7 +1361,7 @@ class PlaybackResolver {
           final sourceId = wave[i];
           final attempt = answers[i];
           if (attempt == null) {
-            if (accept == null && sourceId == pinned && !sweepNuvioToken.isCancelled) {
+            if (accept == null && sourceId == pinned) {
               debugPrint(
                 '[playback] _resolve · $sourceId was pinned by hand and did not '
                 'answer — not substituting another source',
@@ -1397,6 +1398,7 @@ class PlaybackResolver {
             await _store.rememberLastPlayed(p.show, attempt.match.sourceId);
             await _scores?.bump(attempt.match.sourceId);
           }
+          if (sweepNuvioToken.isCancelled) throw const PlaybackAborted();
           debugPrint(
             '[playback] $zmEpisodeUrl -> ${attempt.match.sourceId} '
             '(${attempt.streams.length} streams)',

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:zangetsu_source_bridge/stremio.dart';
 
 import '../di/injector.dart';
@@ -553,6 +554,7 @@ class StremioLinkSession {
       final isGroupedRepo = repoId != null;
       final fixedScraperName = isGroupedRepo ? null : task.scrapers.first.name;
       final partialStreams = <StremioStream>[];
+      final announced = <VideoSource>[];
 
       final sources = await nuvio.fetchStreamsForTmdb(
         query,
@@ -562,6 +564,7 @@ class StremioLinkSession {
         onPartialStreams: isGroupedRepo
             ? (batch) {
                 if (_disposed || _nuvioCancelToken.isCancelled) return;
+                announced.addAll(batch);
                 for (final src in batch) {
                   partialStreams.add(
                     _toStremioStream(src, scraperName: fixedScraperName),
@@ -580,6 +583,10 @@ class StremioLinkSession {
             : null,
       );
       if (_disposed || _nuvioCancelToken.isCancelled) return;
+      // The provider flushes its final partial batch before completing.
+      if (announced.isNotEmpty && listEquals(announced, sources)) {
+        return;
+      }
       final streams = [
         for (final src in sources)
           _toStremioStream(src, scraperName: fixedScraperName),

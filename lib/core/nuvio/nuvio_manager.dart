@@ -76,6 +76,8 @@ class NuvioManager extends ChangeNotifier {
   final Map<String, NuvioRepo> _repos = {};
   final Map<String, NuvioScraper> _scrapers = {};
   final Map<String, CancelToken> _activeSyncTokens = {};
+  final Map<CancelToken, Completer<void>> _syncDone = {};
+  final Map<String, Future<void>> _removals = {};
 
   bool get isInitialized => _initialized;
   bool get globalEnabled => _globalEnabled;
@@ -98,8 +100,11 @@ class NuvioManager extends ChangeNotifier {
 
   static Future<ParsedNuvioManifest> _parseManifestAsync(
     String rawJson,
-    String manifestUrl,
-  ) => Isolate.run(() => _parseManifestOnIsolate((rawJson, manifestUrl)));
+    String manifestUrl, [
+    String? repoIdOverride,
+  ]) => Isolate.run(
+    () => _parseManifestOnIsolate((rawJson, manifestUrl, repoIdOverride)),
+  );
 
   static String _scopedPrefKey(String baseKey, String profileId) =>
       profileId == kDefaultProfileId ? baseKey : '$baseKey:$profileId';
@@ -272,13 +277,22 @@ class NuvioManager extends ChangeNotifier {
     cancelToken?.whenCancel.then((_) {
       if (!syncToken.isCancelled) syncToken.cancel('caller_cancelled');
     });
-    _activeSyncTokens[trimmedUrl.toLowerCase()] = syncToken;
+    final urlKey = trimmedUrl.toLowerCase();
+    if ((cancelToken?.isCancelled ?? false) ||
+        _activeSyncTokens.containsKey(urlKey)) {
+      syncToken.cancel('sync_unavailable');
+    }
+    _checkSyncCancellation(syncToken);
+    _activeSyncTokens[urlKey] = syncToken;
+    final done = _syncDone[syncToken] = Completer<void>();
 
     try {
       final rawJson = await _fetchText(trimmedUrl, cancelToken: syncToken);
       final parsed = rawJson.length > 16384
           ? await _parseManifestAsync(rawJson, trimmedUrl)
           : NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
+      if (_removals.containsKey(parsed.repo.id)) syncToken.cancel('repo_removed');
+      _checkSyncCancellation(syncToken);
       _activeSyncTokens[parsed.repo.id] = syncToken;
 
       final downloadedUids = <String>[];
@@ -303,6 +317,10 @@ class NuvioManager extends ChangeNotifier {
         },
       );
 
+      if (syncToken.isCancelled) {
+        await _scriptStore.deleteScripts(downloadedUids);
+        _checkSyncCancellation(syncToken);
+      }
       if (installedScrapers.isEmpty) {
         await _scriptStore.deleteScripts(downloadedUids);
         AppLogger.instance.log(
@@ -344,8 +362,9 @@ class NuvioManager extends ChangeNotifier {
       AppLogger.instance.log('[nuvio] addRepo error url=$trimmedUrl: $e', level: 'E');
       rethrow;
     } finally {
-      _activeSyncTokens.remove(trimmedUrl.toLowerCase());
       _activeSyncTokens.removeWhere((_, v) => identical(v, syncToken));
+      _syncDone.remove(syncToken);
+      done.complete();
     }
   }
 
@@ -356,6 +375,38 @@ class NuvioManager extends ChangeNotifier {
     CancelToken? cancelToken,
   }) async {
     await _ensureReady();
+    final syncToken = CancelToken();
+    if ((cancelToken?.isCancelled ?? false) ||
+        _removals.containsKey(repoId) ||
+        _activeSyncTokens.containsKey(repoId)) {
+      syncToken.cancel('sync_unavailable');
+    }
+    _checkSyncCancellation(syncToken);
+    if (cancelToken != null) {
+      unawaited(cancelToken.whenCancel.then((_) {
+        if (!syncToken.isCancelled) syncToken.cancel('caller_cancelled');
+      }));
+    }
+    _activeSyncTokens[repoId] = syncToken;
+    final done = _syncDone[syncToken] = Completer<void>();
+    try {
+      return await _refreshRepo(repoId, syncToken);
+    } finally {
+      _activeSyncTokens.remove(repoId);
+      _syncDone.remove(syncToken);
+      done.complete();
+    }
+  }
+
+  void _checkSyncCancellation(CancelToken token) {
+    final error = token.cancelError;
+    if (error != null) throw error;
+  }
+
+  Future<NuvioRepoSyncResult> _refreshRepo(
+    String repoId,
+    CancelToken cancelToken,
+  ) async {
     final current = _repos[repoId];
     if (current == null) {
       throw NuvioManifestException('Repository not found: $repoId');
@@ -365,12 +416,15 @@ class NuvioManager extends ChangeNotifier {
     final ParsedNuvioManifest parsed;
     try {
       rawJson = await _fetchText(current.manifestUrl, cancelToken: cancelToken);
-      parsed = NuvioManifestParser.parse(
-        rawJson,
-        manifestUrl: current.manifestUrl,
-        repoIdOverride: current.id,
-      );
+      parsed = rawJson.length > 16384
+          ? await _parseManifestAsync(rawJson, current.manifestUrl, current.id)
+          : NuvioManifestParser.parse(
+              rawJson,
+              manifestUrl: current.manifestUrl,
+              repoIdOverride: current.id,
+            );
     } catch (e) {
+      _checkSyncCancellation(cancelToken);
       final errored = current.copyWith(lastError: () => e.toString());
       _repos[repoId] = errored;
       await _reposBox!.put(repoId, errored.toMap());
@@ -408,6 +462,12 @@ class NuvioManager extends ChangeNotifier {
       },
     );
 
+    if (cancelToken.isCancelled) {
+      await _scriptStore.deleteScripts(
+        nextScrapers.where((s) => !previousEnabled.containsKey(s.uid)).map((s) => s.uid),
+      );
+      _checkSyncCancellation(cancelToken);
+    }
     if (nextScrapers.isEmpty) {
       final errored = current.copyWith(
         lastError: () => 'Failed to download scripts from repository',
@@ -426,17 +486,19 @@ class NuvioManager extends ChangeNotifier {
       if (!nextUids.contains(old.uid)) {
         removedUids.add(old.uid);
         _scrapers.remove(old.uid);
-        await _scrapersBox!.delete(old.uid);
       }
     }
     if (removedUids.isNotEmpty) {
+      await _scrapersBox!.deleteAll(removedUids);
       await _scriptStore.deleteScripts(removedUids);
     }
 
     for (final s in nextScrapers) {
       _scrapers[s.uid] = s;
-      await _scrapersBox!.put(s.uid, s.toMap());
     }
+    await _scrapersBox!.putAll({
+      for (final s in nextScrapers) s.uid: s.toMap(),
+    });
 
     final savedRepo = parsed.repo.copyWith(
       lastError: () => failedNames.isEmpty
@@ -468,18 +530,26 @@ class NuvioManager extends ChangeNotifier {
   /// Deletes [repoId], all of its scraper metadata, and its cached `.js` files.
   Future<void> removeRepo(String repoId) async {
     await _ensureReady();
-    final repo = _repos[repoId];
-    final tokenById = _activeSyncTokens.remove(repoId);
-    if (tokenById != null && !tokenById.isCancelled) {
-      tokenById.cancel('repo_removed');
+    final running = _removals[repoId];
+    if (running != null) return running;
+    final removal = _removeRepo(repoId);
+    _removals[repoId] = removal;
+    try {
+      await removal;
+    } finally {
+      _removals.remove(repoId);
     }
-    if (repo != null) {
-      final tokenByUrl = _activeSyncTokens.remove(
-        repo.manifestUrl.trim().toLowerCase(),
-      );
-      if (tokenByUrl != null && !tokenByUrl.isCancelled) {
-        tokenByUrl.cancel('repo_removed');
-      }
+  }
+
+  Future<void> _removeRepo(String repoId) async {
+    final repo = _repos[repoId];
+    final tokens = {
+      _activeSyncTokens[repoId],
+      if (repo != null) _activeSyncTokens[repo.manifestUrl.trim().toLowerCase()],
+    }.whereType<CancelToken>();
+    for (final token in tokens) {
+      if (!token.isCancelled) token.cancel('repo_removed');
+      await _syncDone[token]?.future;
     }
 
     final uids = _scrapers.values
@@ -727,8 +797,10 @@ class NuvioManager extends ChangeNotifier {
             current.scriptUrl,
             cancelToken: cancelToken,
           );
+          if (cancelToken?.isCancelled ?? false) return;
           await onEach(current, code, null);
         } catch (e) {
+          if (cancelToken?.isCancelled ?? false) return;
           await onEach(current, null, e);
         }
       }
@@ -742,5 +814,9 @@ class NuvioManager extends ChangeNotifier {
   }
 }
 
-ParsedNuvioManifest _parseManifestOnIsolate((String, String) args) =>
-    NuvioManifestParser.parse(args.$1, manifestUrl: args.$2);
+ParsedNuvioManifest _parseManifestOnIsolate((String, String, String?) args) =>
+    NuvioManifestParser.parse(
+      args.$1,
+      manifestUrl: args.$2,
+      repoIdOverride: args.$3,
+    );

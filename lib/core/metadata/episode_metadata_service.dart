@@ -420,7 +420,9 @@ class EpisodeMetadataService {
             : ((fallbackSeason != null && fallbackSeason > 0)
                   ? fallbackSeason
                   : 1);
-        final resolvedEpisode = (e != null && e > 0) ? e : epNumFallback;
+        final resolvedEpisode = (s != null && s > 0 && e != null && e > 0)
+            ? e
+            : epNumFallback;
         return (
           tmdbId: tmdbId,
           mediaType: 'tv',
