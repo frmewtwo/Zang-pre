@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -28,15 +29,6 @@ class NuvioHttpRequest {
   final Map<String, String> headers;
   final String? body;
   final bool followRedirects;
-
-  Map<String, dynamic> toMap() => <String, dynamic>{
-    'id': id,
-    'url': url,
-    'method': method,
-    'headers': headers,
-    'body': body,
-    'followRedirects': followRedirects,
-  };
 
   factory NuvioHttpRequest.fromMap(Map<String, dynamic> m) {
     final rawHeaders = m['headers'];
@@ -127,7 +119,7 @@ class _AsyncSemaphore {
       // subscribe to. Check only while queued and tear down the timer on exit.
       final timer = stale == null
           ? null
-          : Timer.periodic(const Duration(milliseconds: 25), (_) {
+          : Timer.periodic(const Duration(milliseconds: 100), (_) {
               if (abandoned()) drop();
             });
       try {
@@ -175,7 +167,7 @@ class NuvioRuntime {
     int maxConcurrentRuns = 3,
     int Function()? maxConcurrentProvider,
     bool? useBackgroundIsolate,
-    this.workerIdleTtl = const Duration(seconds: 45),
+    this.workerIdleTtl = const Duration(seconds: 25),
   }) : _dio = dio ?? Dio(),
        _httpHandler = httpHandler,
        _assetLoader = assetLoader ?? rootBundle.loadString,
@@ -394,6 +386,7 @@ class NuvioRuntime {
         worker = await _NuvioPoolWorker.spawn(
           cheerioJs: cheerioJs,
           harnessJs: harnessJs,
+          userAgent: _dio.options.headers['user-agent']?.toString(),
           cancelToken: cancelToken,
         );
       }
@@ -410,7 +403,6 @@ class NuvioRuntime {
         cancelToken: cancelToken,
         captureLogs: captureLogs,
         stopwatch: stopwatch,
-        onHttp: (req) => _performHttp(req, cancelToken, timeout),
       );
       if (result.timedOut || result.cancelled) {
         tainted = true;
@@ -430,6 +422,7 @@ class NuvioRuntime {
         if (_disposed ||
             tainted ||
             worker.isDisposed ||
+            _idleWorkers.length >= 2 ||
             _idleWorkers.length >= _semaphore._limit) {
           worker.dispose();
         } else {
@@ -447,46 +440,76 @@ class NuvioRuntime {
     NuvioHttpRequest req,
     CancelToken? cancelToken,
     Duration timeout,
-  ) async {
+  ) {
     final custom = _httpHandler;
-    if (custom != null) {
-      return custom(req, cancelToken);
-    }
-    final perReqTimeout = timeout;
-    final options = Options(
+    if (custom != null) return custom(req, cancelToken);
+    return _requestHttp(
+      _dio,
+      req,
+      cancelToken,
+      receiveTimeout: timeout,
+      sendTimeout: timeout,
+    );
+  }
+}
+
+const _workerConnectTimeout = Duration(seconds: 4);
+const _workerSendTimeout = Duration(seconds: 4);
+const _workerReceiveTimeout = Duration(seconds: 6);
+const _maxHttpBodyBytes = 2 * 1024 * 1024;
+
+Future<NuvioHttpResponse> _requestHttp(
+  Dio dio,
+  NuvioHttpRequest req,
+  CancelToken? cancelToken, {
+  required Duration receiveTimeout,
+  required Duration sendTimeout,
+}) async {
+  final response = await dio.request<ResponseBody>(
+    req.url,
+    data: req.body,
+    options: Options(
       method: req.method,
       headers: req.headers,
-      responseType: ResponseType.plain,
+      responseType: ResponseType.stream,
       followRedirects: req.followRedirects,
       maxRedirects: req.followRedirects ? 5 : 0,
       validateStatus: (_) => true,
-      receiveTimeout: perReqTimeout,
-      sendTimeout: perReqTimeout,
-    );
-    final resp = await _dio.request<String>(
-      req.url,
-      data: req.body,
-      options: options,
-      cancelToken: cancelToken,
-    );
-    final flatHeaders = <String, String>{};
-    resp.headers.map.forEach((key, values) {
-      if (values.isNotEmpty) {
-        flatHeaders[key.toLowerCase()] = values.join(', ');
+      receiveTimeout: receiveTimeout,
+      sendTimeout: sendTimeout,
+    ),
+    cancelToken: cancelToken,
+  );
+
+  // The adapter decompresses the response before delivering these chunks.
+  // Bound memory before UTF-8 decoding and before building the JS payload.
+  final bytes = BytesBuilder(copy: false);
+  final stream = response.data?.stream;
+  if (stream != null) {
+    await for (final chunk in stream.timeout(receiveTimeout)) {
+      final cancelled = cancelToken?.cancelError;
+      if (cancelled != null) throw cancelled;
+      if (bytes.length + chunk.length > _maxHttpBodyBytes) {
+        throw StateError('Nuvio HTTP response exceeds 2 MiB');
       }
-    });
-    final realUrl = resp.realUri.toString();
-    return NuvioHttpResponse(
-      status: resp.statusCode ?? 0,
-      statusText: resp.statusMessage ?? '',
-      url: realUrl.isNotEmpty ? realUrl : req.url,
-      redirected:
-          resp.redirects.isNotEmpty ||
-          (realUrl.isNotEmpty && realUrl != req.url),
-      headers: flatHeaders,
-      body: resp.data ?? '',
-    );
+      bytes.add(chunk);
+    }
   }
+
+  final headers = <String, String>{
+    for (final entry in response.headers.map.entries)
+      if (entry.value.isNotEmpty) entry.key.toLowerCase(): entry.value.join(', '),
+  };
+  final realUrl = response.realUri.toString();
+  return NuvioHttpResponse(
+    status: response.statusCode ?? 0,
+    statusText: response.statusMessage ?? '',
+    url: realUrl.isNotEmpty ? realUrl : req.url,
+    redirected: response.redirects.isNotEmpty ||
+        (realUrl.isNotEmpty && realUrl != req.url),
+    headers: headers,
+    body: utf8.decode(bytes.takeBytes(), allowMalformed: true),
+  );
 }
 
 class _NuvioPoolWorker {
@@ -501,11 +524,12 @@ class _NuvioPoolWorker {
   Completer<NuvioExecutionResult>? _doneCompleter;
   List<NuvioLogEntry> _latestLogs = [];
   Stopwatch? _stopwatch;
-  Future<NuvioHttpResponse> Function(NuvioHttpRequest req)? _onHttp;
+  NuvioExecutionResult? _abortResult;
 
   static Future<_NuvioPoolWorker> spawn({
     required String cheerioJs,
     required String harnessJs,
+    required String? userAgent,
     required CancelToken? cancelToken,
   }) async {
     final receivePort = ReceivePort();
@@ -519,6 +543,7 @@ class _NuvioPoolWorker {
           'replyPort': receivePort.sendPort,
           'cheerioJs': cheerioJs,
           'harnessJs': harnessJs,
+          'userAgent': userAgent,
         },
         onError: receivePort.sendPort,
         onExit: receivePort.sendPort,
@@ -560,34 +585,9 @@ class _NuvioPoolWorker {
     if (_activeRunId == null || msgRunId != _activeRunId) return;
 
     final type = message['type'];
-    if (type == 'http') {
-      final reqMap = Map<String, dynamic>.from(message['request'] as Map);
-      final req = NuvioHttpRequest.fromMap(reqMap);
-      final handler = _onHttp;
-      if (handler == null) return;
-      unawaited(
-        handler(req)
-            .then((resp) {
-              if (_activeRunId != msgRunId) return;
-              _cmdPort.send(<String, dynamic>{
-                'type': 'httpResult',
-                'runId': msgRunId,
-                'id': req.id,
-                'ok': true,
-                'response': resp,
-              });
-            })
-            .catchError((Object err) {
-              if (_activeRunId != msgRunId) return;
-              _cmdPort.send(<String, dynamic>{
-                'type': 'httpResult',
-                'runId': msgRunId,
-                'id': req.id,
-                'ok': false,
-                'error': err.toString(),
-              });
-            }),
-      );
+    final abort = _abortResult;
+    if (abort != null) {
+      if (type == 'aborted' || type == 'done') _finish(abort);
       return;
     }
     if (type == 'logs') {
@@ -629,7 +629,7 @@ class _NuvioPoolWorker {
     final c = _doneCompleter;
     _activeRunId = null;
     _doneCompleter = null;
-    _onHttp = null;
+    _abortResult = null;
     if (c != null && !c.isCompleted) {
       c.complete(result);
     }
@@ -646,12 +646,10 @@ class _NuvioPoolWorker {
     required CancelToken? cancelToken,
     required bool captureLogs,
     required Stopwatch stopwatch,
-    required Future<NuvioHttpResponse> Function(NuvioHttpRequest req) onHttp,
   }) async {
     _activeRunId = runId;
     _latestLogs = [];
     _stopwatch = stopwatch;
-    _onHttp = onHttp;
     final completer = Completer<NuvioExecutionResult>();
     _doneCompleter = completer;
 
@@ -667,42 +665,38 @@ class _NuvioPoolWorker {
       'captureLogs': captureLogs,
     });
 
-    if (cancelToken != null) {
-      unawaited(
-        cancelToken.whenCancel.then((_) {
-          if (_activeRunId != runId) return;
-          _cmdPort.send(<String, dynamic>{'type': 'abort', 'runId': runId});
-          _finish(
-            NuvioExecutionResult(
-              rawStreams: const [],
-              elapsed: stopwatch.elapsed,
-              logs: _latestLogs,
-              cancelled: true,
-              error: 'Cancelled',
-            ),
-          );
-        }),
+    Timer? abortGrace;
+    void abort({required bool timedOut}) {
+      if (_activeRunId != runId || _abortResult != null) return;
+      final result = _abortResult = NuvioExecutionResult(
+        rawStreams: const [],
+        elapsed: stopwatch.elapsed,
+        logs: _latestLogs,
+        timedOut: timedOut,
+        cancelled: !timedOut,
+        error: timedOut ? 'Timed out after ${timeout.inSeconds}s' : 'Cancelled',
       );
+      _cmdPort.send(<String, dynamic>{'type': 'abort', 'runId': runId});
+      // Give the worker a chance to force-close sockets before killing it.
+      // A synchronous JS loop may never read the command, so bound the wait.
+      abortGrace = Timer(const Duration(milliseconds: 100), () {
+        if (_activeRunId == runId) _finish(result);
+      });
     }
 
-    final timer = Timer(timeout + const Duration(milliseconds: 250), () {
-      if (_activeRunId != runId) return;
-      _cmdPort.send(<String, dynamic>{'type': 'abort', 'runId': runId});
-      _finish(
-        NuvioExecutionResult(
-          rawStreams: const [],
-          elapsed: stopwatch.elapsed,
-          logs: _latestLogs,
-          timedOut: true,
-          error: 'Timed out after ${timeout.inSeconds}s',
-        ),
-      );
-    });
+    if (cancelToken != null) {
+      unawaited(cancelToken.whenCancel.then((_) => abort(timedOut: false)));
+    }
+    final timer = Timer(
+      timeout + const Duration(milliseconds: 250),
+      () => abort(timedOut: true),
+    );
 
     try {
       return await completer.future;
     } finally {
       timer.cancel();
+      abortGrace?.cancel();
     }
   }
 
@@ -735,40 +729,23 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
     'sendPort': cmdPort.sendPort,
   });
 
-  final pendingHttp = <int, Completer<String>>{};
   int? activeRunId;
-  var aborted = false;
+  void Function()? stopHttp;
+  final userAgent = args['userAgent'] as String?;
 
   cmdPort.listen((dynamic message) {
     if (message is! Map) return;
     final type = message['type'];
     if (type == 'abort') {
       if (message['runId'] == activeRunId) {
-        aborted = true;
-        for (final c in pendingHttp.values) {
-          if (!c.isCompleted) c.completeError('Aborted');
-        }
-        pendingHttp.clear();
-      }
-      return;
-    }
-    if (type == 'httpResult') {
-      if (message['runId'] != activeRunId) return;
-      final id = (message['id'] as num).toInt();
-      final completer = pendingHttp.remove(id);
-      if (completer == null || completer.isCompleted) return;
-      if (message['ok'] == true) {
-        completer.complete((message['response'] as NuvioHttpResponse).toPayloadJson());
-      } else {
-        completer.completeError((message['error'] ?? 'HTTP error').toString());
+        stopHttp?.call();
+        replyPort.send({'type': 'aborted', 'runId': activeRunId});
       }
       return;
     }
     if (type == 'run') {
       final runId = (message['runId'] as num).toInt();
       activeRunId = runId;
-      aborted = false;
-      pendingHttp.clear();
       final sw = Stopwatch()..start();
 
       if (initError != null) {
@@ -781,6 +758,18 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
         });
         return;
       }
+
+      final runToken = CancelToken();
+      final dio = Dio(BaseOptions(
+        connectTimeout: _workerConnectTimeout,
+        headers: {if (userAgent != null) 'user-agent': userAgent},
+      ));
+      void closeHttp() {
+        if (runToken.isCancelled) return;
+        runToken.cancel('run closed');
+        dio.close(force: true);
+      }
+      stopHttp = closeHttp;
 
       unawaited(
         _runDriverLoop(
@@ -795,19 +784,16 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
           episode: message['episode'] as int?,
           timeout: Duration(milliseconds: message['timeoutMs'] as int),
           stopwatch: sw,
-          isCancelled: () => aborted,
-          cancelNotifier: null,
+          isCancelled: () => runToken.isCancelled,
+          cancelNotifier: runToken.whenCancel,
           captureLogs: message['captureLogs'] == true,
-          onHttp: (req) {
-            final c = Completer<String>();
-            pendingHttp[req.id] = c;
-            replyPort.send(<String, dynamic>{
-              'type': 'http',
-              'runId': runId,
-              'request': req.toMap(),
-            });
-            return c.future;
-          },
+          onHttp: (req) => _requestHttp(
+            dio,
+            req,
+            runToken,
+            receiveTimeout: _workerReceiveTimeout,
+            sendTimeout: _workerSendTimeout,
+          ),
           onLogsFlushed: (logs) {
             if (logs.isEmpty) return;
             replyPort.send(<String, dynamic>{
@@ -824,7 +810,9 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
                   .toList(),
             });
           },
-        ).then((res) {
+        ).whenComplete(closeHttp).then((res) {
+          activeRunId = null;
+          stopHttp = null;
           replyPort.send(<String, dynamic>{
             'type': 'done',
             'runId': runId,

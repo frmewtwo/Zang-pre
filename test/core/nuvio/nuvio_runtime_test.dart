@@ -83,6 +83,152 @@ void main() {
       expect(runtime.idleWorkerCount, 0);
     });
 
+    test('isolated fetch and axios bypass the caller Dio and cap decoded bodies', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final base = 'http://127.0.0.1:${server.port}';
+      final compressed = gzip.encode(List<int>.filled(2 * 1024 * 1024 + 1, 65));
+      server.listen((request) async {
+        final response = request.response;
+        if (request.uri.path == '/redirect') {
+          await response.redirect(Uri.parse('$base/ok'));
+        } else if (request.uri.path == '/oversized') {
+          response.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+          response.add(compressed);
+          await response.close();
+        } else {
+          response.headers.set('x-fixture', 'worker');
+          response.write('ok');
+          await response.close();
+        }
+      });
+      final dio = Dio();
+      addTearDown(() => dio.close(force: true));
+      var callerRequests = 0;
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        callerRequests++;
+        handler.next(options);
+      }));
+      final runtime = NuvioRuntime(
+        dio: dio,
+        assetLoader: _readAssetFile,
+        useBackgroundIsolate: true,
+      );
+      addTearDown(runtime.dispose);
+
+      final result = await runtime.execute(
+        scriptCode: '''
+          module.exports = { getStreams: async () => {
+            const response = await fetch('$base/redirect');
+            const second = await require('axios').get('$base/ok');
+            if (!response.redirected || response.url !== '$base/ok' ||
+                response.headers.get('x-fixture') !== 'worker' ||
+                await response.text() !== 'ok' || second.data !== 'ok') {
+              throw new Error('Invalid HTTP response');
+            }
+            try {
+              await fetch('$base/oversized');
+            } catch (error) {
+              if (String(error).includes('2 MiB')) return [{url: '$base/capped'}];
+              throw error;
+            }
+            throw new Error('Oversized body was accepted');
+          }};
+        ''',
+        tmdbId: '550',
+        mediaType: 'movie',
+      );
+
+      expect(result.ok, isTrue, reason: result.error);
+      expect(result.rawStreams.single['url'], '$base/capped');
+      expect(callerRequests, 0);
+    });
+
+    for (final cancel in [true, false]) {
+      test('${cancel ? 'cancelling' : 'timing out'} closes worker HTTP', () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final started = Completer<void>();
+        final disconnected = Completer<void>();
+        server.listen((request) async {
+          started.complete();
+          request.response.bufferOutput = false;
+          try {
+            while (true) {
+              request.response.write('chunk');
+              await request.response.flush();
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+            }
+          } catch (_) {
+            disconnected.complete();
+          }
+        });
+        final runtime = NuvioRuntime(
+          assetLoader: _readAssetFile,
+          useBackgroundIsolate: true,
+        );
+        addTearDown(runtime.dispose);
+        final token = CancelToken();
+        final running = runtime.execute(
+          scriptCode: '''
+            module.exports = { getStreams: async () => {
+              await fetch('http://127.0.0.1:${server.port}/slow');
+              return [];
+            }};
+          ''',
+          tmdbId: '550',
+          mediaType: 'movie',
+          timeout: cancel ? const Duration(seconds: 8) : const Duration(seconds: 2),
+          cancelToken: token,
+        );
+        await started.future.timeout(const Duration(seconds: 8));
+        if (cancel) token.cancel('test');
+        final result = await running;
+
+        expect(result.cancelled, cancel);
+        expect(result.timedOut, !cancel);
+        await disconnected.future.timeout(const Duration(seconds: 2));
+        expect(runtime.idleWorkerCount, 0);
+      });
+    }
+
+    test('concurrent workers retain at most two idle isolates', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final release = Completer<void>();
+      var requests = 0;
+      server.listen((request) async {
+        if (++requests == 3) release.complete();
+        await release.future.timeout(const Duration(seconds: 4));
+        await request.response.close();
+      });
+      final runtime = NuvioRuntime(
+        assetLoader: _readAssetFile,
+        useBackgroundIsolate: true,
+        maxConcurrentRuns: 3,
+      );
+      addTearDown(runtime.dispose);
+      expect(runtime.workerIdleTtl, const Duration(seconds: 25));
+
+      final results = await Future.wait([
+        for (var i = 0; i < 3; i++)
+          runtime.execute(
+            scriptCode: '''
+              module.exports = { getStreams: async () => {
+                await fetch('http://127.0.0.1:${server.port}/ready');
+                return [];
+              }};
+            ''',
+            tmdbId: '$i',
+            mediaType: 'movie',
+          ),
+      ]);
+
+      expect(results.map((result) => result.error), everyElement(isNull));
+      expect(requests, 3);
+      expect(runtime.idleWorkerCount, 2);
+    });
+
     test('executes Promise .then() module.exports scraper with fetch, headers, redirect, console & crypto/cheerio', () async {
       final runtime = NuvioRuntime(
         assetLoader: _readAssetFile,
