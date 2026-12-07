@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:zangetsu_source_bridge/stremio.dart';
 
 import '../../core/app_mode.dart';
+import '../../l10n/l10n.dart';
 import '../../core/ui/copy_playback_link.dart';
 import '../../core/di/injector.dart';
 import '../../core/models/video_source.dart';
@@ -245,7 +246,11 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     for (final group in visible) {
       rows.add(_HeaderRow(group: group, count: _playable(group).length));
       final choices = _playable(group);
-      if (group.state == StremioLinkGroupState.pending && choices.isEmpty) {
+      if (group.state == StremioLinkGroupState.idle) {
+        rows.add(_LoadNuvioRow(group: group));
+        continue;
+      }
+      if (group.state == StremioLinkGroupState.pending) {
         rows.add(const _PendingRow());
       }
       if ((group.state == StremioLinkGroupState.error ||
@@ -262,14 +267,18 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
           ),
         );
       }
+      if (group.hasMore) rows.add(_LoadNuvioRow(group: group));
       if (choices.isEmpty &&
+          !group.hasMore &&
           group.state != StremioLinkGroupState.pending &&
           group.state != StremioLinkGroupState.error &&
           group.state != StremioLinkGroupState.stale) {
         rows.add(const _EmptyRow());
       }
     }
-    if (_done && playable.isEmpty) {
+    if (_done && playable.isEmpty && !visible.any((group) =>
+        group.state == StremioLinkGroupState.idle ||
+        group.state == StremioLinkGroupState.pending || group.hasMore)) {
       // An error row already carries its own retry; the footer button is
       // only for the silent-empty case.
       final hasErrorRow = visible.any(
@@ -366,7 +375,13 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                       ),
                       label: _groups[i].installation.name,
                       selected: tab == i + 1,
-                      onTap: () => setState(() => _tab = i + 1),
+                      onTap: () {
+                        final group = _groups[i];
+                        setState(() => _tab = i + 1);
+                        if (group.state == StremioLinkGroupState.idle) {
+                          unawaited(_session?.loadNuvioGroup(group.installation.id));
+                        }
+                      },
                     ),
                 ],
               ),
@@ -395,6 +410,17 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [_SkeletonCard(), _SkeletonCard()],
                       );
+                    case _LoadNuvioRow(:final group):
+                      return Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          key: ValueKey('load-nuvio:${group.installation.id}'),
+                          onPressed: () => _session?.loadNuvioGroup(group.installation.id),
+                          child: Text(group.hasMore
+                              ? context.l10n.nuvioLoadMore
+                              : context.l10n.nuvioTapToLoad),
+                        ),
+                      );
                     case _ErrorRow(:final group):
                       return Container(
                         margin: const EdgeInsets.only(top: 8),
@@ -419,7 +445,10 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                               ),
                             ),
                             TextButton(
-                              onPressed: _start,
+                              onPressed: group.state == StremioLinkGroupState.error &&
+                                      isNuvioSourceId(group.installation.id)
+                                  ? () => _session?.loadNuvioGroup(group.installation.id)
+                                  : _start,
                               child: const Text('Retry'),
                             ),
                           ],
@@ -491,6 +520,11 @@ class _HeaderRow extends _SheetRow {
 
 class _PendingRow extends _SheetRow {
   const _PendingRow();
+}
+
+class _LoadNuvioRow extends _SheetRow {
+  const _LoadNuvioRow({required this.group});
+  final StremioLinkGroup group;
 }
 
 class _ErrorRow extends _SheetRow {
@@ -734,7 +768,8 @@ class _SectionHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (group.state == StremioLinkGroupState.pending && count == 0)
+          if (group.state == StremioLinkGroupState.idle ||
+              (group.state == StremioLinkGroupState.pending && count == 0))
             const SizedBox.shrink()
           else if (group.state == StremioLinkGroupState.error ||
               group.state == StremioLinkGroupState.stale)

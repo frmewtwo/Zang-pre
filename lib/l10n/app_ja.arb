@@ -2916,5 +2916,10 @@
 	"nuvioConcurrencyToggle": "最大同時実行プラグイン数",
 	"nuvioConcurrencySubtitle": "同時に実行するNuvioプラグイン数を制限します",
 	"nuvioConcurrencyDecrease": "最大同時実行数を減らす",
-	"nuvioConcurrencyIncrease": "最大同時実行数を増やす"
+	"nuvioConcurrencyIncrease": "最大同時実行数を増やす",
+	"nuvioTapToLoad": "タップして読み込む",
+	"nuvioLoadMore": "さらに読み込む",
+	"nuvioExpandRepo": "リポジトリを展開",
+	"nuvioCollapseRepo": "リポジトリを折りたたむ",
+	"nuvioRepoEnabledCount": "{total} 件中 {enabled} 件が有効"
 }

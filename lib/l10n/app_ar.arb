@@ -3068,5 +3068,10 @@
 	"nuvioConcurrencyToggle": "الحد الأقصى للإضافات المتزامنة",
 	"nuvioConcurrencySubtitle": "تحديد عدد إضافات Nuvio التي تعمل في وقت واحد",
 	"nuvioConcurrencyDecrease": "تقليل الحد الأقصى للإضافات المتزامنة",
-	"nuvioConcurrencyIncrease": "زيادة الحد الأقصى للإضافات المتزامنة"
+	"nuvioConcurrencyIncrease": "زيادة الحد الأقصى للإضافات المتزامنة",
+	"nuvioTapToLoad": "اضغط للتحميل",
+	"nuvioLoadMore": "تحميل المزيد",
+	"nuvioExpandRepo": "توسيع المستودع",
+	"nuvioCollapseRepo": "طي المستودع",
+	"nuvioRepoEnabledCount": "{enabled} من {total} مفعّلة"
 }

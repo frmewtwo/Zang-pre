@@ -3067,5 +3067,10 @@
 	"nuvioConcurrencyToggle": "Maks. Eşzamanlı Eklenti",
 	"nuvioConcurrencySubtitle": "Aynı anda çalışacak Nuvio eklentisi sayısını sınırla",
 	"nuvioConcurrencyDecrease": "Maks. eşzamanlı eklentiyi azalt",
-	"nuvioConcurrencyIncrease": "Maks. eşzamanlı eklentiyi artır"
+	"nuvioConcurrencyIncrease": "Maks. eşzamanlı eklentiyi artır",
+	"nuvioTapToLoad": "Yüklemek için dokunun",
+	"nuvioLoadMore": "Daha fazla yükle",
+	"nuvioExpandRepo": "Depoyu genişlet",
+	"nuvioCollapseRepo": "Depoyu daralt",
+	"nuvioRepoEnabledCount": "{enabled}/{total} etkin"
 }

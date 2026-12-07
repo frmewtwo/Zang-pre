@@ -3513,5 +3513,20 @@
 	"nuvioConcurrencyToggle": "Max Concurrent Plugins",
 	"nuvioConcurrencySubtitle": "Limit how many Nuvio plugins run simultaneously",
 	"nuvioConcurrencyDecrease": "Decrease max concurrent plugins",
-	"nuvioConcurrencyIncrease": "Increase max concurrent plugins"
+	"nuvioConcurrencyIncrease": "Increase max concurrent plugins",
+	"nuvioTapToLoad": "Tap to load",
+	"nuvioLoadMore": "Load more",
+	"nuvioExpandRepo": "Expand repository",
+	"nuvioCollapseRepo": "Collapse repository",
+	"nuvioRepoEnabledCount": "{enabled}/{total} enabled",
+	"@nuvioRepoEnabledCount": {
+		"placeholders": {
+			"enabled": {
+				"type": "int"
+			},
+			"total": {
+				"type": "int"
+			}
+		}
+	}
 }

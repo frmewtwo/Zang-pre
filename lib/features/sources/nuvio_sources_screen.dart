@@ -37,6 +37,7 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
 
   bool _busy = false;
   final Set<String> _refreshingRepoIds = {};
+  final Set<String> _expandedRepoIds = {};
   String? _bannerError;
 
   void _toast(String msg) {
@@ -244,6 +245,7 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
     if (confirmed == true) {
       try {
         await _manager.removeRepo(repo.id);
+        _expandedRepoIds.remove(repo.id);
       } catch (e) {
         AppLogger.instance.log('[nuvio] UI removeRepo failed: $e', level: 'E');
       }
@@ -316,160 +318,193 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
             final scrapers = _manager.scrapers;
             final enabledCount = scrapers.where((s) => s.enabled).length;
 
-            return ListView(
+            final controls = <Widget>[
+              if (_isTv) ...[
+                Row(
+                  children: [
+                    const TvBackButton(autofocus: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l10n.nuvioPlugins,
+                              style: AppText.largeTitle,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _BetaPill(label: l10n.nuvioBetaBadge),
+                        ],
+                      ),
+                    ),
+                    TvActionChip(
+                      key: const Key('nuvio_open_tester_btn'),
+                      label: l10n.nuvioTestPlugin,
+                      icon: Icons.science_outlined,
+                      emphasized: false,
+                      onTap: () => _openTester(),
+                    ),
+                    const SizedBox(width: 12),
+                    TvActionChip(
+                      key: const Key('nuvio_add_repo_btn'),
+                      label: l10n.addRepo,
+                      icon: Icons.add_rounded,
+                      onTap: _busy ? () {} : _promptAddRepo,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+              ],
+              const LockedSourcesBanner(),
+              _OverviewCard(
+                repoCount: repos.length,
+                activeCount: enabledCount,
+                totalCount: scrapers.length,
+              ),
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 4,
+                  bottom: 10,
+                ),
+                child: Text(l10n.nuvioSettingsLabel, style: AppText.overline),
+              ),
+              _SettingsPanel(
+                isTv: _isTv,
+                globalEnabled: _manager.globalEnabled,
+                stremioModeEnabled: _manager.enableInStremioMode,
+                groupByRepoEnabled: _manager.groupByRepo,
+                maxConcurrentPlugins: _manager.maxConcurrentPlugins,
+                activeCount: enabledCount,
+                totalCount: scrapers.length,
+                onGlobalChanged: (v) => _manager.setGlobalEnabled(v),
+                onStremioChanged: (v) =>
+                    _manager.setEnableInStremioMode(v),
+                onGroupByRepoChanged: (v) => _manager.setGroupByRepo(v),
+                onMaxConcurrentChanged: (v) =>
+                    _manager.setMaxConcurrentPlugins(v),
+              ),
+              if (_busy) ...[
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    color: AppColors.accent,
+                    backgroundColor: AppColors.surface2,
+                  ),
+                ),
+              ],
+              if (_bannerError != null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  key: const Key('nuvio_error_banner'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.accent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _bannerError!,
+                          style: AppText.caption.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: l10n.close,
+                        onPressed: () => setState(() => _bannerError = null),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 4,
+                  bottom: 10,
+                ),
+                child: Text(l10n.nuvioReposLabel, style: AppText.overline),
+              ),
+              if (repos.isEmpty)
+                _EmptyStateCard(
+                  isTv: _isTv,
+                  onAddRepo: _busy ? null : _promptAddRepo,
+                ),
+            ];
+            final byRepo = <String, List<NuvioScraper>>{};
+            for (final scraper in scrapers) {
+              byRepo.putIfAbsent(scraper.repoId, () => []).add(scraper);
+            }
+            final rows = <Widget Function()>[];
+            for (final repo in repos) {
+              final plugins = byRepo[repo.id] ?? const <NuvioScraper>[];
+              final expanded = _expandedRepoIds.contains(repo.id);
+              rows.add(() => _RepoSection(
+                key: ValueKey(repo.id),
+                isTv: _isTv,
+                repo: repo,
+                enabledCount: plugins.where((s) => s.enabled).length,
+                totalCount: plugins.length,
+                expanded: expanded,
+                refreshing: _refreshingRepoIds.contains(repo.id),
+                onRefresh: () => _refreshRepo(repo),
+                onRemove: () => _confirmRemoveRepo(repo),
+                onExpand: () => setState(() {
+                  if (expanded) {
+                    _expandedRepoIds.remove(repo.id);
+                  } else {
+                    _expandedRepoIds.add(repo.id);
+                  }
+                }),
+              ));
+              if (expanded) {
+                for (final scraper in plugins) {
+                  rows.add(() => ColoredBox(
+                    key: ValueKey(scraper.uid),
+                    color: AppColors.settingsCard,
+                    child: _ScraperRow(
+                      isTv: _isTv,
+                      scraper: scraper,
+                      globalEnabled: _manager.globalEnabled,
+                      onToggle: (enabled) => _manager.setScraperEnabled(
+                        scraper.uid, enabled,
+                      ),
+                      onTest: () => _openTester(scraper: scraper),
+                    ),
+                  ));
+                }
+              }
+              rows.add(() => const SizedBox(height: 14));
+            }
+            return ListView.builder(
               padding: EdgeInsets.symmetric(
                 horizontal: _isTv ? 40 : 16,
                 vertical: _isTv ? 24 : 16,
               ),
-              children: [
-                if (_isTv) ...[
-                  Row(
-                    children: [
-                      const TvBackButton(autofocus: true),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                l10n.nuvioPlugins,
-                                style: AppText.largeTitle,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            _BetaPill(label: l10n.nuvioBetaBadge),
-                          ],
-                        ),
-                      ),
-                      TvActionChip(
-                        key: const Key('nuvio_open_tester_btn'),
-                        label: l10n.nuvioTestPlugin,
-                        icon: Icons.science_outlined,
-                        emphasized: false,
-                        onTap: () => _openTester(),
-                      ),
-                      const SizedBox(width: 12),
-                      TvActionChip(
-                        key: const Key('nuvio_add_repo_btn'),
-                        label: l10n.addRepo,
-                        icon: Icons.add_rounded,
-                        onTap: _busy ? () {} : _promptAddRepo,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                const LockedSourcesBanner(),
-                _OverviewCard(
-                  repoCount: repos.length,
-                  activeCount: enabledCount,
-                  totalCount: scrapers.length,
-                ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 4,
-                    bottom: 10,
-                  ),
-                  child: Text(l10n.nuvioSettingsLabel, style: AppText.overline),
-                ),
-                _SettingsPanel(
-                  isTv: _isTv,
-                  globalEnabled: _manager.globalEnabled,
-                  stremioModeEnabled: _manager.enableInStremioMode,
-                  groupByRepoEnabled: _manager.groupByRepo,
-                  maxConcurrentPlugins: _manager.maxConcurrentPlugins,
-                  activeCount: enabledCount,
-                  totalCount: scrapers.length,
-                  onGlobalChanged: (v) => _manager.setGlobalEnabled(v),
-                  onStremioChanged: (v) =>
-                      _manager.setEnableInStremioMode(v),
-                  onGroupByRepoChanged: (v) => _manager.setGroupByRepo(v),
-                  onMaxConcurrentChanged: (v) =>
-                      _manager.setMaxConcurrentPlugins(v),
-                ),
-                if (_busy) ...[
-                  const SizedBox(height: 14),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      color: AppColors.accent,
-                      backgroundColor: AppColors.surface2,
-                    ),
-                  ),
-                ],
-                if (_bannerError != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    key: const Key('nuvio_error_banner'),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentSoft,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline_rounded,
-                          color: AppColors.accent,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _bannerError!,
-                            style: AppText.caption.copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: l10n.close,
-                          onPressed: () => setState(() => _bannerError = null),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 4,
-                    bottom: 10,
-                  ),
-                  child: Text(l10n.nuvioReposLabel, style: AppText.overline),
-                ),
-                if (repos.isEmpty)
-                  _EmptyStateCard(
-                    isTv: _isTv,
-                    onAddRepo: _busy ? null : _promptAddRepo,
-                  )
-                else
-                  for (final repo in repos) ...[
-                    _RepoSection(
-                      isTv: _isTv,
-                      repo: repo,
-                      scrapers: _manager.scrapersForRepo(repo.id),
-                      refreshing: _refreshingRepoIds.contains(repo.id),
-                      globalEnabled: _manager.globalEnabled,
-                      onRefresh: () => _refreshRepo(repo),
-                      onRemove: () => _confirmRemoveRepo(repo),
-                      onToggleScraper: (s, v) =>
-                          _manager.setScraperEnabled(s.uid, v),
-                      onTestScraper: (s) => _openTester(scraper: s),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-              ],
+              itemCount: controls.length + rows.length,
+              itemBuilder: (context, index) => index < controls.length
+                  ? controls[index]
+                  : rows[index - controls.length](),
             );
           },
         ),
@@ -912,31 +947,31 @@ class _EmptyStateCard extends StatelessWidget {
 
 class _RepoSection extends StatelessWidget {
   const _RepoSection({
+    super.key,
     required this.isTv,
     required this.repo,
-    required this.scrapers,
+    required this.enabledCount,
+    required this.totalCount,
+    required this.expanded,
     required this.refreshing,
-    required this.globalEnabled,
     required this.onRefresh,
     required this.onRemove,
-    required this.onToggleScraper,
-    required this.onTestScraper,
+    required this.onExpand,
   });
 
   final bool isTv;
   final NuvioRepo repo;
-  final List<NuvioScraper> scrapers;
+  final int enabledCount;
+  final int totalCount;
+  final bool expanded;
   final bool refreshing;
-  final bool globalEnabled;
   final VoidCallback onRefresh;
   final VoidCallback onRemove;
-  final void Function(NuvioScraper scraper, bool enabled) onToggleScraper;
-  final void Function(NuvioScraper scraper) onTestScraper;
+  final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final enabledInRepo = scrapers.where((s) => s.enabled).length;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.settingsCard,
@@ -988,7 +1023,7 @@ class _RepoSection extends StatelessWidget {
                           ],
                           const SizedBox(width: 6),
                           _Badge(
-                            label: l10n.nuvioRepoPluginCount(enabledInRepo),
+                            label: l10n.nuvioRepoEnabledCount(enabledCount, totalCount),
                           ),
                         ],
                       ),
@@ -1030,6 +1065,12 @@ class _RepoSection extends StatelessWidget {
                   tooltip: l10n.removeRepo,
                   onTap: onRemove,
                 ),
+                _actionButton(
+                  key: Key('nuvio_expand_${repo.id}'),
+                  icon: expanded ? Icons.expand_less : Icons.expand_more,
+                  tooltip: expanded ? l10n.nuvioCollapseRepo : l10n.nuvioExpandRepo,
+                  onTap: onExpand,
+                ),
               ],
             ),
           ),
@@ -1044,17 +1085,6 @@ class _RepoSection extends StatelessWidget {
                 ),
               ),
             ),
-          const Divider(height: 1, color: AppColors.hairline),
-          for (var i = 0; i < scrapers.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.hairline),
-            _ScraperRow(
-              isTv: isTv,
-              scraper: scrapers[i],
-              globalEnabled: globalEnabled,
-              onToggle: (v) => onToggleScraper(scrapers[i], v),
-              onTest: () => onTestScraper(scrapers[i]),
-            ),
-          ],
         ],
       ),
     );

@@ -10971,6 +10971,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Increase max concurrent plugins'**
   String get nuvioConcurrencyIncrease;
+
+  /// No description provided for @nuvioTapToLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to load'**
+  String get nuvioTapToLoad;
+
+  /// No description provided for @nuvioLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get nuvioLoadMore;
+
+  /// No description provided for @nuvioExpandRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand repository'**
+  String get nuvioExpandRepo;
+
+  /// No description provided for @nuvioCollapseRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse repository'**
+  String get nuvioCollapseRepo;
+
+  /// No description provided for @nuvioRepoEnabledCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{enabled}/{total} enabled'**
+  String nuvioRepoEnabledCount(int enabled, int total);
 }
 
 class _AppLocalizationsDelegate

@@ -65,6 +65,11 @@ void main() {
     'nuvioConcurrencySubtitle',
     'nuvioConcurrencyDecrease',
     'nuvioConcurrencyIncrease',
+    'nuvioTapToLoad',
+    'nuvioLoadMore',
+    'nuvioExpandRepo',
+    'nuvioCollapseRepo',
+    'nuvioRepoEnabledCount',
   ];
 
   Set<String> extractPlaceholders(String value) =>

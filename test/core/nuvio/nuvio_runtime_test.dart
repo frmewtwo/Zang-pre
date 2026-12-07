@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:watch_app/core/provider/js_call_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
@@ -11,8 +13,56 @@ import 'package:watch_app/core/nuvio/nuvio_script_store.dart';
 
 Future<String> _readAssetFile(String path) => File(path).readAsString();
 
+class _RecordingManager extends NuvioManager {
+  _RecordingManager(NuvioScriptStore store) : super(scriptStore: store);
+
+  final loaded = <String>[];
+
+  @override
+  Future<String?> loadScript(NuvioScraper scraper, {CancelToken? cancelToken}) {
+    loaded.add(scraper.uid);
+    return super.loadScript(scraper, cancelToken: cancelToken);
+  }
+}
+
 void main() {
   group('NuvioRuntime', () {
+    test('drops a stale queued call before opening its script', () async {
+      final runtime = NuvioRuntime(maxConcurrentRuns: 1, assetLoader: _readAssetFile);
+      addTearDown(runtime.dispose);
+      final entered = Completer<void>();
+      final release = Completer<String?>();
+      final running = runtime.execute(
+        loadScript: (_) {
+          entered.complete();
+          return release.future;
+        },
+        tmdbId: '550',
+        mediaType: 'movie',
+      );
+      await entered.future;
+
+      var alive = true;
+      var openedScript = false;
+      final queued = inProviderCaller(() => runtime.execute(
+        loadScript: (_) async {
+          openedScript = true;
+          return null;
+        },
+        tmdbId: '551',
+        mediaType: 'movie',
+      ), () => alive);
+
+      alive = false;
+      try {
+        expect((await queued.timeout(const Duration(seconds: 2))).cancelled, isTrue);
+        expect(openedScript, isFalse);
+      } finally {
+        release.complete(null);
+        await running;
+      }
+    });
+
     test('releases an idle worker after its TTL', () async {
       const ttl = Duration(milliseconds: 80);
       final runtime = NuvioRuntime(
@@ -207,7 +257,7 @@ function getStreams(tmdbId, mediaType) {
 
     test('executes enabled scrapers in parallel without blocking on slow or failing scraper', () async {
       final store = NuvioScriptStore(directoryProvider: () async => tempDir);
-      final mgr = NuvioManager(scriptStore: store);
+      final mgr = _RecordingManager(store);
       await mgr.init();
 
       const repoId = 'repo1';
@@ -288,6 +338,17 @@ function getStreams(tmdbId, mediaType) {
       expect(streams, hasLength(1));
       expect(streams.single.url, 'https://cdn.example.com/ok.m3u8');
       expect(streams.single.headers, {'Origin': 'https://cdn.example.com'});
+
+      await mgr.setMaxConcurrentPlugins(1);
+      mgr.loaded.clear();
+      final firstWave = await provider.fetchStreamsForTmdb(
+        const NuvioTmdbQuery(tmdbId: '550', mediaType: 'movie'),
+        specificRepoId: repoId,
+        stopAfterFirstStreams: true,
+      );
+      expect(firstWave.single.url, 'https://cdn.example.com/ok.m3u8');
+      expect(mgr.loaded, [fast.uid]);
+
     });
 
     test('honors dynamic maxConcurrentProvider changes across parallel runs', () async {

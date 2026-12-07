@@ -6350,4 +6350,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => 'Aumentar máximo de plugins simultâneos';
+
+  @override
+  String get nuvioTapToLoad => 'Toque para carregar';
+
+  @override
+  String get nuvioLoadMore => 'Carregar mais';
+
+  @override
+  String get nuvioExpandRepo => 'Expandir repositório';
+
+  @override
+  String get nuvioCollapseRepo => 'Recolher repositório';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '$enabled/$total ativados';
+  }
 }

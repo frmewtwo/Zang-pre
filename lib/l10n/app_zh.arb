@@ -2916,5 +2916,10 @@
 	"nuvioConcurrencyToggle": "最大并发插件数",
 	"nuvioConcurrencySubtitle": "限制同时运行的 Nuvio 插件数量",
 	"nuvioConcurrencyDecrease": "减少最大并发插件数",
-	"nuvioConcurrencyIncrease": "增加最大并发插件数"
+	"nuvioConcurrencyIncrease": "增加最大并发插件数",
+	"nuvioTapToLoad": "点击加载",
+	"nuvioLoadMore": "加载更多",
+	"nuvioExpandRepo": "展开仓库",
+	"nuvioCollapseRepo": "收起仓库",
+	"nuvioRepoEnabledCount": "已启用 {enabled}/{total}"
 }

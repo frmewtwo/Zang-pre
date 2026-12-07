@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:zangetsu_source_bridge/stremio.dart';
 
 import '../di/injector.dart';
@@ -212,7 +211,7 @@ class StremioLinkChoice {
   final bool inline;
 }
 
-enum StremioLinkGroupState { pending, ready, empty, error, stale }
+enum StremioLinkGroupState { idle, pending, ready, empty, error, stale }
 
 class StremioLinkGroup {
   const StremioLinkGroup({
@@ -220,12 +219,14 @@ class StremioLinkGroup {
     this.choices = const [],
     this.state = StremioLinkGroupState.pending,
     this.error,
+    this.hasMore = false,
   });
 
   final StremioInstallation installation;
   final List<StremioLinkChoice> choices;
   final StremioLinkGroupState state;
   final String? error;
+  final bool hasMore;
 
   bool get hasPlayable => choices.isNotEmpty;
 }
@@ -305,12 +306,13 @@ class StremioLinkSession {
           _revisions[installation.id] = revision;
           _groups[installation.id] = StremioLinkGroup(
             installation: installation,
+            state: StremioLinkGroupState.idle,
           );
-          _nuvioTasks.add((
+          _nuvioTasks[installation.id] = (
             repoId: repoId,
             scrapers: scrapers,
             installation: installation,
-          ));
+          );
         }
       } else {
         for (final scraper in nuvioScrapers) {
@@ -321,12 +323,13 @@ class StremioLinkSession {
           _revisions[installation.id] = revision;
           _groups[installation.id] = StremioLinkGroup(
             installation: installation,
+            state: StremioLinkGroupState.idle,
           );
-          _nuvioTasks.add((
+          _nuvioTasks[installation.id] = (
             repoId: null,
             scrapers: [scraper],
             installation: installation,
-          ));
+          );
         }
       }
     }
@@ -337,7 +340,7 @@ class StremioLinkSession {
         if (group.hasPlayable) _controller.add(group);
       }
       _pump();
-      _startNuvioTasks();
+      _finishIfIdle();
     });
   }
 
@@ -368,15 +371,14 @@ class StremioLinkSession {
   final Future<NuvioTmdbQuery?> Function(StremioRef ref)? _nuvioQueryResolver;
   final StremioNuvioHints? _nuvioHints;
   final CancelToken _nuvioCancelToken = CancelToken();
-  final List<
-    ({
-      String? repoId,
-      List<NuvioScraper> scrapers,
-      StremioInstallation installation,
-    })
-  >
-  _nuvioTasks = [];
-  var _nuvioPending = 0;
+  final _nuvioTasks = <String, ({
+    String? repoId,
+    List<NuvioScraper> scrapers,
+    StremioInstallation installation,
+  })>{};
+  final _nuvioOrders = <String, List<String>>{};
+  final _nuvioOffsets = <String, int>{};
+  Future<NuvioTmdbQuery?>? _nuvioQuery;
   final LinkedHashMap<String, StremioLinkGroup> _groups = LinkedHashMap();
   final Map<String, int> _revisions = {};
   final Map<String, List<StremioLinkChoice>> _inline = {};
@@ -501,28 +503,101 @@ class StremioLinkSession {
     logo: scraper.logo,
   );
 
-  void _startNuvioTasks() {
-    if (_disposed || _nuvioTasks.isEmpty) {
-      _finishIfIdle();
+  Future<void> loadNuvioGroup(String installationId) async {
+    final group = _groups[installationId];
+    final task = _nuvioTasks[installationId];
+    final nuvio = _nuvio;
+    if (_disposed || group == null || task == null || nuvio == null ||
+        group.state == StremioLinkGroupState.pending ||
+        (group.state != StremioLinkGroupState.idle &&
+            group.state != StremioLinkGroupState.error && !group.hasMore)) {
       return;
     }
-    final nuvio = _nuvio!;
-    final queryFuture = _resolveNuvioQuerySafe();
-    _nuvioPending = _nuvioTasks.length;
-    var next = 0;
-    Future<void> runTasks() async {
-      while (!_disposed &&
-          !_nuvioCancelToken.isCancelled &&
-          next < _nuvioTasks.length) {
-        await _runNuvioTask(nuvio, _nuvioTasks[next++], queryFuture);
-      }
+    bool isCurrent() => !_disposed &&
+        !_nuvioCancelToken.isCancelled &&
+        nuvio.manager.globalEnabled &&
+        nuvio.manager.enableInStremioMode &&
+        nuvio.manager.revision == _revisions[installationId];
+    if (!isCurrent()) {
+      _emit(StremioLinkGroup(
+        installation: group.installation,
+        state: StremioLinkGroupState.stale,
+      ));
+      return;
     }
 
-    final workers = nuvio.manager.maxConcurrentPlugins.clamp(1, _nuvioTasks.length);
-    for (var i = 0; i < workers; i++) {
-      unawaited(runTasks());
+    _emit(StremioLinkGroup(
+      installation: group.installation,
+      choices: group.choices,
+    ));
+    try {
+      final query = await (_nuvioQuery ??= _resolveNuvioQuerySafe());
+      if (!isCurrent()) return;
+      final repoId = task.repoId;
+      var hasMore = false;
+      var choices = group.choices;
+      if (query != null) {
+        final order = repoId == null ? null : _nuvioOrders.putIfAbsent(
+          installationId,
+          () => [
+            for (final scraper in nuvio.orderedRepoScrapers(repoId, query.mediaType))
+              scraper.uid,
+          ],
+        );
+        final offset = _nuvioOffsets[installationId] ?? 0;
+        final limit = nuvio.manager.maxConcurrentPlugins;
+        if (order == null || offset < order.length) {
+          final sources = await nuvio.fetchStreamsForTmdb(
+            query,
+            cancelToken: _nuvioCancelToken,
+            specificRepoId: repoId,
+            specificScraperUid: repoId == null ? task.scrapers.single.uid : null,
+            scraperOrder: order,
+            offset: offset,
+            limit: limit,
+          );
+          if (!isCurrent()) return;
+          final next = offset + limit;
+          _nuvioOffsets[installationId] = next;
+          hasMore = order != null && next < order.length;
+          final seen = {for (final choice in choices) _dedupeKey(choice.stream)};
+          choices = [
+            ...choices,
+            for (final choice in _choices(group.installation, [
+              for (final source in sources)
+                _toStremioStream(source,
+                  scraperName: repoId == null ? task.scrapers.single.name : null),
+            ]))
+              if (seen.add(_dedupeKey(choice.stream))) choice,
+          ];
+        }
+      }
+      _emit(StremioLinkGroup(
+        installation: group.installation,
+        choices: choices,
+        state: choices.isEmpty ? StremioLinkGroupState.empty : StremioLinkGroupState.ready,
+        hasMore: hasMore,
+      ));
+    } catch (_) {
+      if (isCurrent()) {
+        _emit(StremioLinkGroup(
+          installation: group.installation,
+          choices: group.choices,
+          state: StremioLinkGroupState.error,
+        ));
+      }
+    } finally {
+      if (!_disposed && !isCurrent()) {
+        _emit(StremioLinkGroup(
+          installation: group.installation,
+          state: StremioLinkGroupState.stale,
+        ));
+      }
     }
   }
+
+  Future<void> loadMoreNuvioGroup(String installationId) =>
+      loadNuvioGroup(installationId);
 
   Future<NuvioTmdbQuery?> _resolveNuvioQuerySafe() async {
     try {
@@ -530,98 +605,6 @@ class StremioLinkSession {
           resolveStremioNuvioQuery(_ref, hints: _nuvioHints));
     } catch (_) {
       return null;
-    }
-  }
-
-  Future<void> _runNuvioTask(
-    NuvioProvider nuvio,
-    ({
-      String? repoId,
-      List<NuvioScraper> scrapers,
-      StremioInstallation installation,
-    })
-    task,
-    Future<NuvioTmdbQuery?> queryFuture,
-  ) async {
-    final installation = task.installation;
-    final repoId = task.repoId;
-    try {
-      final query = await queryFuture;
-      if (_disposed || _nuvioCancelToken.isCancelled) return;
-      final supported = task.scrapers.any(
-        (s) => query != null && s.supportsMediaType(query.mediaType),
-      );
-      if (query == null || !supported) {
-        _emit(
-          StremioLinkGroup(
-            installation: installation,
-            state: StremioLinkGroupState.empty,
-          ),
-        );
-        return;
-      }
-
-      final isGroupedRepo = repoId != null;
-      final fixedScraperName = isGroupedRepo ? null : task.scrapers.first.name;
-      final partialStreams = <StremioStream>[];
-      final announced = <VideoSource>[];
-
-      final sources = await nuvio.fetchStreamsForTmdb(
-        query,
-        cancelToken: _nuvioCancelToken,
-        specificRepoId: repoId,
-        specificScraperUid: isGroupedRepo ? null : task.scrapers.first.uid,
-        onPartialStreams: isGroupedRepo
-            ? (batch) {
-                if (_disposed || _nuvioCancelToken.isCancelled) return;
-                announced.addAll(batch);
-                for (final src in batch) {
-                  partialStreams.add(
-                    _toStremioStream(src, scraperName: fixedScraperName),
-                  );
-                }
-                if (partialStreams.isNotEmpty) {
-                  _emit(
-                    StremioLinkGroup(
-                      installation: installation,
-                      choices: _choices(installation, partialStreams),
-                      state: StremioLinkGroupState.ready,
-                    ),
-                  );
-                }
-              }
-            : null,
-      );
-      if (_disposed || _nuvioCancelToken.isCancelled) return;
-      // The provider flushes its final partial batch before completing.
-      if (announced.isNotEmpty && listEquals(announced, sources)) {
-        return;
-      }
-      final streams = [
-        for (final src in sources)
-          _toStremioStream(src, scraperName: fixedScraperName),
-      ];
-      final choices = _choices(installation, streams);
-      _emit(
-        StremioLinkGroup(
-          installation: installation,
-          choices: choices,
-          state: choices.isEmpty
-              ? StremioLinkGroupState.empty
-              : StremioLinkGroupState.ready,
-        ),
-      );
-    } catch (_) {
-      if (_disposed) return;
-      _emit(
-        StremioLinkGroup(
-          installation: installation,
-          state: StremioLinkGroupState.empty,
-        ),
-      );
-    } finally {
-      _nuvioPending--;
-      _finishIfIdle();
     }
   }
 
@@ -843,7 +826,7 @@ class StremioLinkSession {
 
   void _finishIfIdle() {
     if (_disposed || _done.isCompleted) return;
-    if (_active == 0 && _queue.isEmpty && _nuvioPending == 0) {
+    if (_active == 0 && _queue.isEmpty) {
       _done.complete();
     }
   }

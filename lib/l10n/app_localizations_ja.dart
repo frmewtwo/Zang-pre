@@ -6203,4 +6203,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => '最大同時実行数を増やす';
+
+  @override
+  String get nuvioTapToLoad => 'タップして読み込む';
+
+  @override
+  String get nuvioLoadMore => 'さらに読み込む';
+
+  @override
+  String get nuvioExpandRepo => 'リポジトリを展開';
+
+  @override
+  String get nuvioCollapseRepo => 'リポジトリを折りたたむ';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '$total 件中 $enabled 件が有効';
+  }
 }

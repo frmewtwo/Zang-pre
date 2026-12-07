@@ -6318,4 +6318,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => 'Maks. eşzamanlı eklentiyi artır';
+
+  @override
+  String get nuvioTapToLoad => 'Yüklemek için dokunun';
+
+  @override
+  String get nuvioLoadMore => 'Daha fazla yükle';
+
+  @override
+  String get nuvioExpandRepo => 'Depoyu genişlet';
+
+  @override
+  String get nuvioCollapseRepo => 'Depoyu daralt';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '$enabled/$total etkin';
+  }
 }

@@ -848,16 +848,16 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   final nuvioManager = NuvioManager(dio: dio, profiles: profileSources);
   await nuvioManager.init();
   sl.registerSingleton<NuvioManager>(nuvioManager);
-  final nuvioRuntime = NuvioRuntime(
-    dio: dio,
-    maxConcurrentProvider: () => nuvioManager.maxConcurrentPlugins,
+  sl.registerLazySingleton<NuvioRuntime>(
+    () => NuvioRuntime(
+      dio: dio,
+      maxConcurrentProvider: () => nuvioManager.maxConcurrentPlugins,
+    ),
+    dispose: (runtime) => runtime.dispose(),
   );
-  sl.registerSingleton<NuvioRuntime>(nuvioRuntime);
-  final nuvioProvider = NuvioProvider(
-    manager: nuvioManager,
-    runtime: nuvioRuntime,
+  sl.registerLazySingleton<NuvioProvider>(
+    () => NuvioProvider(manager: nuvioManager, runtimeFactory: () => sl<NuvioRuntime>()),
   );
-  sl.registerSingleton<NuvioProvider>(nuvioProvider);
 
   // --- Provider registry data layer ---------------------------------
   await ProviderReposRegistry.init();
@@ -1147,7 +1147,6 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
       lnrManager: lnrManager,
       mangayomiManager: mangayomiManager,
       nuvioManager: nuvioManager,
-      nuvioProvider: nuvioProvider,
       activeSource: sl<ActiveSourceCubit>(),
       prefs: sl<PlaybackPrefs>(),
       // The language sets the sources screens already filter their lists by.

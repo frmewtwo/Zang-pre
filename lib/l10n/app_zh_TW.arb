@@ -2916,5 +2916,10 @@
 	"nuvioConcurrencyToggle": "最大並行外掛數",
 	"nuvioConcurrencySubtitle": "限制同時執行的 Nuvio 外掛數量",
 	"nuvioConcurrencyDecrease": "減少最大並行外掛數",
-	"nuvioConcurrencyIncrease": "增加最大並行外掛數"
+	"nuvioConcurrencyIncrease": "增加最大並行外掛數",
+	"nuvioTapToLoad": "點一下以載入",
+	"nuvioLoadMore": "載入更多",
+	"nuvioExpandRepo": "展開儲存庫",
+	"nuvioCollapseRepo": "收合儲存庫",
+	"nuvioRepoEnabledCount": "已啟用 {enabled}/{total}"
 }

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_js/flutter_js.dart';
 
+import '../provider/js_call_scheduler.dart';
 import 'nuvio_models.dart';
 
 /// HTTP request descriptor pushed from JS `fetch()` / `axios()` onto the outbox.
@@ -104,29 +105,41 @@ class _AsyncSemaphore {
     return v < 1 ? 1 : v;
   }
 
-  Future<T> run<T>(Future<T> Function() fn, {CancelToken? cancelToken}) async {
-    if (cancelToken?.isCancelled ?? false) {
+  Future<T> run<T>(
+    Future<T> Function() fn, {
+    required CancelToken cancelToken,
+    bool Function()? stale,
+  }) async {
+    bool abandoned() => cancelToken.isCancelled || (stale?.call() ?? false);
+    if (abandoned()) {
       throw _NuvioCancelledException();
     }
     if (_active >= _limit) {
       final waiter = Completer<void>();
       _waiters.add(waiter);
-      if (cancelToken != null) {
-        unawaited(
-          cancelToken.whenCancel.then((_) {
-            if (!waiter.isCompleted) {
-              _waiters.remove(waiter);
-              waiter.completeError(_NuvioCancelledException());
-            }
-          }),
-        );
+      void drop() {
+        if (_waiters.remove(waiter)) {
+          waiter.completeError(_NuvioCancelledException());
+        }
       }
-      await waiter.future;
+      unawaited(cancelToken.whenCancel.then((_) => drop()));
+      // The existing provider caller is a predicate, so it has no signal to
+      // subscribe to. Check only while queued and tear down the timer on exit.
+      final timer = stale == null
+          ? null
+          : Timer.periodic(const Duration(milliseconds: 25), (_) {
+              if (abandoned()) drop();
+            });
+      try {
+        await waiter.future;
+      } finally {
+        timer?.cancel();
+      }
     } else {
       _active++;
     }
     try {
-      if (cancelToken?.isCancelled ?? false) throw _NuvioCancelledException();
+      if (abandoned()) throw _NuvioCancelledException();
       return await fn();
     } finally {
       _active--;
@@ -211,12 +224,13 @@ class NuvioRuntime {
 
   bool get _shouldUseIsolate {
     if (_runtimeFactory != null || _httpHandler != null) return false;
-    return _useBackgroundIsolate ?? Platform.isAndroid;
+    return Platform.isAndroid || (_useBackgroundIsolate ?? false);
   }
 
   /// Executes [scriptCode] in a fresh isolated JS context and never throws.
   Future<NuvioExecutionResult> execute({
-    required String scriptCode,
+    String? scriptCode,
+    Future<String?> Function(CancelToken)? loadScript,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -226,6 +240,7 @@ class NuvioRuntime {
     bool captureLogs = true,
   }) async {
     final sw = Stopwatch()..start();
+    final stale = staleProviderCaller();
     final effectiveTimeout = timeout ?? defaultTimeout;
     final normalizedType = normalizeNuvioMediaType(mediaType);
 
@@ -247,9 +262,19 @@ class NuvioRuntime {
     }
 
     try {
+      if (currentProviderLane() == CallLane.background) {
+        throw _NuvioCancelledException();
+      }
       return await _semaphore.run(() async {
+        final code = scriptCode ?? await loadScript?.call(runCancel);
+        if (code == null || code.isEmpty) {
+          return NuvioExecutionResult(rawStreams: const [], elapsed: sw.elapsed);
+        }
+        if (runCancel.isCancelled || (stale?.call() ?? false)) {
+          throw _NuvioCancelledException();
+        }
         final (cheerioJs, harnessJs) = await _loadBundles();
-        if (runCancel.isCancelled) {
+        if (runCancel.isCancelled || (stale?.call() ?? false)) {
           return NuvioExecutionResult(
             rawStreams: const [],
             elapsed: sw.elapsed,
@@ -262,7 +287,7 @@ class NuvioRuntime {
           return _executeInIsolate(
             cheerioJs: cheerioJs,
             harnessJs: harnessJs,
-            scriptCode: scriptCode,
+            scriptCode: code,
             tmdbId: tmdbId,
             mediaType: normalizedType,
             season: season,
@@ -277,7 +302,7 @@ class NuvioRuntime {
         return _executeInProcess(
           cheerioJs: cheerioJs,
           harnessJs: harnessJs,
-          scriptCode: scriptCode,
+          scriptCode: code,
           tmdbId: tmdbId,
           mediaType: normalizedType,
           season: season,
@@ -287,7 +312,7 @@ class NuvioRuntime {
           captureLogs: captureLogs,
           stopwatch: sw,
         );
-      }, cancelToken: runCancel);
+      }, cancelToken: runCancel, stale: stale);
     } on _NuvioCancelledException {
       return NuvioExecutionResult(
         rawStreams: const [],

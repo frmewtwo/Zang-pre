@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:watch_app/l10n/app_localizations.dart';
 import 'package:watch_app/core/di/injector.dart';
 import 'package:watch_app/core/metadata/episode_metadata_service.dart';
 import 'package:watch_app/core/metadata/metadata_enrichment.dart';
@@ -144,6 +145,10 @@ class _StubNuvioProvider extends NuvioProvider {
     void Function(List<VideoSource> batch)? onPartialStreams,
     String? specificScraperUid,
     String? specificRepoId,
+    bool stopAfterFirstStreams = false,
+    List<String>? scraperOrder,
+    int offset = 0,
+    int? limit,
   }) => onFetch(
     query,
     cancelToken: cancelToken,
@@ -360,6 +365,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Scaffold(
               body: FilledButton(
@@ -386,7 +393,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Even while Stremio addon is pending, Nuvio plugin streams are already visible!
+      // An idle group stays visible while the native addon is still loading.
       expect(
         find.byKey(const ValueKey('filter-chip:Nuvio · VidSrc')),
         findsOneWidget,
@@ -394,6 +401,16 @@ void main() {
       expect(find.byKey(const Key('stremio_nuvio_beta_badge')), findsOneWidget);
       expect(find.text('NUVIO · VIDSRC'), findsOneWidget);
       expect(find.text('Nuvio · DisabledNuvio'), findsNothing);
+      expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsNothing);
+      final load = find.text('Tap to load');
+      expect(load, findsOneWidget);
+      await tester.ensureVisible(load);
+      await tester.tap(load);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsWidgets);
 
       // Complete the Stremio addon so both merged groups exist cleanly.
@@ -457,31 +474,40 @@ void main() {
       expect(calls, 0);
       expect(disabledStremio.map((s) => s.url), ['https://stremio.cdn/ep.mp4']);
 
-      // Enable in Stremio Mode: first run returns empty -> NOT negatively cached.
       await nuvioManager.setEnableInStremioMode(true);
-      final first = await provider.getVideoSources(ref.encode());
+      final first = stremioManager.openLinks(ref);
+      await first.done;
+      expect(calls, 0);
+      final id = first.currentGroups.singleWhere(
+        (group) => group.state == StremioLinkGroupState.idle,
+      ).installation.id;
+      await first.loadNuvioGroup(id);
       expect(calls, 1);
-      expect(first.map((s) => s.url), ['https://stremio.cdn/ep.mp4']);
+      expect(first.currentGroups.singleWhere(
+        (group) => group.installation.id == id,
+      ).state, StremioLinkGroupState.empty);
+      first.dispose();
 
-      // Second run: Nuvio runs again and merges its stream with headers.
-      final second = await provider.getVideoSources(ref.encode());
+      final second = stremioManager.openLinks(ref);
+      await second.done;
+      expect(calls, 1);
+      await second.loadNuvioGroup(id);
       expect(calls, 2);
-      expect(
-        second.map((s) => s.url),
-        containsAll([
-          'https://stremio.cdn/ep.mp4',
-          'https://nuvio.cdn/recovered.m3u8',
-        ]),
-      );
-      final nuvioSrc = second.firstWhere(
-        (s) => s.url == 'https://nuvio.cdn/recovered.m3u8',
-      );
-      expect(nuvioSrc.headers, {'Origin': 'https://origin.test'});
+      final choice = second.currentGroups.singleWhere(
+        (group) => group.installation.id == id,
+      ).choices.single;
+      expect(choice.stream.url, 'https://nuvio.cdn/recovered.m3u8');
+      expect(choice.stream.headers, {'Origin': 'https://origin.test'});
+      second.dispose();
 
-      // Disabling global toggle prevents Nuvio from running.
       await nuvioManager.setGlobalEnabled(false);
-      await provider.getVideoSources(ref.encode());
+      final disabled = stremioManager.openLinks(ref);
+      await disabled.done;
+      expect(disabled.currentGroups.any(
+        (group) => group.state == StremioLinkGroupState.idle,
+      ), isFalse);
       expect(calls, 2);
+      disabled.dispose();
 
       // Re-enable and verify dispose() cancels in-flight CancelToken.
       await nuvioManager.setGlobalEnabled(true);
@@ -495,16 +521,18 @@ void main() {
       }) async {
         capturedToken = cancelToken;
         if (!started.isCompleted) started.complete();
-        await Future<void>.delayed(const Duration(seconds: 5));
+        await cancelToken!.whenCancel;
         return const [];
       }, manager: nuvioManager);
       final session = stremioManager.openLinks(
         ref,
         nuvioProvider: slowNuvio,
       );
+      final pending = session.loadNuvioGroup(id);
       await started.future;
       session.dispose();
       expect(capturedToken?.isCancelled, isTrue);
+      await pending;
     },
   );
 
@@ -582,6 +610,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Scaffold(
               body: FilledButton(
@@ -615,7 +645,13 @@ void main() {
       expect(find.text('NUVIO · ALPHA REPO'), findsOneWidget);
       expect(find.byKey(const Key('stremio_nuvio_beta_badge')), findsOneWidget);
 
-      // Individual plugin names preserved on streams inside the grouped repo.
+      await tester.tap(find.byKey(const ValueKey('filter-chip:Nuvio · Alpha Repo')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
+      await tester.pumpAndSettle();
+
+      // Individual plugin names are preserved on streams in the loaded group.
       expect(find.textContaining('Nuvio · VidSrc · 1080p'), findsWidgets);
       expect(find.textContaining('Nuvio · HubCloud · 720p'), findsWidgets);
 

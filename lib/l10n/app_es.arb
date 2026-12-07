@@ -2916,5 +2916,10 @@
 	"nuvioConcurrencyToggle": "Máximo de plugins simultáneos",
 	"nuvioConcurrencySubtitle": "Limitar cuántos plugins de Nuvio se ejecutan a la vez",
 	"nuvioConcurrencyDecrease": "Reducir máximo de plugins simultáneos",
-	"nuvioConcurrencyIncrease": "Aumentar máximo de plugins simultáneos"
+	"nuvioConcurrencyIncrease": "Aumentar máximo de plugins simultáneos",
+	"nuvioTapToLoad": "Toca para cargar",
+	"nuvioLoadMore": "Cargar más",
+	"nuvioExpandRepo": "Expandir repositorio",
+	"nuvioCollapseRepo": "Contraer repositorio",
+	"nuvioRepoEnabledCount": "{enabled}/{total} activados"
 }

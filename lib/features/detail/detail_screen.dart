@@ -18,6 +18,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/nuvio/nuvio_provider.dart';
+import '../../core/provider/js_call_scheduler.dart';
 import '../../core/zmode/season_chain.dart';
 import '../../core/zmode/metadata_provider_prefs.dart';
 import '../../core/ui/adaptive_layout.dart';
@@ -891,12 +893,12 @@ class _DetailViewState extends State<_DetailView>
   /// source is already matched, so opening a detail page never starts an
   /// Auto Resolve sweep across every installed provider.
   void _maybePrefetch(String epUrl, String sourceId) {
-    if (sourceId == stremioSourceId) return;
+    if (sourceId == stremioSourceId || isNuvioSourceId(sourceId)) return;
     if (_prefetchedEpUrl == epUrl) return;
     final zMode = sourceId == ZmodeIds.sourceId;
     final matched = zMode ? _zModeMatchedSource() : null;
     if (zMode &&
-        (matched == null || matched.sourceId.startsWith('nuvio_repo:'))) {
+        (matched == null || isNuvioSourceId(matched.sourceId))) {
       return;
     }
     _prefetchedEpUrl = epUrl;
@@ -905,10 +907,13 @@ class _DetailViewState extends State<_DetailView>
       if (!mounted) return;
       if (zMode) {
         ProviderManager.inBackground(
-          () => sl<CatalogueRepository>().sources(
-            epUrl,
-            sourceId: matched?.sourceId ?? sourceId,
-            fast: true,
+          () => inProviderCaller(
+            () => sl<CatalogueRepository>().sources(
+              epUrl,
+              sourceId: matched?.sourceId ?? sourceId,
+              fast: true,
+            ),
+            () => mounted && _prefetchedEpUrl == epUrl,
           ),
         ).catchError((_) => <VideoSource>[]);
         return;

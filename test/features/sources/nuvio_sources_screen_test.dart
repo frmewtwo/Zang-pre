@@ -198,10 +198,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Sample Nuvio Repo'), findsOneWidget);
-    expect(find.text('VidPlugin'), findsOneWidget);
-    expect(find.text('v2.1.0'), findsOneWidget);
-    expect(find.text('MOVIE'), findsOneWidget);
-    expect(find.text('TV'), findsOneWidget);
+    expect(find.text('VidPlugin'), findsNothing);
+    expect(find.text('1/1 enabled'), findsOneWidget);
 
     // Beta badge & new toggles render on the screen.
     expect(find.byKey(const Key('nuvio_beta_badge')), findsOneWidget);
@@ -233,6 +231,13 @@ void main() {
     await tester.pump();
     expect(mgr.maxConcurrentPlugins, 2);
 
+    final expand = find.byKey(const Key('nuvio_expand_repo_1'));
+    await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    expect(find.text('VidPlugin'), findsOneWidget);
+    expect(find.text('v2.1.0'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('nuvio_switch_repo_1:vid')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nuvio_switch_repo_1:vid')));

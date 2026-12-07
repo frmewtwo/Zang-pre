@@ -18,6 +18,7 @@ import 'package:watch_app/core/nuvio/nuvio_provider.dart';
 import 'package:watch_app/core/nuvio/nuvio_runtime.dart';
 import 'package:watch_app/core/nuvio/nuvio_script_store.dart';
 import 'package:watch_app/core/playback/source_health_store.dart';
+import 'package:watch_app/core/provider/js_call_scheduler.dart';
 import 'package:watch_app/core/repository/source_repository.dart';
 import 'package:watch_app/core/zmode/anilist_catalogue.dart';
 import 'package:watch_app/core/zmode/match_store.dart';
@@ -275,6 +276,10 @@ class _StubNuvioProvider extends NuvioProvider {
     void Function(List<VideoSource> batch)? onPartialStreams,
     String? specificScraperUid,
     String? specificRepoId,
+    bool stopAfterFirstStreams = false,
+    List<String>? scraperOrder,
+    int offset = 0,
+    int? limit,
   }) => onFetch(
     query,
     cancelToken: cancelToken,
@@ -448,6 +453,32 @@ void main() {
       expect(polled.sources.single.url, 'https://cdn.test/s2e5.m3u8');
     },
   );
+
+  test('background resolution skips Nuvio and leaves interactive Play eligible', () async {
+    final manager = _FakeNuvioManager();
+    var calls = 0;
+    final provider = _StubNuvioProvider((
+      query, {
+      cancelToken,
+      onPartialStreams,
+      specificScraperUid,
+      specificRepoId,
+    }) async {
+      calls++;
+      return const [VideoSource(url: 'https://cdn.test/link.mp4')];
+    }, manager: manager);
+    final resolver = buildResolver(provider, src: _EmptySrc(nuvioManager: manager));
+    const url = 'zm://movie/tmdb:550/ep/1';
+
+    await inProviderBackground(() async {
+      expect(await resolver.sourcesFrom(url, 'nuvio_repo:r1', fast: true), isEmpty);
+      await expectLater(resolver.resolveForPlayback(url, fast: true), throwsA(isA<NoSourceMatch>()));
+      await expectLater(resolver.resolveProgressive(url).toList(), throwsA(isA<NoSourceMatch>()));
+    });
+    expect(calls, 0);
+    expect((await resolver.resolveForPlayback(url, fast: true)).streams, hasLength(1));
+    expect(calls, 1);
+  });
 
   test('does NOT cache empty or failed Nuvio responses', () async {
     var calls = 0;

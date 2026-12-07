@@ -6383,4 +6383,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => 'زيادة الحد الأقصى للإضافات المتزامنة';
+
+  @override
+  String get nuvioTapToLoad => 'اضغط للتحميل';
+
+  @override
+  String get nuvioLoadMore => 'تحميل المزيد';
+
+  @override
+  String get nuvioExpandRepo => 'توسيع المستودع';
+
+  @override
+  String get nuvioCollapseRepo => 'طي المستودع';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '$enabled من $total مفعّلة';
+  }
 }

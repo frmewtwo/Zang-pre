@@ -6323,4 +6323,21 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => 'Tambah batas plugin bersamaan';
+
+  @override
+  String get nuvioTapToLoad => 'Ketuk untuk memuat';
+
+  @override
+  String get nuvioLoadMore => 'Muat lainnya';
+
+  @override
+  String get nuvioExpandRepo => 'Perluas repositori';
+
+  @override
+  String get nuvioCollapseRepo => 'Ciutkan repositori';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '$enabled/$total aktif';
+  }
 }

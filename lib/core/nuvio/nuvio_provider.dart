@@ -9,6 +9,7 @@ import '../models/media_item.dart';
 import '../models/provider_info.dart';
 import '../models/video_source.dart';
 import '../provider/base_provider.dart';
+import '../provider/js_call_scheduler.dart';
 import 'nuvio_manager.dart';
 import 'nuvio_models.dart';
 import 'nuvio_runtime.dart';
@@ -17,6 +18,11 @@ import 'nuvio_stream_parser.dart';
 const String nuvioSourceId = 'nuvio';
 const String nuvioScraperPrefix = 'nuvio:';
 const String nuvioRepoPrefix = 'nuvio_repo:';
+
+bool isNuvioSourceId(String id) =>
+    id == nuvioSourceId ||
+    id.startsWith(nuvioScraperPrefix) ||
+    id.startsWith(nuvioRepoPrefix);
 
 /// Structured result emitted by [NuvioProvider.testScraper] for the In-App
 /// Plugin Tester UI.
@@ -70,10 +76,51 @@ class NuvioTmdbQuery {
 /// Integrates Nuvio JS scrapers as a parallel stream-fetching provider and
 /// exposes single-scraper execution for the In-App Plugin Tester.
 class NuvioProvider implements BaseProvider {
-  NuvioProvider({required this.manager, required this.runtime});
+  NuvioProvider({
+    required this.manager,
+    NuvioRuntime? runtime,
+    NuvioRuntime Function()? runtimeFactory,
+  }) : assert(runtime != null || runtimeFactory != null),
+       _runtime = runtime,
+       _runtimeFactory = runtimeFactory;
 
   final NuvioManager manager;
-  final NuvioRuntime runtime;
+  NuvioRuntime? _runtime;
+  final NuvioRuntime Function()? _runtimeFactory;
+  NuvioRuntime get runtime => _runtime ??= _runtimeFactory!();
+
+  // Insertion order is recency. Keep only a small device-local history.
+  final _recentSuccess = <String, ({Duration elapsed, DateTime at})>{};
+
+  List<NuvioScraper> orderedRepoScrapers(String repoId, String mediaType) {
+    final targets = manager.enabledScrapersForRepo(repoId)
+        .where((scraper) => scraper.supportsMediaType(mediaType)).toList();
+    final initialOrder = {for (var i = 0; i < targets.length; i++) targets[i].uid: i};
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 10));
+    _recentSuccess.removeWhere((_, success) => success.at.isBefore(cutoff));
+    targets.sort((a, b) {
+      final left = _recentSuccess[a.uid];
+      final right = _recentSuccess[b.uid];
+      if (left != null && right == null) return -1;
+      if (left == null && right != null) return 1;
+      if (left != null && right != null) {
+        final speed = left.elapsed.compareTo(right.elapsed);
+        if (speed != 0) return speed;
+        final recency = right.at.compareTo(left.at);
+        if (recency != 0) return recency;
+      }
+      return initialOrder[a.uid]!.compareTo(initialOrder[b.uid]!);
+    });
+    return targets;
+  }
+
+  void _recordSuccess(String uid, Duration elapsed) {
+    _recentSuccess.remove(uid);
+    _recentSuccess[uid] = (elapsed: elapsed, at: DateTime.now());
+    if (_recentSuccess.length > 128) {
+      _recentSuccess.remove(_recentSuccess.keys.first);
+    }
+  }
 
   @override
   String get sourceId => nuvioSourceId;
@@ -101,27 +148,43 @@ class NuvioProvider implements BaseProvider {
     void Function(List<VideoSource> batch)? onPartialStreams,
     String? specificScraperUid,
     String? specificRepoId,
+    bool stopAfterFirstStreams = false,
+    List<String>? scraperOrder,
+    int offset = 0,
+    int? limit,
   }) async {
+    final stale = staleProviderCaller();
+    if (currentProviderLane() == CallLane.background ||
+        (stale?.call() ?? false) ||
+        (cancelToken?.isCancelled ?? false)) {
+      return const [];
+    }
     final normalizedType = normalizeNuvioMediaType(query.mediaType);
-    final List<NuvioScraper> targets;
+    List<NuvioScraper> targets;
     if (specificScraperUid != null && specificScraperUid.isNotEmpty) {
       final one = manager.scraperByUid(specificScraperUid);
-      if (one == null || !manager.globalEnabled || !one.enabled) {
+      if (one == null || !manager.globalEnabled || !one.enabled ||
+          !one.supportsMediaType(normalizedType)) {
         return const [];
       }
       targets = [one];
     } else if (specificRepoId != null && specificRepoId.isNotEmpty) {
-      targets = manager
-          .enabledScrapersForRepo(specificRepoId)
-          .where((s) => s.supportsMediaType(normalizedType))
-          .toList(growable: false);
+      targets = orderedRepoScrapers(specificRepoId, normalizedType);
+      if (scraperOrder != null) {
+        final eligible = {for (final scraper in targets) scraper.uid: scraper};
+        targets = [
+          for (final uid in scraperOrder.skip(offset < 0 ? 0 : offset)
+              .take((limit ?? scraperOrder.length).clamp(0, scraperOrder.length)))
+            if (eligible[uid] case final scraper?) scraper,
+        ];
+      } else {
+        targets = targets.skip(offset < 0 ? 0 : offset)
+            .take((limit ?? targets.length).clamp(0, targets.length)).toList();
+      }
     } else {
       targets = manager.enabledScrapersFor(normalizedType);
     }
-
-    if (targets.isEmpty || (cancelToken?.isCancelled ?? false)) {
-      return const [];
-    }
+    if (targets.isEmpty) return const [];
 
     final runToken = CancelToken();
     final collected = <VideoSource>[];
@@ -133,7 +196,8 @@ class NuvioProvider implements BaseProvider {
     void flush() {
       flushTimer?.cancel();
       flushTimer = null;
-      if (pending.isEmpty ||
+      if ((stale?.call() ?? false) ||
+          pending.isEmpty ||
           partialFailure != null ||
           runToken.isCancelled ||
           (cancelToken?.isCancelled ?? false)) {
@@ -161,61 +225,53 @@ class NuvioProvider implements BaseProvider {
       }
     }
 
-    var next = 0;
-    Future<void> scrape() async {
-      while (next < targets.length && !runToken.isCancelled) {
-        final scraper = targets[next++];
-        final scriptCode = await manager.loadScript(
-          scraper,
-          cancelToken: runToken,
-        );
-        if (scriptCode == null ||
-            scriptCode.isEmpty ||
-            runToken.isCancelled) {
-          continue;
-        }
+    bool abandoned() => runToken.isCancelled || (stale?.call() ?? false);
+    Future<void> scrape(NuvioScraper scraper) async {
+      if (abandoned()) return;
+      final exec = await runtime.execute(
+        loadScript: (token) => manager.loadScript(scraper, cancelToken: token),
+        tmdbId: query.tmdbId,
+        mediaType: normalizedType,
+        season: normalizedType == 'tv' ? (query.season ?? 1) : null,
+        episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
+        timeout: perScraperTimeout,
+        captureLogs: false,
+        cancelToken: runToken,
+      );
 
-        final exec = await runtime.execute(
-          scriptCode: scriptCode,
-          tmdbId: query.tmdbId,
-          mediaType: normalizedType,
-          season: normalizedType == 'tv' ? (query.season ?? 1) : null,
-          episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
-          timeout: perScraperTimeout,
-          captureLogs: false,
-          cancelToken: runToken,
-        );
+      if (abandoned() ||
+          !exec.ok ||
+          exec.rawStreams.isEmpty) {
+        return;
+      }
 
-        if (runToken.isCancelled ||
-            !exec.ok ||
-            exec.rawStreams.isEmpty) {
-          continue;
-        }
+      final parsed = NuvioStreamParser.toVideoSources(
+        exec.rawStreams,
+        scraperName: scraper.name,
+        scraperUid: scraper.uid,
+      );
+      if (parsed.isEmpty) return;
+      _recordSuccess(scraper.uid, exec.elapsed);
 
-        final parsed = NuvioStreamParser.toVideoSources(
-          exec.rawStreams,
-          scraperName: scraper.name,
-          scraperUid: scraper.uid,
-        );
-        if (parsed.isEmpty) continue;
-
-        for (final src in parsed) {
-          final key = '${src.url}|${src.headers ?? const {}}';
-          if (seen.add(key)) {
-            collected.add(src);
-            if (onPartialStreams != null) pending.add(src);
-          }
+      for (final src in parsed) {
+        final key = '${src.url}|${src.headers ?? const {}}';
+        if (seen.add(key)) {
+          collected.add(src);
+          if (onPartialStreams != null) pending.add(src);
         }
-        if (pending.isNotEmpty) {
-          flushTimer ??= Timer(const Duration(milliseconds: 100), flush);
-        }
+      }
+      if (pending.isNotEmpty) {
+        flushTimer ??= Timer(const Duration(milliseconds: 100), flush);
       }
     }
 
     manager.addListener(sourcesChanged);
     try {
       final workers = manager.maxConcurrentPlugins.clamp(1, targets.length);
-      await Future.wait(List.generate(workers, (_) => scrape()));
+      for (var start = 0; start < targets.length && !abandoned(); start += workers) {
+        await Future.wait(targets.skip(start).take(workers).map(scrape));
+        if (stopAfterFirstStreams && collected.isNotEmpty) break;
+      }
       flush();
       if (partialFailure case (final error, final stack)) {
         Error.throwWithStackTrace(error, stack);
@@ -225,7 +281,7 @@ class NuvioProvider implements BaseProvider {
       manager.removeListener(sourcesChanged);
     }
 
-    return runToken.isCancelled || (cancelToken?.isCancelled ?? false)
+    return abandoned() || (cancelToken?.isCancelled ?? false)
         ? const []
         : collected;
   }

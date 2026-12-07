@@ -6161,6 +6161,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nuvioConcurrencyIncrease => '增加最大并发插件数';
+
+  @override
+  String get nuvioTapToLoad => '点击加载';
+
+  @override
+  String get nuvioLoadMore => '加载更多';
+
+  @override
+  String get nuvioExpandRepo => '展开仓库';
+
+  @override
+  String get nuvioCollapseRepo => '收起仓库';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '已启用 $enabled/$total';
+  }
 }
 
 class AppLocalizationsZhTw extends AppLocalizationsZh {
@@ -11093,4 +11110,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get nuvioConcurrencyIncrease => '增加最大並行外掛數';
+
+  @override
+  String get nuvioTapToLoad => '點一下以載入';
+
+  @override
+  String get nuvioLoadMore => '載入更多';
+
+  @override
+  String get nuvioExpandRepo => '展開儲存庫';
+
+  @override
+  String get nuvioCollapseRepo => '收合儲存庫';
+
+  @override
+  String nuvioRepoEnabledCount(int enabled, int total) {
+    return '已啟用 $enabled/$total';
+  }
 }

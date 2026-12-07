@@ -3068,5 +3068,10 @@
 	"nuvioConcurrencyToggle": "Maksimal Plugin Bersamaan",
 	"nuvioConcurrencySubtitle": "Batasi jumlah plugin Nuvio yang berjalan bersamaan",
 	"nuvioConcurrencyDecrease": "Kurangi batas plugin bersamaan",
-	"nuvioConcurrencyIncrease": "Tambah batas plugin bersamaan"
+	"nuvioConcurrencyIncrease": "Tambah batas plugin bersamaan",
+	"nuvioTapToLoad": "Ketuk untuk memuat",
+	"nuvioLoadMore": "Muat lainnya",
+	"nuvioExpandRepo": "Perluas repositori",
+	"nuvioCollapseRepo": "Ciutkan repositori",
+	"nuvioRepoEnabledCount": "{enabled}/{total} aktif"
 }
