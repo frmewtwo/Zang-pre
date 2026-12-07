@@ -99,6 +99,19 @@ void main() {
     await sl.reset();
   });
 
+  test('Nuvio stays in the manual picker but never occupies priority slots', () async {
+    const ids = ['nuvio', 'nuvio_repo:r1', 'nuvio:r1:s1'];
+    sources.ids.insertAll(0, ids);
+    await orderPrefs.set(ZKind.anime, ids);
+    await orderPrefs.setCap(ZKind.anime, 3);
+
+    expect(candidatesForKind(sources, ZKind.anime).map((s) => s.id),
+        containsAll(ids));
+    expect(sweepCandidates(ZKind.anime).map((s) => s.id),
+        everyElement(isNot(startsWith('nuvio'))));
+    expect(sweepList(ZKind.anime).map((s) => s.id), ['s0', 's1', 's2']);
+  });
+
   // The bug this whole change exists for: an unmatched title used to walk
   // every installed source, one at a time. Fails if `.take(kAutoResolveCap)`
   // is ever dropped from `sweepList`.

@@ -567,47 +567,43 @@ void main() {
       });
     }
 
-    test('falls back to the first available Nuvio match without persisting it', () async {
+    test('all catalogue misses leave unselected Nuvio unused', () async {
       final repo = _FakeSources(
         {cloudstream.id: [], stremio.id: []},
         candidates: {group.id, plugin.id},
       );
       final resolver = matcher(repo, [group, cloudstream, plugin, stremio]);
-      final match = await resolver.resolve(fma, title: title);
-
+      expect(await resolver.resolve(fma, title: title), isNull);
       expect(repo.searched, [cloudstream.id, stremio.id]);
-      expect(match?.sourceId, group.id);
-      expect(match?.showUrl, ZmodeIds.showUrl(fma));
-      expect(match?.pinned, isFalse);
       expect(store.get(fma, group.id), isNull);
-      expect(resolver.pinnedSource(fma), isNull);
-
-      repo.bySource[cloudstream.id] = [_hit(cloudstream.id, title)];
-      expect((await resolver.resolve(fma, title: title))?.sourceId, cloudstream.id);
     });
 
-    test('picks an individual plugin when only Nuvio is installed', () async {
+    test('only Nuvio installed still needs a manual selection', () async {
       final repo = _FakeSources({}, candidates: {plugin.id});
-      final match = await matcher(repo, [plugin]).resolve(fma, title: title);
+      final resolver = matcher(repo, [plugin]);
+      expect(await resolver.resolve(fma, title: title), isNull);
+
+      await resolver.pinTitleToSource(fma, plugin.id, title: title);
+      final match = await resolver.resolve(fma, title: title);
       expect(match?.sourceId, plugin.id);
-      expect(match?.pinned, isFalse);
+      expect(match?.pinned, isTrue);
       expect(repo.searched, isEmpty);
     });
 
-    test('ranked Nuvio wins ahead of a previously matched CloudStream source', () async {
+    test('saved priority ignores Nuvio, but a kind default still selects it', () async {
       final order = await registerOrder();
+      await order.set(fma.kind, [group.id, cloudstream.id]);
       final repo = _FakeSources({
         cloudstream.id: [_hit(cloudstream.id, title)],
       }, candidates: {group.id});
-      final resolver = matcher(repo, [group, cloudstream], order: order);
+      final resolver = matcher(repo, [cloudstream, group], order: order);
       expect((await resolver.resolve(fma, title: title))?.sourceId, cloudstream.id);
-      await order.set(fma.kind, [group.id, cloudstream.id]);
-      repo.searched.clear();
 
+      await resolver.selectSource(fma.kind, group.id);
       final match = await resolver.resolve(fma, title: title);
       expect(match?.sourceId, group.id);
       expect(match?.pinned, isFalse);
-      expect(repo.searched, isEmpty);
+      expect(repo.searched, [cloudstream.id]);
     });
 
     test('disabled or uninstalled Nuvio cannot win priority or fallback', () async {

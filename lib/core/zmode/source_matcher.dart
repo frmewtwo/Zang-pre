@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import '../di/injector.dart' show sl;
 import '../error/exceptions.dart';
 import '../models/media_item.dart';
 import '../nuvio/nuvio_provider.dart'
@@ -9,7 +8,6 @@ import '../provider/cf_solve_needed.dart';
 import '../repository/source_repository.dart';
 import 'match_store.dart';
 import 'playback_resolver.dart' show SweepReason;
-import 'source_order_prefs.dart';
 import 'zmode_ids.dart';
 import 'zmode_source_prefs.dart';
 
@@ -285,17 +283,23 @@ class SourceMatcher {
   }) async {
     if (abandoned?.call() ?? false) return null;
     if (_isNuvioSource(sourceId)) {
-      if (!_acceptsNuvio(c.kind) || !_sources.hasSource(sourceId)) return null;
+      if (!_sources.hasSource(sourceId) ||
+          (c.kind != ZKind.movie &&
+              c.kind != ZKind.tv &&
+              c.kind != ZKind.anime)) {
+        return null;
+      }
       final saved = _store.get(c, sourceId);
       final explicitlyChosen =
-          saved?.pinned == true || _prefs.get(c.kind) == sourceId;
-      final explicitlyPrioritized =
-          _nuvioPriority(c.kind)?.contains(sourceId) ?? false;
-      if (!explicitlyChosen && !explicitlyPrioritized) return null;
-      return _nuvioMatch(
-        c,
-        sourceId,
-        saved?.showTitle.isNotEmpty == true ? saved!.showTitle : title,
+          (saved != null && saved.pinned) || _prefs.get(c.kind) == sourceId;
+      if (!explicitlyChosen) return null;
+      return SourceMatch(
+        sourceId: sourceId,
+        showUrl: ZmodeIds.showUrl(c),
+        showId: c.id,
+        showTitle: (saved != null && saved.showTitle.isNotEmpty)
+            ? saved.showTitle
+            : title,
         pinned: saved?.pinned ?? false,
       );
     }
@@ -382,35 +386,7 @@ class SourceMatcher {
     if (_recentResolve?.key == c.key) _recentResolve = null;
   }
 
-  static List<String>? _nuvioPriority(ZKind kind) {
-    if (!_acceptsNuvio(kind) || !sl.isRegistered<SourceOrderPrefs>()) return null;
-    final order = sl<SourceOrderPrefs>().get(kind);
-    return order.any(_isNuvioSource) ? order : null;
-  }
-
-  static bool _acceptsNuvio(ZKind kind) =>
-      kind == ZKind.movie || kind == ZKind.tv || kind == ZKind.anime;
-
-  static SourceMatch _nuvioMatch(
-    ZCanonical c,
-    String sourceId,
-    String title, {
-    bool pinned = false,
-  }) => SourceMatch(
-    sourceId: sourceId,
-    showUrl: ZmodeIds.showUrl(c),
-    showId: c.id,
-    showTitle: title,
-    pinned: pinned,
-  );
-
-  ({
-    String key,
-    SourceMatch match,
-    String? selected,
-    List<String>? nuvioPriority,
-    DateTime at,
-  })?
+  ({String key, SourceMatch match, String? selected, DateTime at})?
   _recentResolve;
 
   Future<SourceMatch?> resolve(
@@ -425,11 +401,9 @@ class SourceMatcher {
     if (abandoned?.call() ?? false) return Future.value();
     final selected = sourceForTitle(c);
     final recent = _recentResolve;
-    final nuvioPriority = _nuvioPriority(c.kind);
     if (recent != null &&
         recent.key == c.key &&
         recent.selected == selected &&
-        listEquals(recent.nuvioPriority, nuvioPriority) &&
         DateTime.now().difference(recent.at) < const Duration(milliseconds: 250) &&
         _sources.hasSource(recent.match.sourceId)) {
       return Future.value(recent.match);
@@ -462,16 +436,11 @@ class SourceMatcher {
             if (!gone()) _publishProgress(c.key, sourceName, current, total);
           },
         ).then((match) {
-          // Auto-picked plugins are provisional. Recheck the sweep so a
-          // newly available source can supply its own episode metadata.
-          if (match != null &&
-              !gone() &&
-              (!_isNuvioSource(match.sourceId) || selected != null)) {
+          if (match != null && !gone()) {
             _recentResolve = (
               key: c.key,
               match: match,
               selected: selected,
-              nuvioPriority: nuvioPriority,
               at: DateTime.now(),
             );
           }
@@ -587,6 +556,7 @@ class SourceMatcher {
     );
     for (var i = 0; i < sweep.length; i++) {
       final s = sweep[i];
+      if (_isNuvioSource(s.id)) continue;
       // The viewer left: stop before the next source. Going back out of a detail
       // screen used to leave this sweep running, so tapping titles quickly piled
       // up one live search per screen and each new tap waited behind all the
@@ -616,14 +586,6 @@ class SourceMatcher {
         debugPrint('[source-matcher] _resolve · AUTO → ${s.id}');
         if (isReading) await _prefs.rememberLastGood(c.kind, s.id);
         return m;
-      }
-    }
-    if (_acceptsNuvio(c.kind) && !(abandoned?.call() ?? false)) {
-      for (final source in sweep) {
-        if (_isNuvioSource(source.id) && _sources.hasSource(source.id)) {
-          debugPrint('[source-matcher] _resolve · AUTO fallback → ${source.id}');
-          return _nuvioMatch(c, source.id, title);
-        }
       }
     }
     debugPrint(

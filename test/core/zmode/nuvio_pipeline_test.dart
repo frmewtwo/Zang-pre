@@ -376,7 +376,7 @@ void main() {
     _EmptySrc? src,
     List<({String id, String name})> Function(ZKind)? candidates,
   }) {
-    final repo = src ?? _EmptySrc();
+    final repo = src ?? _EmptySrc(nuvioManager: nuvio.manager);
     final candFn = candidates ?? ((_) => repo.pickableSources);
     final matcher = SourceMatcher(
       sources: repo,
@@ -423,6 +423,7 @@ void main() {
       });
 
       final resolver = buildResolver(nuvio);
+      await prefs.set(ZKind.tv, 'nuvio_repo:r1');
       resolver.bindTmdbLookup(
         (c, ep) async => NuvioTmdbQuery(
           tmdbId: c.id.substring(5),
@@ -442,7 +443,7 @@ void main() {
       expect(capturedQuery?.episode, 5);
       expect(events, isNotEmpty);
       expect(events.last.done, isTrue);
-      expect(events.last.match.sourceId, nuvioSourceId);
+      expect(events.last.match.sourceId, 'nuvio_repo:r1');
       expect(events.last.streams.single.headers, {
         'Referer': 'https://ref.test/',
         'User-Agent': 'Zang/1',
@@ -476,6 +477,7 @@ void main() {
       await expectLater(resolver.resolveProgressive(url).toList(), throwsA(isA<NoSourceMatch>()));
     });
     expect(calls, 0);
+    await prefs.set(ZKind.movie, 'nuvio_repo:r1');
     expect((await resolver.resolveForPlayback(url, fast: true)).streams, hasLength(1));
     expect(calls, 1);
   });
@@ -497,6 +499,7 @@ void main() {
     });
 
     final resolver = buildResolver(nuvio);
+    await prefs.set(ZKind.movie, 'nuvio_repo:r1');
 
     await expectLater(
       resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1'),
@@ -533,6 +536,7 @@ void main() {
     });
 
     final resolver = buildResolver(nuvio);
+    await prefs.set(ZKind.movie, 'nuvio_repo:r1');
     final future = resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1');
     await started.future;
     resolver.abortSweeps();
@@ -693,7 +697,7 @@ void main() {
     expect(direct.match.sourceId, 'nuvio:r1:vid');
   });
 
-  test('Auto Resolve includes enabled Nuvio plugins in provider wave order', () async {
+  test('Auto Resolve skips Nuvio plugins even when the catalogue source misses', () async {
     final invokedUids = <String?>[];
     final nuvioMgr = _FakeNuvioManager(
       groupByRepo: false,
@@ -743,11 +747,18 @@ void main() {
     );
     expect(src.pickableSources.map((s) => s.id), isNot(contains('nuvio:r1:off')));
 
-    final result = await resolver.resolveForPlayback(
-      'zm://movie/tmdb:550/ep/1',
+    const url = 'zm://movie/tmdb:550/ep/1';
+    await expectLater(
+      resolver.resolveForPlayback(url),
+      throwsA(isA<EpisodeNotAvailable>()),
     );
-    expect(invokedUids, ['r1:vid']);
-    expect(result.match.sourceId, 'nuvio:r1:vid');
+    resolver.invalidateWinner(url);
+    await expectLater(
+      resolver.resolveProgressive(url).toList(),
+      throwsA(isA<EpisodeNotAvailable>()),
+    );
+    expect(invokedUids, isEmpty);
+    expect(src.searchedSources, contains('cs:empty'));
   });
 
   test(
@@ -1186,6 +1197,7 @@ void main() {
       }, manager: nuvioMgr);
       final src = _EmptySrc(nuvioManager: nuvioMgr);
       final resolver = buildResolver(nuvioProv, src: src);
+      await prefs.set(ZKind.movie, 'nuvio_repo:r1');
       const c = ZCanonical(ZKind.movie, 'tmdb:550');
       final resolution = resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1');
       final aborted = expectLater(resolution, throwsA(isA<PlaybackAborted>()));
@@ -1418,7 +1430,8 @@ void main() {
       expect(q?.season, 1);
       expect(q?.episode, 13);
 
-      // Multi-plugin repo exceeding tight perSourceBudget still keeps partial streams and is NOT skipped next run.
+      // The explicitly selected repo can take longer than a sweep candidate.
+      await prefs.set(ZKind.movie, 'nuvio_repo:r1');
       final budgetResolver = PlaybackResolver(
         matcher: matcher,
         sources: src,
