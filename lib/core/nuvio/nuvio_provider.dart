@@ -126,55 +126,73 @@ class NuvioProvider implements BaseProvider {
     final collected = <VideoSource>[];
     final seen = <String>{};
 
-    await Future.wait(
-      targets.map((scraper) async {
-        if (cancelToken?.isCancelled ?? false) return;
-        final scriptCode = await manager.loadScript(
-          scraper,
-          cancelToken: cancelToken,
-        );
-        if (scriptCode == null ||
-            scriptCode.isEmpty ||
-            (cancelToken?.isCancelled ?? false)) {
-          return;
-        }
+    final pending = <VideoSource>[];
+    Timer? flushTimer;
+    void flush() {
+      flushTimer?.cancel();
+      flushTimer = null;
+      if (pending.isEmpty || (cancelToken?.isCancelled ?? false)) return;
+      final batch = List<VideoSource>.of(pending);
+      pending.clear();
+      onPartialStreams?.call(batch);
+    }
 
-        final exec = await runtime.execute(
-          scriptCode: scriptCode,
-          tmdbId: query.tmdbId,
-          mediaType: normalizedType,
-          season: normalizedType == 'tv' ? (query.season ?? 1) : null,
-          episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
-          timeout: perScraperTimeout,
-          cancelToken: cancelToken,
-        );
-
-        if (!exec.ok || exec.rawStreams.isEmpty) {
-          return;
-        }
-
-        final parsed = NuvioStreamParser.toVideoSources(
-          exec.rawStreams,
-          scraperName: scraper.name,
-          scraperUid: scraper.uid,
-        );
-        if (parsed.isEmpty) return;
-
-        final added = <VideoSource>[];
-        for (final src in parsed) {
-          final key = '${src.url}|${src.headers ?? const {}}';
-          if (seen.add(key)) {
-            collected.add(src);
-            added.add(src);
+    try {
+      await Future.wait(
+        targets.map((scraper) async {
+          if (cancelToken?.isCancelled ?? false) return;
+          final scriptCode = await manager.loadScript(
+            scraper,
+            cancelToken: cancelToken,
+          );
+          if (scriptCode == null ||
+              scriptCode.isEmpty ||
+              (cancelToken?.isCancelled ?? false)) {
+            return;
           }
-        }
-        if (added.isNotEmpty) {
-          onPartialStreams?.call(added);
-        }
-      }),
-    );
 
-    return collected;
+          final exec = await runtime.execute(
+            scriptCode: scriptCode,
+            tmdbId: query.tmdbId,
+            mediaType: normalizedType,
+            season: normalizedType == 'tv' ? (query.season ?? 1) : null,
+            episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
+            timeout: perScraperTimeout,
+            cancelToken: cancelToken,
+          );
+
+          if ((cancelToken?.isCancelled ?? false) ||
+              !exec.ok ||
+              exec.rawStreams.isEmpty) {
+            return;
+          }
+
+          final parsed = NuvioStreamParser.toVideoSources(
+            exec.rawStreams,
+            scraperName: scraper.name,
+            scraperUid: scraper.uid,
+          );
+          if (parsed.isEmpty) return;
+
+          for (final src in parsed) {
+            final key = '${src.url}|${src.headers ?? const {}}';
+            if (seen.add(key)) {
+              collected.add(src);
+              if (onPartialStreams != null) pending.add(src);
+            }
+          }
+          if (pending.isNotEmpty) {
+            flushTimer ??= Timer(const Duration(milliseconds: 100), flush);
+          }
+        }),
+      );
+
+      flush();
+    } finally {
+      flushTimer?.cancel();
+    }
+
+    return (cancelToken?.isCancelled ?? false) ? const [] : collected;
   }
 
   /// Runs a single installed scraper or remote `.js` script URL for the

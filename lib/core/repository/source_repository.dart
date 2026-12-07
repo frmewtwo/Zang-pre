@@ -1116,6 +1116,8 @@ class SourceRepository implements CatalogueRepository {
     String? sourceId,
     bool fast = false,
   }) async {
+    final requested = sourceId ?? _active.state;
+    if (_isNuvio(requested) && !hasSource(requested)) return const [];
     if (fast) {
       final key = _prefetchKey(episodeUrl, sourceId);
       // 1. One-shot prefetch started on the detail screen.
@@ -1178,6 +1180,7 @@ class SourceRepository implements CatalogueRepository {
         // A reload while this was running forgets it (see invalidateSources),
         // so late links from before the reload never refill the cache the
         // reload just cleared.
+        if (_isNuvio(requested) && !hasSource(requested)) return const [];
         if (fresh.isNotEmpty && identical(_fastLookups[key], future)) {
           _resolved[key] = (at: DateTime.now(), sources: fresh);
         }

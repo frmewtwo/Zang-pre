@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:watch_app/core/zmode/match_store.dart';
+import 'package:watch_app/core/zmode/zmode_ids.dart';
+import 'package:watch_app/core/zmode/zmode_source_prefs.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
 import 'package:watch_app/core/nuvio/nuvio_script_store.dart';
 import 'package:watch_app/core/playback/pinned_sources.dart';
@@ -345,8 +348,28 @@ void main() {
       final second = await mgr.addRepo('https://repo.test/manifest.json');
       expect(second.scrapers.length, 41);
       expect(mgr.repos, hasLength(1));
+      final matchStore = await MatchStore.open();
+      final prefs = await ZSourcePrefs.open();
+      const title = ZCanonical(ZKind.anime, 'mal:61987');
+      final repoSource = 'nuvio_repo:${second.repo.id}';
+      final staleScraper = 'nuvio:${second.repo.id}:previously-removed';
+      await PinnedSources.toggle(staleScraper);
+      await matchStore.pin(title, SourceMatch(
+        sourceId: staleScraper,
+        showUrl: 'example',
+        showId: 'example',
+        showTitle: 'Example',
+        pinned: true,
+      ));
+      await matchStore.rememberLastPlayed(title, repoSource);
+      await prefs.set(ZKind.anime, repoSource);
+
       await mgr.removeRepo(second.repo.id);
-      expect(PinnedSources.isPinned('nuvio_repo:${second.repo.id}'), isFalse);
+      expect(PinnedSources.isPinned(repoSource), isFalse);
+      expect(PinnedSources.isPinned(staleScraper), isFalse);
+      expect(matchStore.get(title, staleScraper), isNull);
+      expect(matchStore.lastPlayed(title), isNull);
+      expect(prefs.get(ZKind.anime), isNull);
       mgr.dispose();
     },
   );

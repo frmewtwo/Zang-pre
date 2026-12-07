@@ -1137,6 +1137,7 @@ void main() {
       // Verify invalidateShow cancels active in-flight Nuvio tokens immediately.
       CancelToken? captured;
       final gate = Completer<void>();
+      final started = Completer<void>();
       final nuvioMgr = _FakeNuvioManager();
       final nuvioProv = _StubNuvioProvider((
         query, {
@@ -1146,21 +1147,20 @@ void main() {
         specificRepoId,
       }) async {
         captured = cancelToken;
+        started.complete();
         await gate.future;
         return const [];
       }, manager: nuvioMgr);
       final src = _EmptySrc(nuvioManager: nuvioMgr);
       final resolver = buildResolver(nuvioProv, src: src);
       const c = ZCanonical(ZKind.movie, 'tmdb:550');
-      unawaited(
-        resolver
-            .resolveForPlayback('zm://movie/tmdb:550/ep/1')
-            .then<ResolvedPlayback?>((v) => v, onError: (_) => null),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final resolution = resolver.resolveForPlayback('zm://movie/tmdb:550/ep/1');
+      final aborted = expectLater(resolution, throwsA(isA<PlaybackAborted>()));
+      await started.future;
       resolver.invalidateShow(c);
       expect(captured?.isCancelled, isTrue);
-      if (!gate.isCompleted) gate.complete();
+      await aborted;
+      gate.complete();
     },
   );
 

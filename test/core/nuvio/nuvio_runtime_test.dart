@@ -13,6 +13,26 @@ Future<String> _readAssetFile(String path) => File(path).readAsString();
 
 void main() {
   group('NuvioRuntime', () {
+    test('releases an idle worker after its TTL', () async {
+      const ttl = Duration(milliseconds: 80);
+      final runtime = NuvioRuntime(
+        assetLoader: _readAssetFile,
+        useBackgroundIsolate: true,
+        workerIdleTtl: ttl,
+      );
+      addTearDown(runtime.dispose);
+
+      final result = await runtime.execute(
+        scriptCode: 'module.exports = { getStreams: () => [] };',
+        tmdbId: '550',
+        mediaType: 'movie',
+      );
+      expect(result.ok, isTrue, reason: result.error);
+      expect(runtime.idleWorkerCount, 1);
+      await Future<void>.delayed(ttl + const Duration(milliseconds: 50));
+      expect(runtime.idleWorkerCount, 0);
+    });
+
     test('executes Promise .then() module.exports scraper with fetch, headers, redirect, console & crypto/cheerio', () async {
       final runtime = NuvioRuntime(
         assetLoader: _readAssetFile,

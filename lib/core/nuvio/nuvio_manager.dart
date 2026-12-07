@@ -10,6 +10,8 @@ import '../logging/app_logger.dart';
 import '../playback/pinned_sources.dart';
 import '../profiles/profile_scope.dart';
 import '../profiles/profile_sources.dart';
+import '../zmode/match_store.dart';
+import '../zmode/zmode_source_prefs.dart';
 import 'nuvio_models.dart';
 import 'nuvio_script_store.dart';
 
@@ -492,13 +494,29 @@ class NuvioManager extends ChangeNotifier {
       await _scrapersBox!.deleteAll(uids);
     }
     _repos.remove(repoId);
-    await _reposBox!.delete(repoId);
-    await _scriptStore.deleteScripts(uids);
-    await PinnedSources.removeAll([
-      'nuvio_repo:$repoId',
-      for (final uid in uids) 'nuvio:$uid',
-    ]);
     _bumpRevision();
+    await _reposBox!.delete(repoId);
+
+    final sourceIds = {'nuvio_repo:$repoId', for (final uid in uids) 'nuvio:$uid'};
+    bool belongsToRepo(String id) =>
+        sourceIds.contains(id) || id.startsWith('nuvio:$repoId:');
+    await PinnedSources.removeAll(
+      PinnedSources.notifier.value.where(belongsToRepo).toList(),
+    );
+    if (Hive.isBoxOpen(MatchStore.boxName)) {
+      await (await MatchStore.open()).removeSources(belongsToRepo);
+    }
+    if (Hive.isBoxOpen(ZSourcePrefs.boxName)) {
+      await (await ZSourcePrefs.open()).removeSources(belongsToRepo);
+    }
+    final profiles = _profiles;
+    if (profiles != null) {
+      await profiles.dropKey(ProfileSources.nsNuvioRepo, repoId);
+      for (final uid in uids) {
+        await profiles.dropKey(ProfileSources.nsNuvio, 'nuvio:$uid');
+      }
+    }
+    await _scriptStore.deleteScripts(uids);
     AppLogger.instance.log(
       '[nuvio] removeRepo id=$repoId scrapers=${uids.length}',
     );

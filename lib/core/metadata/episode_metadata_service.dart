@@ -572,18 +572,22 @@ class EpisodeMetadataService {
         ]..sort((a, b) => a.number.compareTo(b.number));
 
         if (seasons.isNotEmpty) {
-          if (titleSeason != null &&
-              seasons.any((s) => s.number == titleSeason)) {
-            return (season: titleSeason, episodeOffset: 0);
+          final titled = seasons.where((s) => s.number == titleSeason)
+              .firstOrNull;
+          if (startDate == null && titled != null) {
+            return (season: titled.number, episodeOffset: 0);
           }
           if (startDate != null) {
-            ({int number, DateTime? airDate, int count})? best;
-            for (final s in seasons) {
-              if (s.airDate == null) continue;
-              if (!s.airDate!.isAfter(
-                startDate.add(const Duration(days: 45)),
-              )) {
-                best = s;
+            final cutoff = startDate.add(const Duration(days: 7));
+            var best = titled;
+            if (best == null) {
+              for (final season in seasons) {
+                final airDate = season.airDate;
+                if (airDate != null &&
+                    !airDate.isAfter(cutoff) &&
+                    (best?.airDate == null || airDate.isAfter(best!.airDate!))) {
+                  best = season;
+                }
               }
             }
             if (best != null) {
@@ -607,8 +611,12 @@ class EpisodeMetadataService {
                     final epAir = DateTime.tryParse(
                       ep['air_date']?.toString() ?? '',
                     );
-                    if (epAir != null && epAir.isBefore(cutoff)) {
-                      offset++;
+                    final number = (ep['episode_number'] as num?)?.toInt();
+                    if (epAir != null &&
+                        epAir.isBefore(cutoff) &&
+                        number != null &&
+                        number > offset) {
+                      offset = number;
                     }
                   }
                 }

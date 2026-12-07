@@ -1,3 +1,4 @@
+import '../stremio/stremio_ref.dart';
 import '../error/exceptions.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:async' show unawaited;
@@ -263,9 +264,9 @@ class MetadataRepository implements CatalogueRepository {
         var offset = 0;
         if (sl.isRegistered<EpisodeMetadataService>()) {
           titleInfo ??= _titles[c.key];
-          if ((titleInfo == null || _startDates[c.key] == null)) {
+          if (titleInfo == null || _startDates[c.key] == null) {
             try {
-              titleInfo = await titleFor(c);
+              titleInfo = await titleFor(c, requireStartDate: true);
             } catch (_) {}
           }
           final seasonInfo = await sl<EpisodeMetadataService>()
@@ -1291,7 +1292,28 @@ class MetadataRepository implements CatalogueRepository {
       // this is the call that sits in the provider queue.
       abandoned: abandoned,
     );
-    final srcEpisodes = srcDetail.episodes;
+    var srcEpisodes = srcDetail.episodes;
+    if (c.kind == ZKind.anime &&
+        m.sourceId == stremioSourceId &&
+        srcEpisodes.any((episode) => episode.season != null)) {
+      final query = await nuvioQueryFor(c, 1);
+      if (query?.mediaType != 'movie') {
+        final byNumber = {
+          for (final episode in srcEpisodes)
+            if (episode.season != null &&
+                episode.season! > 0 &&
+                episode.season == query?.season &&
+                episode.number != null)
+              episode.number!: episode,
+        };
+        final first = query?.episode ?? 1;
+        final limit = d.episodes.isEmpty ? byNumber.length : d.episodes.length;
+        srcEpisodes = [
+          for (var i = 0; i < limit && byNumber.containsKey(first + i); i++)
+            byNumber[first + i]!,
+        ];
+      }
+    }
     AppLogger.instance.log(
       '[metadata] detail video ${m.sourceId} eps=${srcEpisodes.length} '
       '(catalogue said ${d.episodes.length}) ${sw.elapsedMilliseconds}ms',
@@ -1505,10 +1527,13 @@ class MetadataRepository implements CatalogueRepository {
 
   /// Title metadata for play-time resolution — cached from detail/browse.
   Future<({String title, String? alt, int? malId})> titleFor(
-    ZCanonical c,
-  ) async {
+    ZCanonical c, {
+    bool requireStartDate = false,
+  }) async {
     var t = _titles[c.key];
-    if (t != null) return t;
+    if (t != null && (!requireStartDate || _startDates.containsKey(c.key))) {
+      return t;
+    }
     final d = _isTmdb(c.kind)
         ? await _viaVideo((x) => x.detail(c))
         : await _viaAnime((x) => x.detail(c));

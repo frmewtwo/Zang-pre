@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_js/flutter_js.dart';
 
@@ -121,13 +122,11 @@ class _AsyncSemaphore {
         );
       }
       await waiter.future;
+    } else {
+      _active++;
     }
-    if (cancelToken?.isCancelled ?? false) {
-      _releaseNext();
-      throw _NuvioCancelledException();
-    }
-    _active++;
     try {
+      if (cancelToken?.isCancelled ?? false) throw _NuvioCancelledException();
       return await fn();
     } finally {
       _active--;
@@ -140,6 +139,7 @@ class _AsyncSemaphore {
     while (_waiters.isNotEmpty) {
       final next = _waiters.removeAt(0);
       if (!next.isCompleted) {
+        _active++;
         next.complete();
         return;
       }
@@ -162,6 +162,7 @@ class NuvioRuntime {
     int maxConcurrentRuns = 3,
     int Function()? maxConcurrentProvider,
     bool? useBackgroundIsolate,
+    this.workerIdleTtl = const Duration(seconds: 45),
   }) : _dio = dio ?? Dio(),
        _httpHandler = httpHandler,
        _assetLoader = assetLoader ?? rootBundle.loadString,
@@ -179,18 +180,25 @@ class NuvioRuntime {
   final Future<String> Function(String assetPath) _assetLoader;
   final JavascriptRuntime Function()? _runtimeFactory;
   final Duration defaultTimeout;
+  final Duration workerIdleTtl;
   final bool? _useBackgroundIsolate;
   final _AsyncSemaphore _semaphore;
 
   String? _cachedCheerioJs;
   String? _cachedHarnessJs;
-  final List<_NuvioPoolWorker> _idleWorkers = [];
+  final Map<_NuvioPoolWorker, Timer> _idleWorkers = {};
+  bool _disposed = false;
+
+  @visibleForTesting
+  int get idleWorkerCount => _idleWorkers.length;
   int _nextRunId = 1;
 
   /// Disposes any cached idle worker isolates.
   void dispose() {
-    for (final w in _idleWorkers) {
-      w.dispose();
+    _disposed = true;
+    for (final entry in _idleWorkers.entries) {
+      entry.value.cancel();
+      entry.key.dispose();
     }
     _idleWorkers.clear();
   }
@@ -348,12 +356,15 @@ class NuvioRuntime {
     _NuvioPoolWorker? worker;
     var tainted = false;
     try {
-      worker = _idleWorkers.isNotEmpty
-          ? _idleWorkers.removeLast()
-          : await _NuvioPoolWorker.spawn(
-              cheerioJs: cheerioJs,
-              harnessJs: harnessJs,
-            );
+      if (_idleWorkers.isNotEmpty) {
+        worker = _idleWorkers.keys.last;
+        _idleWorkers.remove(worker)?.cancel();
+      } else {
+        worker = await _NuvioPoolWorker.spawn(
+          cheerioJs: cheerioJs,
+          harnessJs: harnessJs,
+        );
+      }
 
       final runId = _nextRunId++;
       final result = await worker.run(
@@ -381,12 +392,17 @@ class NuvioRuntime {
       );
     } finally {
       if (worker != null) {
-        if (tainted ||
+        if (_disposed ||
+            tainted ||
             worker.isDisposed ||
             _idleWorkers.length >= _semaphore._limit) {
           worker.dispose();
         } else {
-          _idleWorkers.add(worker);
+          final idleWorker = worker;
+          _idleWorkers[idleWorker] = Timer(workerIdleTtl, () {
+            _idleWorkers.remove(idleWorker);
+            idleWorker.dispose();
+          });
         }
       }
     }
