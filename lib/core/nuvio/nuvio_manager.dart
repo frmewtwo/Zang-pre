@@ -94,6 +94,11 @@ class NuvioManager extends ChangeNotifier {
     super.dispose();
   }
 
+  static Future<ParsedNuvioManifest> _parseManifestAsync(
+    String rawJson,
+    String manifestUrl,
+  ) => Isolate.run(() => _parseManifestOnIsolate((rawJson, manifestUrl)));
+
   static String _scopedPrefKey(String baseKey, String profileId) =>
       profileId == kDefaultProfileId ? baseKey : '$baseKey:$profileId';
 
@@ -270,9 +275,7 @@ class NuvioManager extends ChangeNotifier {
     try {
       final rawJson = await _fetchText(trimmedUrl, cancelToken: syncToken);
       final parsed = rawJson.length > 16384
-          ? await Isolate.run(
-              () => NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl),
-            )
+          ? await _parseManifestAsync(rawJson, trimmedUrl)
           : NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
       _activeSyncTokens[parsed.repo.id] = syncToken;
 
@@ -718,3 +721,6 @@ class NuvioManager extends ChangeNotifier {
     await Future.wait(workers);
   }
 }
+
+ParsedNuvioManifest _parseManifestOnIsolate((String, String) args) =>
+    NuvioManifestParser.parse(args.$1, manifestUrl: args.$2);

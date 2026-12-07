@@ -1857,7 +1857,9 @@ class PlaybackResolver {
       sourceId,
       fast: fast,
       category: category,
-    ).whenComplete(() => _inFlightSourcesFrom.remove(flightKey));
+    ).whenComplete(() {
+      _inFlightSourcesFrom.remove(flightKey);
+    });
     _inFlightSourcesFrom[flightKey] = future;
     return future;
   }
