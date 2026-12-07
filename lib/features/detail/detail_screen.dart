@@ -894,13 +894,16 @@ class _DetailViewState extends State<_DetailView>
     if (sourceId == stremioSourceId) return;
     if (_prefetchedEpUrl == epUrl) return;
     final zMode = sourceId == ZmodeIds.sourceId;
-    if (zMode && _zModeMatchedSource() == null) return;
+    final matched = zMode ? _zModeMatchedSource() : null;
+    if (zMode &&
+        (matched == null || matched.sourceId.startsWith('nuvio_repo:'))) {
+      return;
+    }
     _prefetchedEpUrl = epUrl;
     _prefetchTimer?.cancel();
     _prefetchTimer = Timer(_prefetchStayDelay, () {
       if (!mounted) return;
       if (zMode) {
-        final matched = _zModeMatchedSource();
         ProviderManager.inBackground(
           () => sl<CatalogueRepository>().sources(
             epUrl,

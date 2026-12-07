@@ -53,10 +53,12 @@ class NuvioScriptStore {
   }
 
   Future<void> deleteScript(String uid) async {
-    final file = await _fileFor(uid);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    try {
+      final file = await _fileFor(uid);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {}
   }
 
   Future<void> deleteScripts(Iterable<String> uids) async {

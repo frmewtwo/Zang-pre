@@ -107,6 +107,7 @@ class MetadataRepository implements CatalogueRepository {
 
   final Map<String, int> _tmdbByKey = {};
   final Map<String, String> _imdbByKey = {};
+  final Map<String, DateTime> _startDates = {};
   final Map<String, List<({int season, int episode})>> _episodeCoords = {};
   final Map<String, ({int tmdbId, int season, int episodeOffset})>
   _animeSeasonCache = {};
@@ -262,11 +263,17 @@ class MetadataRepository implements CatalogueRepository {
         var offset = 0;
         if (sl.isRegistered<EpisodeMetadataService>()) {
           titleInfo ??= _titles[c.key];
+          if ((titleInfo == null || _startDates[c.key] == null)) {
+            try {
+              titleInfo = await titleFor(c);
+            } catch (_) {}
+          }
           final seasonInfo = await sl<EpisodeMetadataService>()
               .resolveSeasonAndOffsetForAnime(
                 tmdbId: resolvedTmdb,
                 title: titleInfo?.title,
                 altTitle: titleInfo?.alt,
+                startDate: _startDates[c.key],
               );
           season = seasonInfo.season;
           offset = seasonInfo.episodeOffset;
@@ -1128,6 +1135,7 @@ class MetadataRepository implements CatalogueRepository {
       ...d.synonyms,
     ];
     _titles[c.key] = (title: d.title, alt: d.englishTitle, malId: d.malId);
+    if (d.startDate != null) _startDates[c.key] = d.startDate!;
     if (d.tmdbId != null && d.tmdbId! > 0) _tmdbByKey[c.key] = d.tmdbId!;
     if (d.imdbId != null && d.imdbId!.startsWith('tt')) {
       _imdbByKey[c.key] = d.imdbId!;
@@ -1506,6 +1514,7 @@ class MetadataRepository implements CatalogueRepository {
         : await _viaAnime((x) => x.detail(c));
     t = (title: d.title, alt: d.englishTitle, malId: d.malId);
     _titles[c.key] = t;
+    if (d.startDate != null) _startDates[c.key] = d.startDate!;
     return t;
   }
 

@@ -703,35 +703,49 @@ class PlaybackResolver {
     Future<_Attempt?> ask(String sourceId) async {
       _Attempt? attempt;
       final budget = _budgetFor(sourceId, chosen);
+      final isMultiPluginRepo = sourceId.startsWith(nuvioRepoPrefix);
+      final partialAcc = <VideoSource>[];
       try {
         final call = runZoned(
           () => _tryCandidate(
             p,
             sourceId,
             t,
-            // Playback needs the first usable link, not every mirror. CloudStream
-            // can return early while its native link session keeps resolving;
-            // the player picks up those later links through pollSources.
             fast: true,
             category: category,
             onTitleMatch: () => hadTitleMatch = true,
             onMiss: (reason) => note(sourceId, reason),
             resolveNuvioQuery: memoizedNuvioQuery,
             nuvioCancelToken: sweepNuvioToken,
+            onNuvioPartialStreams: isMultiPluginRepo
+                ? (batch) => partialAcc.addAll(batch)
+                : null,
           ),
           zoneValues: {patientLinksKey: chosen.contains(sourceId)},
         ).timeout(budget);
-        // Stop WAITING when the viewer leaves; the answer underneath is
-        // dropped, exactly as for an over-budget candidate.
         attempt = await Future.any<_Attempt?>([call, abortFuture]);
-        // The loser still completes. Swallow it, or the TimeoutException
-        // nobody is waiting for surfaces as an unhandled async error.
         if (attempt == null) {
           unawaited(call.then<void>((_) {}, onError: (_) {}));
         }
       } on TimeoutException {
-        _overBudget[sourceId] = DateTime.now();
-        note(sourceId, SweepReason.timedOut);
+        if (!isMultiPluginRepo) {
+          _overBudget[sourceId] = DateTime.now();
+        }
+        if (isMultiPluginRepo && partialAcc.isNotEmpty) {
+          attempt = _Attempt(
+            match: SourceMatch(
+              sourceId: sourceId,
+              showUrl: p.show.id,
+              showId: p.show.id,
+              showTitle: t.title,
+              pinned: false,
+            ),
+            episodeUrl: zmEpisodeUrl,
+            streams: List<VideoSource>.of(partialAcc),
+          );
+        } else {
+          note(sourceId, SweepReason.timedOut);
+        }
       } catch (_) {
         note(sourceId, SweepReason.failed);
       }
@@ -1144,6 +1158,8 @@ class PlaybackResolver {
       debugPrint('[playback] _resolve · trying $sourceId');
       _Attempt? attempt;
       final budget = _budgetFor(sourceId, chosen);
+      final isMultiPluginRepo = sourceId.startsWith(nuvioRepoPrefix);
+      final partialAcc = <VideoSource>[];
       try {
         final call = runZoned(
           () => _tryCandidate(
@@ -1156,32 +1172,43 @@ class PlaybackResolver {
             onMiss: (reason) => note(sourceId, reason),
             resolveNuvioQuery: memoizedNuvioQuery,
             nuvioCancelToken: sweepNuvioToken,
+            onNuvioPartialStreams: isMultiPluginRepo
+                ? (batch) => partialAcc.addAll(batch)
+                : null,
           ),
           zoneValues: {patientLinksKey: chosen.contains(sourceId)},
         ).timeout(budget);
         if (accept == null) {
-          // Stop WAITING when the viewer leaves. The request underneath is not
-          // cancellable, so it finishes in the background and its answer is
-          // dropped — exactly what already happens to an over-budget one.
           attempt = await Future.any<_Attempt?>([call, abortFuture]);
-          // The loser still completes. Swallow it, or the TimeoutException
-          // nobody is waiting for surfaces as an unhandled async error.
           if (attempt == null) {
             unawaited(call.then<void>((_) {}, onError: (_) {}));
           }
         } else {
-          // A filtered sweep (downloading) is nobody's foreground wait, and
-          // abortSweeps deliberately leaves it alone — see its doc. Closing
-          // the player must not cancel a download.
           attempt = await call;
         }
       } on TimeoutException {
-        _overBudget[sourceId] = DateTime.now();
-        note(sourceId, SweepReason.timedOut);
-        debugPrint(
-          '[playback] _resolve · $sourceId → over ${budget.inSeconds}s '
-          'budget, skipping it for ${overBudgetCooldown.inMinutes}m',
-        );
+        if (!isMultiPluginRepo) {
+          _overBudget[sourceId] = DateTime.now();
+          debugPrint(
+            '[playback] _resolve · $sourceId → over ${budget.inSeconds}s '
+            'budget, skipping it for ${overBudgetCooldown.inMinutes}m',
+          );
+        }
+        if (isMultiPluginRepo && partialAcc.isNotEmpty) {
+          attempt = _Attempt(
+            match: SourceMatch(
+              sourceId: sourceId,
+              showUrl: p.show.id,
+              showId: p.show.id,
+              showTitle: t.title,
+              pinned: false,
+            ),
+            episodeUrl: zmEpisodeUrl,
+            streams: List<VideoSource>.of(partialAcc),
+          );
+        } else {
+          note(sourceId, SweepReason.timedOut);
+        }
       } catch (e) {
         note(sourceId, SweepReason.failed);
         debugPrint(
@@ -1491,16 +1518,12 @@ class PlaybackResolver {
   }) async {
     final key = _winKey(zmEpisodeUrl, category);
     final live = _nuvioLive[key];
-    var winner = _winners[key];
+    final winner = _winners[key];
     if (winner == null) {
-      if (live != null) {
-        return (sources: List<VideoSource>.of(live.streams), done: live.done);
-      }
-      await resolveForPlayback(zmEpisodeUrl, category: category);
-      winner = _winners[key];
-    }
-    if (winner == null) {
-      return (sources: const <VideoSource>[], done: true);
+      return (
+        sources: List<VideoSource>.of(live?.streams ?? const <VideoSource>[]),
+        done: live?.done ?? true,
+      );
     }
     if (winner.sourceId == nuvioSourceId && live != null) {
       return (sources: List<VideoSource>.of(live.streams), done: live.done);
@@ -1818,7 +1841,28 @@ class PlaybackResolver {
   /// empty list when that source doesn't have it, rather than quietly
   /// substituting another — a download from a source you didn't choose is the
   /// bug, not the fallback.
+  final Map<String, Future<List<VideoSource>>> _inFlightSourcesFrom = {};
+
   Future<List<VideoSource>> sourcesFrom(
+    String zmEpisodeUrl,
+    String sourceId, {
+    bool fast = false,
+    String category = 'sub',
+  }) {
+    final flightKey = '$zmEpisodeUrl|$sourceId|$category';
+    final existing = _inFlightSourcesFrom[flightKey];
+    if (existing != null) return existing;
+    final future = _sourcesFromImpl(
+      zmEpisodeUrl,
+      sourceId,
+      fast: fast,
+      category: category,
+    ).whenComplete(() => _inFlightSourcesFrom.remove(flightKey));
+    _inFlightSourcesFrom[flightKey] = future;
+    return future;
+  }
+
+  Future<List<VideoSource>> _sourcesFromImpl(
     String zmEpisodeUrl,
     String sourceId, {
     bool fast = false,
@@ -1976,6 +2020,7 @@ class PlaybackResolver {
     String category = 'sub',
     Future<NuvioTmdbQuery?> Function()? resolveNuvioQuery,
     CancelToken? nuvioCancelToken,
+    void Function(List<VideoSource> batch)? onNuvioPartialStreams,
   }) async {
     if (_isNuvioId(sourceId)) {
       final nuvio = _effectiveNuvio;
@@ -1993,6 +2038,7 @@ class PlaybackResolver {
       final streams = await nuvio.fetchStreamsForTmdb(
         query,
         cancelToken: nuvioCancelToken,
+        onPartialStreams: onNuvioPartialStreams,
         specificScraperUid: _nuvioScraperUid(sourceId),
         specificRepoId: _nuvioRepoId(sourceId),
       );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:hive/hive.dart';
 
 import '../hive/safe_box.dart';
 import '../logging/app_logger.dart';
+import '../playback/pinned_sources.dart';
 import '../profiles/profile_scope.dart';
 import '../profiles/profile_sources.dart';
 import 'nuvio_models.dart';
@@ -267,7 +269,11 @@ class NuvioManager extends ChangeNotifier {
 
     try {
       final rawJson = await _fetchText(trimmedUrl, cancelToken: syncToken);
-      final parsed = NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
+      final parsed = rawJson.length > 16384
+          ? await Isolate.run(
+              () => NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl),
+            )
+          : NuvioManifestParser.parse(rawJson, manifestUrl: trimmedUrl);
       _activeSyncTokens[parsed.repo.id] = syncToken;
 
       final downloadedUids = <String>[];
@@ -313,10 +319,12 @@ class NuvioManager extends ChangeNotifier {
       _repos[repoToSave.id] = repoToSave;
       await _reposBox!.put(repoToSave.id, repoToSave.toMap());
 
+      final batchScrapers = <String, Map>{};
       for (final s in installedScrapers) {
         _scrapers[s.uid] = s;
-        await _scrapersBox!.put(s.uid, s.toMap());
+        batchScrapers[s.uid] = s.toMap();
       }
+      await _scrapersBox!.putAll(batchScrapers);
 
       _bumpRevision();
       AppLogger.instance.log(
@@ -476,11 +484,17 @@ class NuvioManager extends ChangeNotifier {
 
     for (final uid in uids) {
       _scrapers.remove(uid);
-      await _scrapersBox!.delete(uid);
+    }
+    if (uids.isNotEmpty) {
+      await _scrapersBox!.deleteAll(uids);
     }
     _repos.remove(repoId);
     await _reposBox!.delete(repoId);
     await _scriptStore.deleteScripts(uids);
+    await PinnedSources.removeAll([
+      'nuvio_repo:$repoId',
+      for (final uid in uids) 'nuvio:$uid',
+    ]);
     _bumpRevision();
     AppLogger.instance.log(
       '[nuvio] removeRepo id=$repoId scrapers=${uids.length}',

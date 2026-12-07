@@ -1163,6 +1163,151 @@ void main() {
       if (!gate.isCompleted) gate.complete();
     },
   );
+
+  test(
+    'MetadataRepository passes AniList startDate into Cour 2 offset mapping, multi-plugin nuvio_repo ignores _overBudget cooldown, and polledSources/sourcesFrom never duplicate sweeps',
+    () async {
+      final dio = Dio()
+        ..httpClientAdapter = _LambdaHttpAdapter((options) async {
+          if (options.uri.path == '/3/search/tv') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'results': [
+                  {'id': 2000, 'name': 'MultiCour Anime'},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.uri.path == '/3/tv/2000') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'seasons': [
+                  {'season_number': 1, 'air_date': '2023-10-22', 'episode_count': 24},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.uri.path == '/3/tv/2000/season/1') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'episodes': [
+                  for (var i = 1; i <= 12; i++)
+                    {'episode_number': i, 'air_date': '2023-10-22'},
+                  for (var i = 13; i <= 24; i++)
+                    {'episode_number': i, 'air_date': '2024-04-06'},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 200);
+        });
+      sl.registerSingleton<MetadataEnrichment>(MetadataEnrichment(dio));
+      sl.registerSingleton<EpisodeMetadataService>(EpisodeMetadataService(dio));
+
+      final nuvioMgr = _FakeNuvioManager();
+      var fetchCalls = 0;
+      final nuvioProv = _StubNuvioProvider((
+        query, {
+        cancelToken,
+        onPartialStreams,
+        specificScraperUid,
+        specificRepoId,
+      }) async {
+        fetchCalls++;
+        onPartialStreams?.call(const [
+          VideoSource(url: 'https://fast.cdn/partial.m3u8'),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        return const [VideoSource(url: 'https://fast.cdn/partial.m3u8')];
+      }, manager: nuvioMgr);
+
+      final src = _EmptySrc(nuvioManager: nuvioMgr);
+      final matcher = SourceMatcher(
+        sources: src,
+        store: store,
+        prefs: prefs,
+        candidates: (_) => src.pickableSources,
+      );
+      final repo = MetadataRepository(
+        anilist: AniListCatalogue((q, v) async {
+          return {
+            'Media': {
+              'id': 222,
+              'title': {'romaji': 'MultiCour Anime Part 2', 'english': null},
+              'coverImage': {'large': 'c'},
+              'episodes': 12,
+              'status': 'FINISHED',
+              'startDate': {'year': 2024, 'month': 4, 'day': 6},
+              'genres': [],
+            },
+          };
+        }),
+        tmdb: TmdbCatalogue((p, q) async => {'results': []}),
+        sources: src,
+        matcher: matcher,
+        matchStore: store,
+        sourcePrefs: prefs,
+        health: health,
+        browseKind: () => ZKind.anime,
+        nuvioProvider: nuvioProv,
+      );
+
+      final q = await repo.nuvioQueryFor(
+        const ZCanonical(ZKind.anime, 'al:222'),
+        1,
+      );
+      expect(q?.tmdbId, '2000');
+      expect(q?.season, 1);
+      expect(q?.episode, 13);
+
+      // Multi-plugin repo exceeding tight perSourceBudget still keeps partial streams and is NOT skipped next run.
+      final budgetResolver = PlaybackResolver(
+        matcher: matcher,
+        sources: src,
+        store: store,
+        prefs: prefs,
+        health: health,
+        candidates: (_) => src.pickableSources,
+        nuvioProvider: nuvioProv,
+        perSourceBudget: const Duration(milliseconds: 25),
+      )..bindTitleLookup((_) async => (title: 'MultiCour', alt: null, malId: null));
+
+      final firstRes = await budgetResolver.resolveForPlayback('zm://movie/tmdb:550/ep/1');
+      expect(firstRes.streams.single.url, 'https://fast.cdn/partial.m3u8');
+
+      budgetResolver.invalidateWinner('zm://movie/tmdb:550/ep/1');
+      final secondRes = await budgetResolver.resolveForPlayback('zm://movie/tmdb:550/ep/1');
+      expect(secondRes.streams.single.url, 'https://fast.cdn/partial.m3u8');
+
+      // Concurrent sourcesFrom calls coalesce into one Nuvio fetch.
+      fetchCalls = 0;
+      await Future.wait([
+        budgetResolver.sourcesFrom('zm://movie/tmdb:551/ep/1', 'nuvio_repo:r1'),
+        budgetResolver.sourcesFrom('zm://movie/tmdb:551/ep/1', 'nuvio_repo:r1'),
+      ]);
+      expect(fetchCalls, 1);
+
+      // polledSources never starts a new sweep when no winner/live session exists (e.g. after abortSweeps).
+      budgetResolver.abortSweeps();
+      fetchCalls = 0;
+      final poll = await budgetResolver.polledSources('zm://movie/tmdb:552/ep/1');
+      expect(poll.done, isTrue);
+      expect(poll.sources, isEmpty);
+      expect(fetchCalls, 0);
+    },
+  );
 }
 
 class _LambdaHttpAdapter implements HttpClientAdapter {

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
 import 'package:watch_app/core/nuvio/nuvio_script_store.dart';
+import 'package:watch_app/core/playback/pinned_sources.dart';
 import 'package:watch_app/core/profiles/profile_sources.dart';
 
 class _MapHttpAdapter implements HttpClientAdapter {
@@ -285,6 +286,7 @@ void main() {
           'id': 'p$i',
           'name': 'Plugin $i',
           'version': '1.0.0',
+          'description': 'X' * 350,
           'types': ['movie', 'tv'],
           'scriptUrl': 'https://repo.test/p$i.js',
         },
@@ -334,10 +336,17 @@ void main() {
       expect(mgr.repos, isEmpty);
       expect(mgr.scrapers, isEmpty);
 
-      // Immediately re-add the same repo URL cleanly.
+      // Pinned references for removed repos are cleared when PinnedSources is open.
+      await PinnedSources.init();
+      await PinnedSources.toggle('nuvio_repo:${first.repo.id}');
+      expect(PinnedSources.isPinned('nuvio_repo:${first.repo.id}'), isTrue);
+
+      // Immediately re-add the same repo URL cleanly (>16KB manifest exercises Isolate.run).
       final second = await mgr.addRepo('https://repo.test/manifest.json');
       expect(second.scrapers.length, 41);
       expect(mgr.repos, hasLength(1));
+      await mgr.removeRepo(second.repo.id);
+      expect(PinnedSources.isPinned('nuvio_repo:${second.repo.id}'), isFalse);
       mgr.dispose();
     },
   );
