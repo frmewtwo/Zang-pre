@@ -589,7 +589,9 @@ class PlaybackResolver {
       // cached winner's streams immediately instead of re-sweeping. `fast: true`
       // is what Play passes on that path today (prefetch/TTL/first-link).
       var hit = _winners[flightKey];
-      if (hit != null && _isNuvioId(hit.sourceId) && !_sources.hasSource(hit.sourceId)) {
+      if (hit != null &&
+        _isNuvioId(hit.sourceId) &&
+        !_sources.hasSource(hit.sourceId)) {
         _winners.remove(flightKey);
         hit = null;
       }
@@ -824,7 +826,11 @@ class PlaybackResolver {
             specificScraperUid: uid,
             specificRepoId: repoId,
             onPartialStreams: (batch) {
-              if (batch.isEmpty || token.isCancelled) return;
+              if (batch.isEmpty ||
+                  token.isCancelled ||
+                  !_isNuvioTargetEnabled(nuvio, targetSourceId)) {
+                return;
+              }
               nuvioAcc.addAll(batch);
               _nuvioLive[flightKey] = (
                 streams: List<VideoSource>.of(nuvioAcc),
@@ -1467,11 +1473,18 @@ class PlaybackResolver {
   }) async {
     final winKey = _winKey(zmEpisodeUrl, category);
     var hit = _winners[winKey];
-    if (hit != null && _isNuvioId(hit.sourceId) && !_sources.hasSource(hit.sourceId)) {
+    if (hit != null &&
+        _isNuvioId(hit.sourceId) &&
+        !_sources.hasSource(hit.sourceId)) {
       _winners.remove(winKey);
       hit = null;
     }
     if (hit != null) {
+      if (_isNuvioId(hit.sourceId)) {
+        final live = _nuvioLive[winKey];
+        if (live != null && live.streams.isNotEmpty) return [...live.streams];
+        return sourcesFrom(zmEpisodeUrl, hit.sourceId, fast: fast, category: category);
+      }
       return _sources.sources(
         hit.episodeUrl,
         sourceId: hit.sourceId,

@@ -123,6 +123,7 @@ class NuvioProvider implements BaseProvider {
       return const [];
     }
 
+    final runToken = CancelToken();
     final collected = <VideoSource>[];
     final seen = <String>{};
 
@@ -131,23 +132,41 @@ class NuvioProvider implements BaseProvider {
     void flush() {
       flushTimer?.cancel();
       flushTimer = null;
-      if (pending.isEmpty || (cancelToken?.isCancelled ?? false)) return;
+      if (pending.isEmpty ||
+          runToken.isCancelled ||
+          (cancelToken?.isCancelled ?? false)) {
+        return;
+      }
       final batch = List<VideoSource>.of(pending);
       pending.clear();
       onPartialStreams?.call(batch);
     }
 
+    if (cancelToken != null) {
+      unawaited(cancelToken.whenCancel.then((_) {
+        if (!runToken.isCancelled) runToken.cancel('sweep_closed');
+      }));
+    }
+    void sourcesChanged() {
+      if (!runToken.isCancelled &&
+          (!manager.globalEnabled ||
+              targets.any((s) => manager.scraperByUid(s.uid)?.enabled != true))) {
+        runToken.cancel('sources_changed');
+      }
+    }
+
+    manager.addListener(sourcesChanged);
     try {
       await Future.wait(
         targets.map((scraper) async {
-          if (cancelToken?.isCancelled ?? false) return;
+          if (runToken.isCancelled) return;
           final scriptCode = await manager.loadScript(
             scraper,
-            cancelToken: cancelToken,
+            cancelToken: runToken,
           );
           if (scriptCode == null ||
               scriptCode.isEmpty ||
-              (cancelToken?.isCancelled ?? false)) {
+              runToken.isCancelled) {
             return;
           }
 
@@ -158,10 +177,11 @@ class NuvioProvider implements BaseProvider {
             season: normalizedType == 'tv' ? (query.season ?? 1) : null,
             episode: normalizedType == 'tv' ? (query.episode ?? 1) : null,
             timeout: perScraperTimeout,
-            cancelToken: cancelToken,
+            captureLogs: false,
+            cancelToken: runToken,
           );
 
-          if ((cancelToken?.isCancelled ?? false) ||
+          if (runToken.isCancelled ||
               !exec.ok ||
               exec.rawStreams.isEmpty) {
             return;
@@ -190,9 +210,12 @@ class NuvioProvider implements BaseProvider {
       flush();
     } finally {
       flushTimer?.cancel();
+      manager.removeListener(sourcesChanged);
     }
 
-    return (cancelToken?.isCancelled ?? false) ? const [] : collected;
+    return runToken.isCancelled || (cancelToken?.isCancelled ?? false)
+        ? const []
+        : collected;
   }
 
   /// Runs a single installed scraper or remote `.js` script URL for the

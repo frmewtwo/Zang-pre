@@ -223,6 +223,7 @@ class NuvioRuntime {
     int? episode,
     Duration? timeout,
     CancelToken? cancelToken,
+    bool captureLogs = true,
   }) async {
     final sw = Stopwatch()..start();
     final effectiveTimeout = timeout ?? defaultTimeout;
@@ -268,6 +269,7 @@ class NuvioRuntime {
             episode: episode,
             timeout: effectiveTimeout,
             cancelToken: runCancel,
+            captureLogs: captureLogs,
             stopwatch: sw,
           );
         }
@@ -282,6 +284,7 @@ class NuvioRuntime {
           episode: episode,
           timeout: effectiveTimeout,
           cancelToken: runCancel,
+          captureLogs: captureLogs,
           stopwatch: sw,
         );
       }, cancelToken: runCancel);
@@ -315,6 +318,7 @@ class NuvioRuntime {
     int? episode,
     required Duration timeout,
     required CancelToken? cancelToken,
+    required bool captureLogs,
     required Stopwatch stopwatch,
   }) async {
     final rt = (_runtimeFactory ?? () => getJavascriptRuntime(xhr: false))();
@@ -332,6 +336,7 @@ class NuvioRuntime {
         stopwatch: stopwatch,
         isCancelled: () => cancelToken?.isCancelled ?? false,
         cancelNotifier: cancelToken?.whenCancel,
+        captureLogs: captureLogs,
         onHttp: (req) => _performHttp(req, cancelToken, timeout),
       );
     } finally {
@@ -351,6 +356,7 @@ class NuvioRuntime {
     int? episode,
     required Duration timeout,
     required CancelToken? cancelToken,
+    required bool captureLogs,
     required Stopwatch stopwatch,
   }) async {
     _NuvioPoolWorker? worker;
@@ -376,6 +382,7 @@ class NuvioRuntime {
         episode: episode,
         timeout: timeout,
         cancelToken: cancelToken,
+        captureLogs: captureLogs,
         stopwatch: stopwatch,
         onHttp: (req) => _performHttp(req, cancelToken, timeout),
       );
@@ -512,15 +519,17 @@ class _NuvioPoolWorker {
       unawaited(
         handler(req)
             .then((resp) {
+              if (_activeRunId != msgRunId) return;
               _cmdPort.send(<String, dynamic>{
                 'type': 'httpResult',
                 'runId': msgRunId,
                 'id': req.id,
                 'ok': true,
-                'payload': resp.toPayloadJson(),
+                'response': resp,
               });
             })
             .catchError((Object err) {
+              if (_activeRunId != msgRunId) return;
               _cmdPort.send(<String, dynamic>{
                 'type': 'httpResult',
                 'runId': msgRunId,
@@ -586,6 +595,7 @@ class _NuvioPoolWorker {
     int? episode,
     required Duration timeout,
     required CancelToken? cancelToken,
+    required bool captureLogs,
     required Stopwatch stopwatch,
     required Future<NuvioHttpResponse> Function(NuvioHttpRequest req) onHttp,
   }) async {
@@ -605,6 +615,7 @@ class _NuvioPoolWorker {
       'season': season,
       'episode': episode,
       'timeoutMs': timeout.inMilliseconds,
+      'captureLogs': captureLogs,
     });
 
     if (cancelToken != null) {
@@ -698,7 +709,7 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
       final completer = pendingHttp.remove(id);
       if (completer == null || completer.isCompleted) return;
       if (message['ok'] == true) {
-        completer.complete(message['payload'] as String);
+        completer.complete((message['response'] as NuvioHttpResponse).toPayloadJson());
       } else {
         completer.completeError((message['error'] ?? 'HTTP error').toString());
       }
@@ -737,6 +748,7 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
           stopwatch: sw,
           isCancelled: () => aborted,
           cancelNotifier: null,
+          captureLogs: message['captureLogs'] == true,
           onHttp: (req) {
             final c = Completer<String>();
             pendingHttp[req.id] = c;
@@ -813,6 +825,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   required bool Function() isCancelled,
   required Future<dynamic>? cancelNotifier,
   required Future<dynamic> Function(NuvioHttpRequest req) onHttp,
+  bool captureLogs = true,
   void Function(List<NuvioLogEntry>)? onLogsFlushed,
 }) async {
   final capturedLogs = <NuvioLogEntry>[];
@@ -820,7 +833,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   void drainLogs() {
     try {
       final raw = rt.evaluate('globalThis.__nuvioDrainLogs()').stringResult;
-      if (raw.isEmpty || raw == '[]') return;
+      if (!captureLogs || raw.isEmpty || raw == '[]') return;
       final list = jsonDecode(raw);
       if (list is List) {
         final batch = <NuvioLogEntry>[];

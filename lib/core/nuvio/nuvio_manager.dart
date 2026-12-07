@@ -528,14 +528,16 @@ class NuvioManager extends ChangeNotifier {
     NuvioScraper scraper, {
     CancelToken? cancelToken,
   }) async {
-    final cached = await _scriptStore.readScript(scraper.uid);
-    if (cached != null && cached.isNotEmpty) return cached;
+    if (cancelToken?.isCancelled ?? false) return null;
     try {
+      final cached = await _scriptStore.readScript(scraper.uid);
+      if (cancelToken?.isCancelled ?? false) return null;
+      if (cached != null && cached.isNotEmpty) return cached;
       final fetched = await _fetchText(
         scraper.scriptUrl,
         cancelToken: cancelToken,
       );
-      if (fetched.isNotEmpty) {
+      if (fetched.isNotEmpty && !(cancelToken?.isCancelled ?? false)) {
         await _scriptStore.writeScript(scraper.uid, fetched);
         return fetched;
       }
