@@ -568,21 +568,34 @@ class PlaybackResolver {
     bool stopAfterFirstWave = false,
   }) => Stream<ProgressiveResolve>.multi((out) {
     final token = CancelToken();
+    final settled = Completer<void>();
+    var cancelled = false;
     final subscription = _resolveProgressive(
       zmEpisodeUrl,
       category: category,
       stopAfterFirstWave: stopAfterFirstWave,
       sweepNuvioToken: token,
     ).listen(
-      out.addSync,
-      onError: out.addErrorSync,
-      onDone: out.closeSync,
+      (event) {
+        if (!cancelled) out.addSync(event);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!cancelled) out.addErrorSync(error, stack);
+      },
+      onDone: () {
+        settled.complete();
+        if (!cancelled) out.closeSync();
+      },
     );
     out.onPause = subscription.pause;
     out.onResume = subscription.resume;
     out.onCancel = () {
+      cancelled = true;
       if (!token.isCancelled) token.cancel('subscription_closed');
-      return subscription.cancel();
+      // Wake the generator and let it reach its finally block. Cancelling the
+      // inner subscription here would surface its abort as a cancel() error.
+      if (subscription.isPaused) subscription.resume();
+      return settled.future;
     };
   });
 
