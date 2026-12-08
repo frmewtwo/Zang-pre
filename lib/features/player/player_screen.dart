@@ -31,6 +31,7 @@ import 'phone_playback_launch.dart';
 import 'episode_player_route.dart';
 import 'in_app_mini_player.dart';
 import 'player_engine_fallback.dart';
+import 'landscape_ambient_glow.dart';
 import 'wavy_seekbar.dart';
 import '../../core/download/download_manager.dart';
 import '../../core/download/download_record.dart';
@@ -502,7 +503,8 @@ class _PlayerEngineHostState extends State<PlayerScreen> {
   }
 }
 
-class _PlayerScreenState extends State<PlayerScreen> {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver {
   /// Which player this screen should hand off to: the episode list's one-off
   /// pick when there is one, otherwise the standing Settings default.
   ///
@@ -754,6 +756,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _appResumed =
+        (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) ==
+        AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     // Refresh the "enhancement shaders downloaded?" flag so the in-player picker
     // gates correctly (they're fetched on demand from Settings). Fire-and-forget.
     unawaited(ShaderPresets.refreshDownloaded());
@@ -873,10 +879,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _ambientMisses = 0;
   int _ambientEp = -1;
 
+  bool _isLandscape = false;
+  bool _appResumed = true;
+  ({Color top, Color bottom})? _lastAmbientColors;
+
+  bool get _isLandscapeAmbientActive => shouldShowLandscapeAmbient(
+    ambientEnabled: sl<PlaybackPrefs>().ambientPlayer,
+    isTv: sl<AppMode>().isTv,
+    isWatchPage: _presentation == PlayerPresentation.watchPage,
+    portraitMode: _portraitMode,
+    isLandscape: _isLandscape,
+    inPip: _inPip,
+    docked: _docked,
+    appResumed: _appResumed,
+    fit: _fits[_fitIndex].$1,
+  );
+
+  bool get _shouldSampleAmbient =>
+      _ready &&
+      sl<PlaybackPrefs>().ambientPlayer &&
+      _appResumed &&
+      !_inPip &&
+      !_docked &&
+      (_presentation == PlayerPresentation.watchPage ||
+          _isLandscapeAmbientActive);
+
+  void _syncAmbientSampler() {
+    if (_shouldSampleAmbient) {
+      _startAmbientSampler();
+    } else {
+      _stopAmbientSampler();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _appResumed) return;
+    if (mounted) {
+      setState(() => _appResumed = resumed);
+    } else {
+      _appResumed = resumed;
+    }
+    _syncAmbientSampler();
+  }
+
   void _startAmbientSampler() {
-    if (!_ready ||
-        !sl<PlaybackPrefs>().ambientPlayer ||
-        (_ambientTimer?.isActive ?? false)) {
+    if (!_shouldSampleAmbient || (_ambientTimer?.isActive ?? false)) {
       return;
     }
     _ambientTimer = Timer.periodic(const Duration(seconds: 6), (_) {
@@ -891,10 +940,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _sampleAmbientFrame() async {
-    if (!mounted ||
-        !_ready ||
-        _presentation != PlayerPresentation.watchPage ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (!mounted || !_shouldSampleAmbient) {
       return;
     }
     if (_ambientEp != _c.state.currentIndex) {
@@ -958,7 +1004,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _enterFullscreen({bool fromRotation = false, bool portrait = false}) {
-    _stopAmbientSampler();
     if (!fromRotation) _followSensor = false;
     _lastOrientation = MediaQuery.orientationOf(context);
     setState(() {
@@ -966,6 +1011,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _portraitMode = portrait;
       _presentation = PlayerPresentation.fullscreen;
     });
+    _syncAmbientSampler();
     _applyPlayerSystemUi();
     // Fullscreen holds the saved orientation, or follows the sensor.
     unawaited(_lockOrientation());
@@ -973,10 +1019,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _enterWatchPage({bool fromRotation = false}) {
     if (!fromRotation) _followSensor = false;
-    _startAmbientSampler();
     _lastOrientation = MediaQuery.orientationOf(context);
     setState(() => _presentation = PlayerPresentation.watchPage);
     _portraitMode = true;
+    _syncAmbientSampler();
     _applyPlayerSystemUi();
     unawaited(_lockOrientation());
   }
@@ -988,9 +1034,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The remote 'Play on TV' form stays portrait with no player behind it.
-    if (_remotePlayback || !_watchPageEnabled || _docked) return;
     final current = MediaQuery.orientationOf(context);
+    _isLandscape = current == Orientation.landscape;
+    // The remote 'Play on TV' form stays portrait with no player behind it.
+    if (_remotePlayback || !_watchPageEnabled || _docked) {
+      _syncAmbientSampler();
+      return;
+    }
     if (_lastOrientation == null) {
       _applyInitialPresentation(current);
       return;
@@ -1006,6 +1056,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _enterWatchPage(fromRotation: true);
     } else if (next == PlayerPresentation.fullscreen) {
       _enterFullscreen(fromRotation: true);
+    } else {
+      _syncAmbientSampler();
     }
   }
 
@@ -1020,10 +1072,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _presentation = initial;
     _applyPlayerSystemUi();
     if (initial == PlayerPresentation.watchPage) {
-      _startAmbientSampler();
       _portraitMode = true;
+      _syncAmbientSampler();
       unawaited(_lockOrientation());
     } else {
+      _syncAmbientSampler();
       _applyOrientationWhenCovered();
     }
   }
@@ -1189,6 +1242,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _followSensor = false;
       _portraitMode = !_portraitMode;
     });
+    _syncAmbientSampler();
     unawaited(_lockOrientation());
     _bumpControls();
   }
@@ -1452,6 +1506,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             'pos=${_c.player.state.position.inSeconds}s',
           );
           setState(() => _inPip = inPip);
+          _syncAmbientSampler();
           if (!inPip && _docked) {
             SystemChrome.setPreferredOrientations(const [
               DeviceOrientation.portraitUp,
@@ -1633,9 +1688,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _orientationApplied = false;
           if (_presentation == PlayerPresentation.fullscreen) {
             _applyOrientationWhenCovered();
-          } else {
-            _startAmbientSampler();
           }
+          _syncAmbientSampler();
           _applyPlayerSystemUi();
           restore();
         },
@@ -2149,9 +2203,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     _pillPosSub = _c.player.stream.position.listen(_syncNextUpPill);
     if (mounted) setState(() => _ready = true);
-    if (_presentation == PlayerPresentation.watchPage) {
-      _startAmbientSampler();
-    }
+    _syncAmbientSampler();
     _scheduleHide();
   }
 
@@ -2295,6 +2347,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _fullscreenRotationPull.dispose();
     _minimizeRequests.dispose();
     _orientationTurns?.cancel();
@@ -2791,6 +2844,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _cycleFit() {
     setState(() => _fitIndex = (_fitIndex + 1) % _fits.length);
+    _syncAmbientSampler();
     _bumpControls(); // the top-bar zoom label reflects the new mode
   }
 
@@ -3251,6 +3305,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       controller: _c.videoController,
                       controls: NoVideoControls,
                       fit: _fits[_fitIndex].$1,
+                      fill: _isLandscapeAmbientActive
+                          ? Colors.transparent
+                          : Colors.black,
                       subtitleViewConfiguration:
                           const SubtitleViewConfiguration(visible: false),
                     ),
@@ -3602,11 +3659,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _toggleAmbientPlayer() async {
     final next = !sl<PlaybackPrefs>().ambientPlayer;
     await sl<PlaybackPrefs>().setAmbientPlayer(next);
-    if (next) {
-      _startAmbientSampler();
-    } else {
-      _stopAmbientSampler();
-    }
+    _syncAmbientSampler();
     if (mounted) setState(() {});
   }
 
@@ -4778,6 +4831,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  Positioned.fill(
+                    child: LandscapeAmbientGlow(
+                      active: _isLandscapeAmbientActive,
+                      frameStream: _ambientFrames.stream,
+                      initialColors: _lastAmbientColors,
+                      onColorsChanged: (c) => _lastAmbientColors = c,
+                    ),
+                  ),
                   WatchPageRotationPreview(
                     pull: _fullscreenRotationPull,
                     child: _buildVideoSurface(),

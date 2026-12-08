@@ -1,6 +1,8 @@
 package com.spyou.watch_app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AmbientGlowTest {
@@ -41,5 +43,91 @@ class AmbientGlowTest {
         assertEquals(2, y)
         assertEquals(32, w)
         assertEquals(14, h)
+    }
+
+    @Test
+    fun `landscape ambient runs only when all guardrails hold`() {
+        assertTrue(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = false,
+                inPip = false,
+                docked = false,
+                resizeModeFit = true,
+                resumed = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = false,
+                isLandscape = true,
+                watchPage = false,
+                inPip = false,
+                docked = false,
+                resizeModeFit = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = false,
+                watchPage = false,
+                inPip = false,
+                docked = false,
+                resizeModeFit = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = true,
+                inPip = false,
+                docked = false,
+                resizeModeFit = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = false,
+                inPip = true,
+                docked = false,
+                resizeModeFit = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = false,
+                inPip = false,
+                docked = true,
+                resizeModeFit = true,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = false,
+                inPip = false,
+                docked = false,
+                resizeModeFit = false,
+            ),
+        )
+        assertFalse(
+            shouldRunLandscapeAmbient(
+                ambientEnabled = true,
+                isLandscape = true,
+                watchPage = false,
+                inPip = false,
+                docked = false,
+                resizeModeFit = true,
+                resumed = false,
+            ),
+        )
     }
 }
