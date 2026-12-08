@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_js/flutter_js.dart';
@@ -183,10 +184,14 @@ class NuvioRuntime {
 
   @visibleForTesting
   static Dio createWorkerDio(String? userAgent) {
+    final agent = userAgent ?? _defaultWorkerUserAgent;
     final dio = Dio(BaseOptions(
       connectTimeout: _workerConnectTimeout,
-      headers: {if (userAgent != null) 'user-agent': userAgent},
+      headers: {'user-agent': agent},
     ));
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () => HttpClient()..userAgent = agent,
+    );
     dio.interceptors.add(TmdbFallbackInterceptor(dio));
     return dio;
   }
@@ -389,8 +394,7 @@ class NuvioRuntime {
         return value;
       }
     }
-    return 'Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 '
-        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+    return _defaultWorkerUserAgent;
   }
 
   Future<NuvioExecutionResult> _executeInIsolate({
@@ -485,6 +489,9 @@ class NuvioRuntime {
   }
 }
 
+const _defaultWorkerUserAgent =
+    'Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const _workerConnectTimeout = Duration(seconds: 8);
 const _workerSendTimeout = Duration(seconds: 4);
 const _workerReceiveTimeout = Duration(seconds: 10);

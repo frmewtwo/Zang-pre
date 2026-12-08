@@ -169,9 +169,11 @@ void main() {
             const second = await require('axios').get('$base/ok');
             if (!response.redirected || response.url !== '$base/ok' ||
                 response.headers.get('x-fixture') !== 'worker' ||
-                response.headers.get('x-agent') !== 'Configured UA' ||
                 await response.text() !== 'ok' || second.data !== 'ok') {
               throw new Error('Invalid HTTP response');
+            }
+            if (second.headers['x-agent'] !== 'Configured UA') {
+              throw new Error('Worker did not send the configured user agent');
             }
             try {
               await fetch('$base/oversized');

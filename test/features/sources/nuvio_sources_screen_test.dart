@@ -182,10 +182,12 @@ void main() {
     )));
     final expand = find.byKey(const Key('nuvio_expand_repo_1'));
     await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
     await tester.tap(expand);
     await tester.pumpAndSettle();
     final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
     await tester.ensureVisible(gear);
+    await tester.pumpAndSettle();
     await tester.tap(gear);
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('nuvio_config_secret'));
