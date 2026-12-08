@@ -9,12 +9,14 @@ class PlayerSeekBar extends StatefulWidget {
     required this.onInteract,
     this.hudVisible = true,
     this.trailing,
+    this.cleanTimestamp = false,
   });
 
   final PlayerCubit controller;
   final Duration duration;
   final VoidCallback onInteract;
   final bool hudVisible;
+  final bool cleanTimestamp;
 
   /// Sits at the far end of the timestamp's line (the MegaSkip pill). Riding
   /// the same row costs no extra height — it used to own a line to itself,
@@ -196,7 +198,9 @@ class _SeekRowState extends State<PlayerSeekBar> {
                       // bottom block reads as one set of parts.
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.3),
+                          color: widget.cleanTimestamp
+                              ? Colors.transparent
+                              : Colors.black.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Padding(

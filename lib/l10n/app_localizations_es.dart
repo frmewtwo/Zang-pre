@@ -6192,6 +6192,24 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Controles de cristal';
+
+  @override
+  String get glassControlsOff => 'Desactivado · Controles clásicos';
+
+  @override
+  String get glassControlsAuto =>
+      'Automático · Desenfoque en vivo en dispositivos compatibles, modo ligero en los demás';
+
+  @override
+  String get glassControlsLite =>
+      'Ligero (cristal simulado) · Cristal ahumado y viñeta sin desenfoque';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Desenfoque en vivo · Tras los controles visibles, con el modo ligero como alternativa';
+
+  @override
   String get seekbarStyle => 'Estilo de la barra de progreso';
 
   @override

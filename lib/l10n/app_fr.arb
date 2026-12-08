@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "reste {hours}h {minutes}m",
 	"remainingHoursLeft": "reste {hours}h",
 	"continueSeasonEpisode": "S{season} E{episode}",
+	"glassControls": "Commandes en verre",
+	"glassControlsOff": "Désactivé · Commandes classiques",
+	"glassControlsAuto": "Auto · Flou en direct sur les appareils compatibles, mode léger sinon",
+	"glassControlsLite": "Léger (verre simulé) · Verre fumé et vignette sans flou",
+	"glassControlsLiveBlur": "Flou en direct · Derrière les commandes visibles, avec le mode léger en repli",
 	"seekbarStyle": "Style de la barre de progression",
 	"seekbarStyleWavy": "Ondulé",
 	"seekbarStyleNormal": "Normal"

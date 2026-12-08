@@ -10702,6 +10702,36 @@ abstract class AppLocalizations {
   /// **'S{season} E{episode}'**
   String continueSeasonEpisode(int season, String episode);
 
+  /// No description provided for @glassControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass Controls'**
+  String get glassControls;
+
+  /// No description provided for @glassControlsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · Classic controls'**
+  String get glassControlsOff;
+
+  /// No description provided for @glassControlsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto · Live blur on capable devices, Lite elsewhere'**
+  String get glassControlsAuto;
+
+  /// No description provided for @glassControlsLite.
+  ///
+  /// In en, this message translates to:
+  /// **'Lite (Fake Glass) · Smoked glass and vignette without blur'**
+  String get glassControlsLite;
+
+  /// No description provided for @glassControlsLiveBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Blur · Blurs behind visible controls, with Lite fallback'**
+  String get glassControlsLiveBlur;
+
   /// No description provided for @seekbarStyle.
   ///
   /// In en, this message translates to:

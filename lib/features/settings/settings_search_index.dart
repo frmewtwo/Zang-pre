@@ -245,6 +245,11 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.glassControls,
+    keywords: 'player controls smoked glass blur vignette',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.seekbarStyle,
     keywords: 'wavy normal aurora seek bar progress',
   ),

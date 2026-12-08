@@ -6014,6 +6014,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get glassControls => '玻璃风格控件';
+
+  @override
+  String get glassControlsOff => '关闭 · 经典控件';
+
+  @override
+  String get glassControlsAuto => '自动 · 兼容设备使用实时模糊，其他设备使用轻量模式';
+
+  @override
+  String get glassControlsLite => '轻量（仿玻璃） · 无模糊的烟熏玻璃和暗角';
+
+  @override
+  String get glassControlsLiveBlur => '实时模糊 · 模糊可见控件后方，不支持时使用轻量模式';
+
+  @override
   String get seekbarStyle => '进度条样式';
 
   @override
@@ -10805,6 +10820,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String continueSeasonEpisode(int season, String episode) {
     return '第$season季 第$episode集';
   }
+
+  @override
+  String get glassControls => '玻璃風格控制項';
+
+  @override
+  String get glassControlsOff => '關閉 · 經典控制項';
+
+  @override
+  String get glassControlsAuto => '自動 · 相容裝置使用即時模糊，其他裝置使用輕量模式';
+
+  @override
+  String get glassControlsLite => '輕量（仿玻璃） · 無模糊的煙燻玻璃與暗角';
+
+  @override
+  String get glassControlsLiveBlur => '即時模糊 · 模糊可見控制項後方，不支援時使用輕量模式';
 
   @override
   String get seekbarStyle => '進度條樣式';

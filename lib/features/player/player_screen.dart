@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:media_kit/media_kit.dart' show AudioTrack, SubtitleTrack, Track;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,6 +41,7 @@ import '../../core/playback/playback_prefs.dart';
 import 'subtitle_style.dart';
 import 'subtitle_font_service.dart';
 import 'player_lifecycle.dart';
+import 'player_glass_controls.dart';
 import '../../core/torrent/torrent_util.dart';
 import '../../core/models/episode.dart';
 import '../../core/models/film.dart';
@@ -548,6 +550,48 @@ class _PlayerScreenState extends State<PlayerScreen> {
       .distinct();
 
   bool _controlsVisible = true;
+  PlayerGlassStyle _requestedGlass = PlayerGlassStyle.off;
+  PlayerGlassStyle _glassStyle = PlayerGlassStyle.off;
+
+  void _loadGlassStyle() {
+    _requestedGlass = sl<PlaybackPrefs>().playerGlassStyle;
+    final isTv = sl<AppMode>().isTv;
+    _glassStyle = _requestedGlass.resolve(
+      isTv: isTv,
+      supportsDesktopOrIosBlur:
+          Platform.isIOS ||
+          Platform.isMacOS ||
+          Platform.isWindows ||
+          Platform.isLinux,
+    );
+    if (Platform.isAndroid &&
+        !isTv &&
+        (_requestedGlass == PlayerGlassStyle.auto ||
+            _requestedGlass == PlayerGlassStyle.liveBlur)) {
+      unawaited(_readAndroidGlassTier(_requestedGlass));
+    }
+  }
+
+  Future<void> _readAndroidGlassTier(PlayerGlassStyle requested) async {
+    try {
+      final device = await _deviceChannel.invokeMapMethod<String, Object?>(
+        'playerGlassDevice',
+      );
+      if (!mounted || device == null || _requestedGlass != requested) return;
+      final resolved = requested.resolve(
+        isTv: sl<AppMode>().isTv || device['isTv'] == true,
+        isLowRam: device['isLowRam'] != false,
+        androidApi: device['api'] as int? ?? 0,
+        totalRamBytes: device['totalRamBytes'] as int? ?? 0,
+      );
+      if (_glassStyle != resolved) setState(() => _glassStyle = resolved);
+    } on PlatformException {
+      // Keep the Lite fallback when capability detection fails.
+    } on MissingPluginException {
+      // Older hosts may lack this method.
+    }
+  }
+
   bool _holding = false; // long-press 2x active
 
   /// The speed to go back to when a hold ends. Captured at the start of the
@@ -754,6 +798,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _loadGlassStyle();
     // Refresh the "enhancement shaders downloaded?" flag so the in-player picker
     // gates correctly (they're fetched on demand from Settings). Fire-and-forget.
     unawaited(ShaderPresets.refreshDownloaded());
@@ -1171,6 +1216,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (_) {
       // Older native build: keep Flutter's landscape lock as it was.
     }
+  }
+
+  void _rotateGlassControls() {
+    _enterFullscreen(portrait: !_portraitMode);
+    _bumpControls();
   }
 
   /// Manual layout changes hold that orientation for this session.
@@ -2768,6 +2818,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
     if (!mounted) return;
+    if (_requestedGlass != sl<PlaybackPrefs>().playerGlassStyle) {
+      setState(_loadGlassStyle);
+    }
     // Back to whichever orientation you were watching in — not landscape by
     // default, or a portrait session would end up sideways after a settings trip.
     await _lockOrientation();
@@ -3579,6 +3632,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _ControlsOverlay.showPlayerMorePanel(
       context: context,
       animatePortraitEntrance: true,
+      blur: _glassStyle == PlayerGlassStyle.off,
       onFullscreen: () => _enterFullscreen(portrait: true),
       onInteract: _bumpControls,
       decoderLabel: _shortDecoder(_c.decoderMode),
@@ -3882,6 +3936,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     final nextNum = next == null ? null : episodeNumberInt(next);
     return PlayerWatchPage(
+      glassStyle: _glassStyle,
       video: _buildVideoSurface(),
       skipOverlay: state.loadingSources || state.torrentPhase != null
           ? null
@@ -4789,6 +4844,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (sl<AppMode>().isTv)
                     Positioned.fill(
                       child: PlayerTvControls(
+                        liteGlass: _glassStyle != PlayerGlassStyle.off,
                         onTogglePlay: _c.togglePlay,
                         onSeekBy: _c.seekBy,
                         onSpeed: _openSpeedSheet,
@@ -5133,82 +5189,80 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
                   // 6. Controls overlay (phone only — TV uses PlayerTvControls above).
                   if (!sl<AppMode>().isTv && !_locked)
-                    AnimatedOpacity(
-                      opacity: _controlsVisible ? 1 : 0,
-                      // Snappy pop-in, gentle fade-out; eased so it reads as fast.
-                      duration: Duration(
-                        milliseconds: _controlsVisible ? 160 : 240,
-                      ),
-                      curve: Curves.easeOutCubic,
-                      child: IgnorePointer(
-                        ignoring: !_controlsVisible,
-                        child: _ControlsOverlay(
-                          controller: _c,
-                          state: state,
-                          visible: _controlsVisible,
-                          showTitle: widget.showTitle,
-                          duration: _duration,
-                          zoomLabel: _fits[_fitIndex].$2,
-                          onDurationChanged: (d) {
-                            if (mounted && d != _duration) {
-                              setState(() => _duration = d);
-                            }
-                          },
-                          onInteract: _bumpControls,
-                          onRotate: _toggleOrientation,
-                          portraitMode: _portraitMode,
-                          onBack: _handlePlayerBack,
-                          onSpeed: _openSpeedSheet,
-                          onAudioSubs: _openAudioSubsSheet,
-                          onQuality: _openQualitySheet,
-                          onSources: _openSourceSheet,
-                          onLock: _toggleLock,
-                          onSettings: _openSettings,
-                          barConfig: _barConfig,
-                          onZoom: _cycleFit,
-                          onMinimize: _minimizeAction,
-                          onPip: _pipSupported ? _enterPip : null,
-                          onSwitchPlayer: _canSwitchToNative
-                              ? _switchToNativePlayer
-                              : null,
-                          onSleep: _openSleepSheet,
-                          sleepActive: _sleepActive,
-                          decoderLabel: _shortDecoder(_c.decoderMode),
-                          onDecoder: _openDecoderSheet,
-                          onEpisodes: _c.episodes.length > 1
-                              ? _openEpisodesPanel
-                              : null,
-                          onNext: _onNextTap,
-                          onPrev: _c.state.currentIndex > 0
-                              ? () {
-                                  _c.playPrevious();
-                                  _bumpControls();
-                                }
-                              : null,
-                          megaSkipEnabled: _megaSkipEnabled,
-                          megaSkipSeconds: _megaSkipSeconds,
-                          onMegaSkip: _megaSkip,
-                          onChat: (_room.room != null)
-                              ? () => setState(() => _chatOpen = !_chatOpen)
-                              : null,
-                          onInfo: _infoFields.isEmpty
-                              ? null
-                              : () {
-                                  setState(
-                                    () => _infoPanelOpen = !_infoPanelOpen,
-                                  );
-                                  _bumpControls();
-                                },
-                          infoOpen: _infoPanelOpen,
-                          showQuality: _alwaysShowQuality,
-                          onScreenshot: _captureScreenshot,
-                          onEnhance: _openEnhanceSheet,
-                          enhanceActive:
-                              sl<PlaybackPrefs>().videoShaderStyle != 'off',
-                          onColorProfile: _openColorProfileSheet,
-                          ambientActive: sl<PlaybackPrefs>().ambientPlayer,
-                          onAmbientToggle: _toggleAmbientPlayer,
-                        ),
+                    PlayerGlassControls(
+                      style: _glassStyle,
+                      visible: _controlsVisible,
+                      child: _ControlsOverlay(
+                        controller: _c,
+                        state: state,
+                        visible: _controlsVisible,
+                        showTitle: widget.showTitle,
+                        duration: _duration,
+                        zoomLabel: _fits[_fitIndex].$2,
+                        onDurationChanged: (d) {
+                          if (mounted && d != _duration) {
+                            setState(() => _duration = d);
+                          }
+                        },
+                        onInteract: _bumpControls,
+                        onRotate: _glassStyle == PlayerGlassStyle.off
+                            ? _toggleOrientation
+                            : _rotateGlassControls,
+                        onExitFullscreen: _watchPageEnabled
+                            ? _enterWatchPage
+                            : null,
+                        portraitMode: _portraitMode,
+                        onBack: _handlePlayerBack,
+                        onSpeed: _openSpeedSheet,
+                        onAudioSubs: _openAudioSubsSheet,
+                        onQuality: _openQualitySheet,
+                        onSources: _openSourceSheet,
+                        onLock: _toggleLock,
+                        onSettings: _openSettings,
+                        barConfig: _barConfig,
+                        onZoom: _cycleFit,
+                        onMinimize: _minimizeAction,
+                        onPip: _pipSupported ? _enterPip : null,
+                        onSwitchPlayer: _canSwitchToNative
+                            ? _switchToNativePlayer
+                            : null,
+                        onSleep: _openSleepSheet,
+                        sleepActive: _sleepActive,
+                        decoderLabel: _shortDecoder(_c.decoderMode),
+                        onDecoder: _openDecoderSheet,
+                        onEpisodes: _c.episodes.length > 1
+                            ? _openEpisodesPanel
+                            : null,
+                        onNext: _onNextTap,
+                        onPrev: _c.state.currentIndex > 0
+                            ? () {
+                                _c.playPrevious();
+                                _bumpControls();
+                              }
+                            : null,
+                        megaSkipEnabled: _megaSkipEnabled,
+                        megaSkipSeconds: _megaSkipSeconds,
+                        onMegaSkip: _megaSkip,
+                        onChat: (_room.room != null)
+                            ? () => setState(() => _chatOpen = !_chatOpen)
+                            : null,
+                        onInfo: _infoFields.isEmpty
+                            ? null
+                            : () {
+                                setState(
+                                  () => _infoPanelOpen = !_infoPanelOpen,
+                                );
+                                _bumpControls();
+                              },
+                        infoOpen: _infoPanelOpen,
+                        showQuality: _alwaysShowQuality,
+                        onScreenshot: _captureScreenshot,
+                        onEnhance: _openEnhanceSheet,
+                        enhanceActive:
+                            sl<PlaybackPrefs>().videoShaderStyle != 'off',
+                        onColorProfile: _openColorProfileSheet,
+                        ambientActive: sl<PlaybackPrefs>().ambientPlayer,
+                        onAmbientToggle: _toggleAmbientPlayer,
                       ),
                     )
                   else if (!sl<AppMode>()

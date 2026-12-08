@@ -6203,6 +6203,24 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Controlos de vidro';
+
+  @override
+  String get glassControlsOff => 'Desativado · Controlos clássicos';
+
+  @override
+  String get glassControlsAuto =>
+      'Automático · Desfocagem em tempo real em dispositivos compatíveis, modo leve nos restantes';
+
+  @override
+  String get glassControlsLite =>
+      'Leve (vidro simulado) · Vidro fumado e vinheta sem desfocagem';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Desfocagem em tempo real · Atrás dos controlos visíveis, com modo leve alternativo';
+
+  @override
   String get seekbarStyle => 'Estilo da barra de progresso';
 
   @override

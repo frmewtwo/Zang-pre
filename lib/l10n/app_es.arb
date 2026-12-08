@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "quedan {hours}h {minutes}m",
 	"remainingHoursLeft": "quedan {hours}h",
 	"continueSeasonEpisode": "S{season} E{episode}",
+	"glassControls": "Controles de cristal",
+	"glassControlsOff": "Desactivado · Controles clásicos",
+	"glassControlsAuto": "Automático · Desenfoque en vivo en dispositivos compatibles, modo ligero en los demás",
+	"glassControlsLite": "Ligero (cristal simulado) · Cristal ahumado y viñeta sin desenfoque",
+	"glassControlsLiveBlur": "Desenfoque en vivo · Tras los controles visibles, con el modo ligero como alternativa",
 	"seekbarStyle": "Estilo de la barra de progreso",
 	"seekbarStyleWavy": "Ondulado",
 	"seekbarStyleNormal": "Normal"

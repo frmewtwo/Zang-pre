@@ -38,6 +38,8 @@ internal data class PhonePlayerControlLayout(
             "episodes" to 0xf488,
             "rotate" to 0xf0134,
             "fit" to 0xf766,
+            "pip" to 0xf0097,
+            "glassFullscreen" to 0xf7a5,
             "cast" to 0xe144,
             "info" to 0xf815,
             "lock" to 0xf887,

@@ -3024,6 +3024,11 @@
 	"remainingHoursMinutesLeft": "faltam {hours}h {minutes}m",
 	"remainingHoursLeft": "faltam {hours}h",
 	"continueSeasonEpisode": "T{season} E{episode}",
+	"glassControls": "Controlos de vidro",
+	"glassControlsOff": "Desativado · Controlos clássicos",
+	"glassControlsAuto": "Automático · Desfocagem em tempo real em dispositivos compatíveis, modo leve nos restantes",
+	"glassControlsLite": "Leve (vidro simulado) · Vidro fumado e vinheta sem desfocagem",
+	"glassControlsLiveBlur": "Desfocagem em tempo real · Atrás dos controlos visíveis, com modo leve alternativo",
 	"seekbarStyle": "Estilo da barra de progresso",
 	"seekbarStyleWavy": "Ondulado",
 	"seekbarStyleNormal": "Normal"

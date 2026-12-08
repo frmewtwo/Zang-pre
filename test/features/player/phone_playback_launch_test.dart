@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_app/core/di/injector.dart';
 import 'package:watch_app/core/models/episode.dart';
 import 'package:watch_app/core/models/video_source.dart';
+import 'package:watch_app/core/playback/playback_prefs.dart';
 import 'package:watch_app/core/tracker/tracker.dart';
 import 'package:watch_app/core/tracker/tracker_hub.dart';
 import 'package:watch_app/features/player/phone_playback_launch.dart';
@@ -136,6 +137,7 @@ void main() {
       bool diskCacheEnabled = false,
       int diskCacheGb = 2,
       bool autoPip = false,
+      PlayerGlassStyle glassStyle = PlayerGlassStyle.off,
       bool holdSpeed = true,
       bool portraitVideoEdgeToEdge = false,
       String? loadingArtwork,
@@ -155,6 +157,7 @@ void main() {
       diskCacheEnabled: diskCacheEnabled,
       diskCacheGb: diskCacheGb,
       autoPip: autoPip,
+      glassStyle: glassStyle,
       defaultSpeed: 1.0,
       holdSpeed: holdSpeed,
       portraitVideoEdgeToEdge: portraitVideoEdgeToEdge,
@@ -178,6 +181,13 @@ void main() {
       megaSkip: megaSkip,
       megaSkipSeconds: megaSkipSeconds,
     );
+
+    test('passes the requested Glass Controls mode to Android', () {
+      expect(args()['glassStyle'], 'off');
+      for (final style in PlayerGlassStyle.values) {
+        expect(args(glassStyle: style)['glassStyle'], style.name);
+      }
+    });
 
     test('native launch carries optional artwork and logo separately', () {
       expect(args(), isNot(contains('loadingArtwork')));

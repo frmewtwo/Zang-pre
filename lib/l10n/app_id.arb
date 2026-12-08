@@ -3024,6 +3024,11 @@
 	"remainingHoursMinutesLeft": "sisa {hours}j {minutes}m",
 	"remainingHoursLeft": "sisa {hours}j",
 	"continueSeasonEpisode": "S{season} E{episode}",
+	"glassControls": "Kontrol Kaca",
+	"glassControlsOff": "Nonaktif · Kontrol klasik",
+	"glassControlsAuto": "Otomatis · Buram langsung jika didukung, mode Ringan jika tidak",
+	"glassControlsLite": "Ringan (Kaca Tiruan) · Kaca gelap dan vinyet tanpa efek buram",
+	"glassControlsLiveBlur": "Buram Langsung · Di balik kontrol yang terlihat, dengan mode Ringan sebagai cadangan",
 	"seekbarStyle": "Gaya bilah pencari",
 	"seekbarStyleWavy": "Bergelombang",
 	"seekbarStyleNormal": "Normal"

@@ -1475,6 +1475,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         result.success(null)
                     }
+                    "playerGlassDevice" -> result.success(PlayerGlassDevice.read(this).asMap())
                     "isTv" -> {
                         val uiModeManager = getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager
                         val isTv = uiModeManager.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||

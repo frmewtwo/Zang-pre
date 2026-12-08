@@ -3023,6 +3023,11 @@
 	"remainingHoursMinutesLeft": "{hours} sa {minutes} dk kaldı",
 	"remainingHoursLeft": "{hours} sa kaldı",
 	"continueSeasonEpisode": "S{season} B{episode}",
+	"glassControls": "Cam Denetimler",
+	"glassControlsOff": "Kapalı · Klasik denetimler",
+	"glassControlsAuto": "Otomatik · Uygun cihazlarda canlı bulanıklık, diğerlerinde Hafif mod",
+	"glassControlsLite": "Hafif (sahte cam) · Bulanıklık olmadan füme cam ve vinyet",
+	"glassControlsLiveBlur": "Canlı Bulanıklık · Görünür denetimlerin arkasında, desteklenmiyorsa Hafif mod",
 	"seekbarStyle": "Arama çubuğu stili",
 	"seekbarStyleWavy": "Dalgalı",
 	"seekbarStyleNormal": "Normal"

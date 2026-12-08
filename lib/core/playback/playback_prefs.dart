@@ -216,6 +216,37 @@ enum PosterTitlePlacement { adaptive, inside, below }
 
 enum PosterTitleStyle { text, artwork }
 
+enum PlayerGlassStyle {
+  off,
+  auto,
+  lite,
+  liveBlur;
+
+  static PlayerGlassStyle fromName(Object? value) => switch (value) {
+    'auto' => auto,
+    'lite' => lite,
+    'liveBlur' => liveBlur,
+    _ => off,
+  };
+
+  PlayerGlassStyle resolve({
+    required bool isTv,
+    bool isLowRam = false,
+    int androidApi = 0,
+    int totalRamBytes = 0,
+    bool supportsDesktopOrIosBlur = false,
+  }) {
+    if (this == off || this == lite) return this;
+    final canBlur =
+        !isTv &&
+        (supportsDesktopOrIosBlur ||
+            (androidApi >= 31 &&
+                !isLowRam &&
+                totalRamBytes >= 6 * 1024 * 1024 * 1024));
+    return canBlur ? liveBlur : lite;
+  }
+}
+
 /// How the built-in mobile player opens an episode:
 /// [PlayerPresentation.watchPage] is the portrait page (video on top, episode
 /// info below); [PlayerPresentation.fullscreen] is the fullscreen player, in
@@ -1330,6 +1361,13 @@ class PlaybackPrefs {
     'nextEpisodeCountdownSeconds',
     value.clamp(nextEpisodeCountdownMin, nextEpisodeCountdownMax),
   );
+
+  PlayerGlassStyle get playerGlassStyle => Hive.isBoxOpen(boxName)
+      ? PlayerGlassStyle.fromName(_box.get('playerGlassStyle'))
+      : PlayerGlassStyle.off;
+
+  Future<void> setPlayerGlassStyle(PlayerGlassStyle value) =>
+      _box.put('playerGlassStyle', value.name);
 
   // ── Seekbar style ──────────────────────────────────────────────────────────
   static const String seekbarStyleWavy = 'wavy';

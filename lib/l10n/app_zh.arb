@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "剩余 {hours} 小时 {minutes} 分钟",
 	"remainingHoursLeft": "剩余 {hours} 小时",
 	"continueSeasonEpisode": "第{season}季 第{episode}集",
+	"glassControls": "玻璃风格控件",
+	"glassControlsOff": "关闭 · 经典控件",
+	"glassControlsAuto": "自动 · 兼容设备使用实时模糊，其他设备使用轻量模式",
+	"glassControlsLite": "轻量（仿玻璃） · 无模糊的烟熏玻璃和暗角",
+	"glassControlsLiveBlur": "实时模糊 · 模糊可见控件后方，不支持时使用轻量模式",
 	"seekbarStyle": "进度条样式",
 	"seekbarStyleWavy": "波浪",
 	"seekbarStyleNormal": "普通"

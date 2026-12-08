@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:watch_app/core/playback/playback_prefs.dart';
 import 'package:watch_app/features/player/player_watch_page.dart';
 import 'package:watch_app/core/theme/app_colors.dart';
 import 'package:watch_app/core/ui/frosted_surface.dart';
@@ -12,6 +13,7 @@ import 'package:watch_app/features/player/watch_page_info.dart';
 
 PlayerWatchPage _page({
   bool edgeToEdge = false,
+  PlayerGlassStyle glassStyle = PlayerGlassStyle.off,
   bool isMovie = false,
   bool loading = false,
   String? loadingStatus,
@@ -47,6 +49,7 @@ PlayerWatchPage _page({
 }) {
   return PlayerWatchPage(
     edgeToEdge: edgeToEdge,
+    glassStyle: glassStyle,
     isMovie: isMovie,
     loading: loading,
     loadingStatus: loadingStatus,
@@ -428,6 +431,27 @@ void main() {
     await tester.tapAt(videoSide(tester, .5));
     await tester.pump(const Duration(milliseconds: 360));
     expect(seeks, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('portrait video controls blur only in visible Live Blur mode', (
+    tester,
+  ) async {
+    final filters = find.descendant(
+      of: find.byType(WatchPlayerButton, skipOffstage: false),
+      matching: find.byType(BackdropFilter, skipOffstage: false),
+      skipOffstage: false,
+    );
+    await _pump(tester, _page());
+    expect(filters, findsNothing);
+    await _pump(tester, _page(glassStyle: PlayerGlassStyle.lite));
+    expect(filters, findsNothing);
+
+    await _pump(tester, _page(glassStyle: PlayerGlassStyle.liveBlur));
+    expect(filters, findsNWidgets(4));
+    await tester.tapAt(videoSide(tester, .5));
+    await tester.pump();
+    expect(filters, findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

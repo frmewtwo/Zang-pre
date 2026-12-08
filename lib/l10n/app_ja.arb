@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "残り{hours}時間{minutes}分",
 	"remainingHoursLeft": "残り{hours}時間",
 	"continueSeasonEpisode": "S{season} 第{episode}話",
+	"glassControls": "ガラス風の操作ボタン",
+	"glassControlsOff": "オフ · 従来の操作ボタン",
+	"glassControlsAuto": "自動 · 対応端末ではリアルタイムぼかし、それ以外は軽量モード",
+	"glassControlsLite": "軽量（疑似ガラス） · ぼかしなしのスモークガラスと周辺減光",
+	"glassControlsLiveBlur": "リアルタイムぼかし · 操作ボタンの表示中に適用、非対応端末では軽量モード",
 	"seekbarStyle": "シークバーのスタイル",
 	"seekbarStyleWavy": "ウェーブ",
 	"seekbarStyleNormal": "標準"

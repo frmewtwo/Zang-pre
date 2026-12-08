@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "noch {hours}h {minutes}m",
 	"remainingHoursLeft": "noch {hours}h",
 	"continueSeasonEpisode": "S{season} E{episode}",
+	"glassControls": "Glas-Steuerung",
+	"glassControlsOff": "Aus · Klassische Steuerung",
+	"glassControlsAuto": "Automatisch · Live-Weichzeichnung auf geeigneten Geräten, sonst Lite",
+	"glassControlsLite": "Lite (Glaseffekt) · Getöntes Glas mit Vignette ohne Weichzeichnung",
+	"glassControlsLiveBlur": "Live-Weichzeichnung · Hinter sichtbaren Bedienelementen, sonst Lite",
 	"seekbarStyle": "Stil der Suchleiste",
 	"seekbarStyleWavy": "Wellig",
 	"seekbarStyleNormal": "Normal"

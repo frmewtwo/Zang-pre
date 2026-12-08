@@ -48,7 +48,10 @@ class _PlayerSegmentSkipButtonState extends State<PlayerSegmentSkipButton>
       animation: _timer,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Text(widget.label, style: labelStyle.copyWith(color: Colors.white)),
+        child: Text(
+          widget.label,
+          style: labelStyle.copyWith(color: Colors.white),
+        ),
       ),
       builder: (context, label) {
         if (_timer.isCompleted && !widget.controlsVisible) {
@@ -102,10 +105,12 @@ class _SkipFillClipper extends CustomClipper<Rect> {
   final double progress;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * progress, size.height);
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
 
   @override
-  bool shouldReclip(_SkipFillClipper oldClipper) => progress != oldClipper.progress;
+  bool shouldReclip(_SkipFillClipper oldClipper) =>
+      progress != oldClipper.progress;
 }
 
 // MegaSkip — Aniyomi-style manual "jump forward N seconds" pill. A compact,
@@ -122,8 +127,9 @@ class _MegaSkipPill extends StatelessWidget {
     // fill, radius and type. The accent-outlined stadium it used to be was
     // louder than anything else on the bar and read as a stray element.
     // No tooltip: "+85s" already says what it does.
-    return Material(
-      color: Colors.black.withValues(alpha: 0.3),
+    final glass = PlayerGlassControls.enabled(context);
+    final material = Material(
+      color: glass ? Colors.transparent : Colors.black.withValues(alpha: 0.3),
       borderRadius: BorderRadius.circular(13),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -155,6 +161,7 @@ class _MegaSkipPill extends StatelessWidget {
         ),
       ),
     );
+    return glass ? PlayerGlassControls.surface(child: material) : material;
   }
 }
 
@@ -174,20 +181,20 @@ class _RoundIconButton extends StatelessWidget {
     return _withTooltip(
       semanticLabel,
       Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.5),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Icon(icon, color: Colors.white, size: 24),
+        button: true,
+        label: semanticLabel,
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.5),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -233,8 +240,9 @@ class _BarGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.3),
+    final glass = PlayerGlassControls.enabled(context);
+    final material = Material(
+      color: glass ? Colors.transparent : Colors.black.withValues(alpha: 0.3),
       borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -242,6 +250,7 @@ class _BarGroup extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
+    return glass ? PlayerGlassControls.surface(child: material) : material;
   }
 }
 
@@ -397,8 +406,11 @@ class _TransportDisc extends StatelessWidget {
     // ancestor, which would be the Scaffold underneath — so the ripple would
     // spread behind this circle and never be seen. Clipping to the same
     // CircleBorder keeps the splash inside the disc instead of squaring off.
-    return Material(
-      color: Colors.black.withValues(alpha: dimmed ? 0.18 : 0.45),
+    final glass = PlayerGlassControls.enabled(context);
+    final material = Material(
+      color: glass
+          ? Colors.transparent
+          : Colors.black.withValues(alpha: dimmed ? 0.18 : 0.45),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -415,6 +427,9 @@ class _TransportDisc extends StatelessWidget {
         ),
       ),
     );
+    return glass
+        ? PlayerGlassControls.surface(circle: true, child: material)
+        : material;
   }
 }
 

@@ -6200,6 +6200,24 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Glas-Steuerung';
+
+  @override
+  String get glassControlsOff => 'Aus · Klassische Steuerung';
+
+  @override
+  String get glassControlsAuto =>
+      'Automatisch · Live-Weichzeichnung auf geeigneten Geräten, sonst Lite';
+
+  @override
+  String get glassControlsLite =>
+      'Lite (Glaseffekt) · Getöntes Glas mit Vignette ohne Weichzeichnung';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Live-Weichzeichnung · Hinter sichtbaren Bedienelementen, sonst Lite';
+
+  @override
   String get seekbarStyle => 'Stil der Suchleiste';
 
   @override

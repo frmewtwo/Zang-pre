@@ -2872,6 +2872,11 @@
 	"remainingHoursMinutesLeft": "{hours}h {minutes}m rimasti",
 	"remainingHoursLeft": "{hours}h rimaste",
 	"continueSeasonEpisode": "S{season} E{episode}",
+	"glassControls": "Controlli in vetro",
+	"glassControlsOff": "Disattivato · Controlli classici",
+	"glassControlsAuto": "Automatico · Sfocatura in tempo reale sui dispositivi compatibili, modalità leggera sugli altri",
+	"glassControlsLite": "Leggero (vetro simulato) · Vetro fumé e vignettatura senza sfocatura",
+	"glassControlsLiveBlur": "Sfocatura in tempo reale · Dietro i controlli visibili, con modalità leggera di riserva",
 	"seekbarStyle": "Stile barra di avanzamento",
 	"seekbarStyleWavy": "Ondulato",
 	"seekbarStyleNormal": "Normale"

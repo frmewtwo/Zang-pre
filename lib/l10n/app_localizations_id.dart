@@ -6176,6 +6176,24 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Kontrol Kaca';
+
+  @override
+  String get glassControlsOff => 'Nonaktif · Kontrol klasik';
+
+  @override
+  String get glassControlsAuto =>
+      'Otomatis · Buram langsung jika didukung, mode Ringan jika tidak';
+
+  @override
+  String get glassControlsLite =>
+      'Ringan (Kaca Tiruan) · Kaca gelap dan vinyet tanpa efek buram';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Buram Langsung · Di balik kontrol yang terlihat, dengan mode Ringan sebagai cadangan';
+
+  @override
   String get seekbarStyle => 'Gaya bilah pencari';
 
   @override

@@ -6236,6 +6236,24 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'عناصر تحكم زجاجية';
+
+  @override
+  String get glassControlsOff => 'إيقاف · عناصر التحكم الكلاسيكية';
+
+  @override
+  String get glassControlsAuto =>
+      'تلقائي · تمويه مباشر على الأجهزة القادرة، ووضع خفيف على غيرها';
+
+  @override
+  String get glassControlsLite =>
+      'خفيف (زجاج مقلّد) · زجاج داكن وتظليل بلا تمويه';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'تمويه مباشر · خلف عناصر التحكم الظاهرة، مع وضع خفيف بديل';
+
+  @override
   String get seekbarStyle => 'نمط شريط التمرير';
 
   @override

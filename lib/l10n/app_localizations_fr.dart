@@ -6201,6 +6201,24 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Commandes en verre';
+
+  @override
+  String get glassControlsOff => 'Désactivé · Commandes classiques';
+
+  @override
+  String get glassControlsAuto =>
+      'Auto · Flou en direct sur les appareils compatibles, mode léger sinon';
+
+  @override
+  String get glassControlsLite =>
+      'Léger (verre simulé) · Verre fumé et vignette sans flou';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Flou en direct · Derrière les commandes visibles, avec le mode léger en repli';
+
+  @override
   String get seekbarStyle => 'Style de la barre de progression';
 
   @override

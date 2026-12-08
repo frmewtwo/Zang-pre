@@ -3024,6 +3024,11 @@
 	"remainingHoursMinutesLeft": "متبقي {hours} س {minutes} د",
 	"remainingHoursLeft": "متبقي {hours} س",
 	"continueSeasonEpisode": "م{season} ح{episode}",
+	"glassControls": "عناصر تحكم زجاجية",
+	"glassControlsOff": "إيقاف · عناصر التحكم الكلاسيكية",
+	"glassControlsAuto": "تلقائي · تمويه مباشر على الأجهزة القادرة، ووضع خفيف على غيرها",
+	"glassControlsLite": "خفيف (زجاج مقلّد) · زجاج داكن وتظليل بلا تمويه",
+	"glassControlsLiveBlur": "تمويه مباشر · خلف عناصر التحكم الظاهرة، مع وضع خفيف بديل",
 	"seekbarStyle": "نمط شريط التمرير",
 	"seekbarStyleWavy": "متموج",
 	"seekbarStyleNormal": "عادي"

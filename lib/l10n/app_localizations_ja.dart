@@ -6056,6 +6056,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'ガラス風の操作ボタン';
+
+  @override
+  String get glassControlsOff => 'オフ · 従来の操作ボタン';
+
+  @override
+  String get glassControlsAuto => '自動 · 対応端末ではリアルタイムぼかし、それ以外は軽量モード';
+
+  @override
+  String get glassControlsLite => '軽量（疑似ガラス） · ぼかしなしのスモークガラスと周辺減光';
+
+  @override
+  String get glassControlsLiveBlur => 'リアルタイムぼかし · 操作ボタンの表示中に適用、非対応端末では軽量モード';
+
+  @override
   String get seekbarStyle => 'シークバーのスタイル';
 
   @override

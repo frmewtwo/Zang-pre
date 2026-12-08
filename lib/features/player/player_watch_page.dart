@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import '../../core/playback/playback_prefs.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/frosted_surface.dart';
@@ -16,6 +17,7 @@ import '../detail/episode_filter.dart';
 import '../../l10n/l10n.dart';
 import 'episode_player_route.dart';
 import 'in_app_mini_player.dart';
+import 'player_glass_controls.dart';
 import 'seek_preview.dart';
 import 'watch_page_info.dart';
 import 'watch_page_motion.dart';
@@ -43,6 +45,7 @@ class PlayerWatchPage extends StatefulWidget {
     this.ambientFrameStream,
     this.ambientEnabled = true,
     this.wavySeekbar = true,
+    this.glassStyle = PlayerGlassStyle.off,
     required this.positionStream,
     this.bufferStream,
     required this.durationStream,
@@ -122,6 +125,7 @@ class PlayerWatchPage extends StatefulWidget {
   /// the "Ambient player screen" setting.
   final bool ambientEnabled;
   final bool wavySeekbar;
+  final PlayerGlassStyle glassStyle;
   final Stream<Duration> positionStream;
   final Stream<Duration>? bufferStream;
   final Stream<Duration?> durationStream;
@@ -1031,21 +1035,19 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               Positioned(
                 top: 6,
                 left: 6,
-                child: AnimatedOpacity(
-                  opacity: _controlsVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: IgnorePointer(
-                    ignoring: !_controlsVisible,
-                    child: WatchPlayerButton(
-                      key: const ValueKey('watch-back'),
-                      icon: Icons.arrow_back_ios_new_rounded,
-                      label: context.l10n.back,
-                      size: 32,
-                      iconSize: 18,
-                      onTap: widget.onMinimize != null
-                          ? _minimizeByTap
-                          : widget.onBack,
-                    ),
+                child: PlayerGlassControls(
+                  style: widget.glassStyle,
+                  visible: _controlsVisible,
+                  classicDuration: const Duration(milliseconds: 200),
+                  child: WatchPlayerButton(
+                    key: const ValueKey('watch-back'),
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    label: context.l10n.back,
+                    size: widget.glassStyle == PlayerGlassStyle.off ? 32 : 40,
+                    iconSize: 18,
+                    onTap: widget.onMinimize != null
+                        ? _minimizeByTap
+                        : widget.onBack,
                   ),
                 ),
               ),
@@ -1057,70 +1059,72 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                   builder: (context, snapshot) {
                     if (!_frameUp) return const SizedBox.shrink();
                     final busy = widget.loading || snapshot.data == true;
-                    return AnimatedOpacity(
-                      opacity: _controlsVisible || busy ? 1 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: IgnorePointer(
-                        ignoring: !_controlsVisible && !busy,
-                        child: Align(
-                          alignment: const Alignment(0, 0.5),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Visibility(
-                                visible: _controlsVisible,
-                                maintainState: true,
-                                maintainAnimation: true,
-                                maintainSize: true,
-                                child: WatchPlayerButton(
-                                  icon: Icons.skip_previous_rounded,
-                                  label: context.l10n.previousEpisode,
-                                  size: 44,
-                                  iconSize: 24,
-                                  onTap: widget.hasPrevious
-                                      ? widget.onPrevious
-                                      : null,
-                                ),
+                    return PlayerGlassControls(
+                      style:
+                          !_controlsVisible &&
+                              widget.glassStyle == PlayerGlassStyle.liveBlur
+                          ? PlayerGlassStyle.lite
+                          : widget.glassStyle,
+                      visible: _controlsVisible || busy,
+                      classicDuration: const Duration(milliseconds: 200),
+                      child: Align(
+                        alignment: const Alignment(0, 0.5),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Visibility(
+                              visible: _controlsVisible,
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
+                              child: WatchPlayerButton(
+                                icon: Icons.skip_previous_rounded,
+                                label: context.l10n.previousEpisode,
+                                size: 44,
+                                iconSize: 24,
+                                onTap: widget.hasPrevious
+                                    ? widget.onPrevious
+                                    : null,
                               ),
-                              const SizedBox(width: 16),
-                              WatchPlayerButton(
-                                key: const ValueKey('watch-play'),
-                                icon: _playing
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                label: busy
-                                    ? context.l10n.loading
-                                    : (_playing
-                                          ? context.l10n.pause
-                                          : context.l10n.play),
-                                size: 56,
-                                iconSize: 32,
-                                busy: busy,
-                                onTap: busy
-                                    ? null
-                                    : () {
-                                        widget.onTogglePlay();
-                                        _armHide();
-                                      },
+                            ),
+                            const SizedBox(width: 16),
+                            WatchPlayerButton(
+                              key: const ValueKey('watch-play'),
+                              icon: _playing
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              label: busy
+                                  ? context.l10n.loading
+                                  : (_playing
+                                        ? context.l10n.pause
+                                        : context.l10n.play),
+                              size: 56,
+                              iconSize: 32,
+                              busy: busy,
+                              onTap: busy
+                                  ? null
+                                  : () {
+                                      widget.onTogglePlay();
+                                      _armHide();
+                                    },
+                            ),
+                            const SizedBox(width: 16),
+                            Visibility(
+                              visible: _controlsVisible,
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
+                              child: WatchPlayerButton(
+                                icon: Icons.skip_next_rounded,
+                                label: context.l10n.nextEpisode,
+                                size: 44,
+                                iconSize: 24,
+                                onTap: widget.nextTitle != null
+                                    ? widget.onNext
+                                    : null,
                               ),
-                              const SizedBox(width: 16),
-                              Visibility(
-                                visible: _controlsVisible,
-                                maintainState: true,
-                                maintainAnimation: true,
-                                maintainSize: true,
-                                child: WatchPlayerButton(
-                                  icon: Icons.skip_next_rounded,
-                                  label: context.l10n.nextEpisode,
-                                  size: 44,
-                                  iconSize: 24,
-                                  onTap: widget.nextTitle != null
-                                      ? widget.onNext
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -1221,9 +1225,8 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 stream: widget.bufferStream,
                                 initialData: Duration.zero,
                                 builder: (context, bufSnap) {
-                                  final bufMs =
-                                      (bufSnap.data ?? Duration.zero)
-                                          .inMilliseconds;
+                                  final bufMs = (bufSnap.data ?? Duration.zero)
+                                      .inMilliseconds;
                                   final bufferedFrac = total.inMilliseconds > 0
                                       ? (bufMs / total.inMilliseconds).clamp(
                                           0.0,
@@ -1261,10 +1264,9 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                     thumbShape: const RoundSliderThumbShape(
                                       enabledThumbRadius: 5,
                                     ),
-                                    overlayShape:
-                                        const RoundSliderOverlayShape(
-                                          overlayRadius: 10,
-                                        ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 10,
+                                    ),
                                     trackHeight: 3,
                                     trackShape:
                                         const RectangularSliderTrackShape(),
@@ -1283,9 +1285,8 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                               Positioned(
                                 left:
                                     ((value / maxMs) *
-                                                (MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width -
+                                                (MediaQuery.sizeOf(context)
+                                                        .width -
                                                     32) -
                                             84)
                                         .clamp(
@@ -2239,32 +2240,37 @@ class WatchPlayerButton extends StatelessWidget {
             child: SizedBox.square(
               dimension: size < 48 ? 48 : size,
               child: Center(
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
-                    ),
-                  ),
-                  child: Center(
-                    child: busy
-                        ? const SizedBox.square(
-                            dimension: 24,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
+                child: PlayerGlassControls.surface(
+                  circle: true,
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: PlayerGlassControls.enabled(context)
+                        ? null
+                        : BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
                             ),
-                          )
-                        : Icon(
-                            icon,
-                            size: iconSize,
-                            color: onTap != null
-                                ? Colors.white
-                                : Colors.white30,
                           ),
+                    child: Center(
+                      child: busy
+                          ? const SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                          : Icon(
+                              icon,
+                              size: iconSize,
+                              color: onTap != null
+                                  ? Colors.white
+                                  : Colors.white30,
+                            ),
+                    ),
                   ),
                 ),
               ),

@@ -6189,6 +6189,24 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Controlli in vetro';
+
+  @override
+  String get glassControlsOff => 'Disattivato · Controlli classici';
+
+  @override
+  String get glassControlsAuto =>
+      'Automatico · Sfocatura in tempo reale sui dispositivi compatibili, modalità leggera sugli altri';
+
+  @override
+  String get glassControlsLite =>
+      'Leggero (vetro simulato) · Vetro fumé e vignettatura senza sfocatura';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Sfocatura in tempo reale · Dietro i controlli visibili, con modalità leggera di riserva';
+
+  @override
   String get seekbarStyle => 'Stile barra di avanzamento';
 
   @override

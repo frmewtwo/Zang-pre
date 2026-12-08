@@ -70,6 +70,29 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     }
   }
 
+  String _glassStyleLabel(PlayerGlassStyle style, AppLocalizations l10n) =>
+      switch (style) {
+        PlayerGlassStyle.off => l10n.glassControlsOff,
+        PlayerGlassStyle.auto => l10n.glassControlsAuto,
+        PlayerGlassStyle.lite => l10n.glassControlsLite,
+        PlayerGlassStyle.liveBlur => l10n.glassControlsLiveBlur,
+      };
+
+  Future<void> _pickGlassStyle() async {
+    final l10n = context.l10n;
+    final picked = await _pick<PlayerGlassStyle>(
+      title: l10n.glassControls,
+      options: [
+        for (final style in PlayerGlassStyle.values)
+          (style, _glassStyleLabel(style, l10n)),
+      ],
+      current: _prefs.playerGlassStyle,
+    );
+    if (picked == null) return;
+    await _prefs.setPlayerGlassStyle(picked);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pickShaderStyle() async {
     final l10n = context.l10n;
     final picked = await _pick<String>(
@@ -1184,6 +1207,15 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                     if (mounted) setState(() {});
                   },
                 ),
+              SettingsTile(
+                icon: Icons.blur_on_rounded,
+                title: context.l10n.glassControls,
+                subtitle: _glassStyleLabel(
+                  _prefs.playerGlassStyle,
+                  context.l10n,
+                ),
+                onTap: _pickGlassStyle,
+              ),
               if (!sl<AppMode>().isTv)
                 SeekbarStylePicker(
                   title: context.l10n.seekbarStyle,

@@ -6150,6 +6150,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Glass Controls';
+
+  @override
+  String get glassControlsOff => 'Off · Classic controls';
+
+  @override
+  String get glassControlsAuto =>
+      'Auto · Live blur on capable devices, Lite elsewhere';
+
+  @override
+  String get glassControlsLite =>
+      'Lite (Fake Glass) · Smoked glass and vignette without blur';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Live Blur · Blurs behind visible controls, with Lite fallback';
+
+  @override
   String get seekbarStyle => 'Seekbar style';
 
   @override

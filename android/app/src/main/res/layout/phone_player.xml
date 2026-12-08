@@ -69,6 +69,7 @@
                 android:tint="@color/phone_player_on_surface" />
 
             <LinearLayout
+                android:id="@+id/player_title_block"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"

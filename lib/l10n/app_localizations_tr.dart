@@ -6171,6 +6171,24 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get glassControls => 'Cam Denetimler';
+
+  @override
+  String get glassControlsOff => 'Kapalı · Klasik denetimler';
+
+  @override
+  String get glassControlsAuto =>
+      'Otomatik · Uygun cihazlarda canlı bulanıklık, diğerlerinde Hafif mod';
+
+  @override
+  String get glassControlsLite =>
+      'Hafif (sahte cam) · Bulanıklık olmadan füme cam ve vinyet';
+
+  @override
+  String get glassControlsLiveBlur =>
+      'Canlı Bulanıklık · Görünür denetimlerin arkasında, desteklenmiyorsa Hafif mod';
+
+  @override
   String get seekbarStyle => 'Arama çubuğu stili';
 
   @override

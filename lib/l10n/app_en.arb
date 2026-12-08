@@ -3414,6 +3414,11 @@
 			}
 		}
 	},
+	"glassControls": "Glass Controls",
+	"glassControlsOff": "Off · Classic controls",
+	"glassControlsAuto": "Auto · Live blur on capable devices, Lite elsewhere",
+	"glassControlsLite": "Lite (Fake Glass) · Smoked glass and vignette without blur",
+	"glassControlsLiveBlur": "Live Blur · Blurs behind visible controls, with Lite fallback",
 	"seekbarStyle": "Seekbar style",
 	"seekbarStyleWavy": "Wavy",
 	"seekbarStyleNormal": "Normal"

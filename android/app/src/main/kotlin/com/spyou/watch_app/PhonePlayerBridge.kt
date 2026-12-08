@@ -477,6 +477,10 @@ object PhonePlayerBridge {
                 call.argument<String>("playerOrientation") ?: "landscape",
             )
             i.putExtra(
+                PhonePlayerIntent.EXTRA_GLASS_STYLE,
+                call.argument<String>("glassStyle") ?: "off",
+            )
+            i.putExtra(
                 PhonePlayerIntent.EXTRA_SEEKBAR_STYLE,
                 call.argument<String>("seekbarStyle") ?: "wavy",
             )

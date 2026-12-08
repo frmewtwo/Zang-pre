@@ -16,6 +16,7 @@ class _ControlsOverlay extends StatelessWidget {
     required this.onSources,
     required this.onLock,
     required this.onRotate,
+    this.onExitFullscreen,
     required this.portraitMode,
     required this.onSettings,
     required this.barConfig,
@@ -61,6 +62,7 @@ class _ControlsOverlay extends StatelessWidget {
   final VoidCallback onLock;
   final VoidCallback
   onRotate; // flip between locked landscape and locked portrait
+  final VoidCallback? onExitFullscreen;
   final bool portraitMode; // true while watching upright
   final VoidCallback onSettings;
 
@@ -100,8 +102,15 @@ class _ControlsOverlay extends StatelessWidget {
   /// Overflow sheet that slides up from the bottom (like the Android player's) —
   /// holds the occasional actions so the control bars stay clean.
   void _showMore(BuildContext context) {
+    final glass = PlayerGlassControls.enabled(context);
+    final right = _rightActions(glass);
+    bool inDock(String id) =>
+        barConfig.top.contains(id) ||
+        barConfig.left.contains(id) ||
+        right.contains(id);
     showPlayerMorePanel(
       context: context,
+      blur: !glass,
       onInteract: onInteract,
       decoderLabel: decoderLabel,
       enhanceActive: enhanceActive,
@@ -111,7 +120,9 @@ class _ControlsOverlay extends StatelessWidget {
       onScreenshot: onScreenshot,
       sleepActive: sleepActive,
       onSleep: onSleep,
-      onPip: onPip,
+      onPip: glass && inDock('pip') ? null : onPip,
+      onEpisodes: glass && !inDock('episodes') ? onEpisodes : null,
+      onFit: glass && !inDock('fit') ? onZoom : null,
       onMinimize: onMinimize,
       onSwitchPlayer: onSwitchPlayer,
       ambientActive: ambientActive,
@@ -139,7 +150,10 @@ class _ControlsOverlay extends StatelessWidget {
     required bool ambientActive,
     required VoidCallback onAmbientToggle,
     bool animatePortraitEntrance = false,
+    bool blur = true,
     VoidCallback? onFullscreen,
+    VoidCallback? onEpisodes,
+    VoidCallback? onFit,
   }) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     onInteract();
@@ -161,7 +175,7 @@ class _ControlsOverlay extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: FrostedSurface(
-              blur: true,
+              blur: blur,
               opacity: 0.88,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(20),
@@ -212,6 +226,24 @@ class _ControlsOverlay extends StatelessWidget {
                                     onTap: () {
                                       Navigator.pop(ctx);
                                       onFullscreen();
+                                    },
+                                  ),
+                                if (onEpisodes != null)
+                                  _MoreRow(
+                                    icon: Icons.video_library_outlined,
+                                    label: ctx.l10n.episodes,
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      onEpisodes();
+                                    },
+                                  ),
+                                if (onFit != null)
+                                  _MoreRow(
+                                    icon: Icons.aspect_ratio_rounded,
+                                    label: ctx.l10n.fit,
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      onFit();
                                     },
                                   ),
                                 _MoreRow(
@@ -326,6 +358,18 @@ class _ControlsOverlay extends StatelessWidget {
   /// doesn't also get drawn by one of the player's own conditional buttons.
   bool _placedAnywhere(String id) => barConfig.slotOf(id) != ControlSlot.hidden;
 
+  List<String> _rightActions(bool glass) {
+    if (!glass ||
+        !listEquals(barConfig.right, PlayerControlsConfig.defaultRight)) {
+      return barConfig.right;
+    }
+    return [
+      if (!_placedAnywhere('pip')) 'pip',
+      'rotate',
+      onExitFullscreen == null ? 'fit' : 'exitFullscreen',
+    ];
+  }
+
   /// Top-bar versions of the arrangeable controls. Plain [IconButton]s rather
   /// than the bottom bar's chips, so anything moved up here matches the row
   /// it lands in instead of importing the bottom bar's look.
@@ -418,6 +462,12 @@ class _ControlsOverlay extends StatelessWidget {
           portraitMode ? 'Landscape' : 'Portrait',
           onRotate,
         );
+      case 'exitFullscreen':
+        return (
+          Icons.fullscreen_exit_rounded,
+          context.l10n.openingLayoutWatchPage,
+          onExitFullscreen!,
+        );
       case 'decoder':
         return (Icons.memory_rounded, 'Decoder · $decoderLabel', onDecoder);
       case 'enhance':
@@ -467,6 +517,9 @@ class _ControlsOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = PlayerGlassControls.enabled(context);
+    final rightLayout = _rightActions(glass);
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final c = controller;
     final ep = c.currentEpisode;
     final epNum = ep.number?.toInt() ?? state.currentIndex + 1;
@@ -508,6 +561,46 @@ class _ControlsOverlay extends StatelessWidget {
     // Movies and one-off items have nowhere to step, so they get a lone play
     // button rather than two arrows that can never do anything.
     final multiEpisode = c.episodes.length > 1;
+
+    final topActions = <Widget>[
+      // Whatever the user put up here, in their order. Cast and
+      // the ⓘ stats toggle live here by default; anything else in
+      // the registry can be moved up in Settings.
+      ..._topButtons(context, barConfig.top),
+      // Sleep timer armed — a visible accent moon; tap to adjust or
+      // cancel. Only shown while a timer / end-of-episode is set,
+      // and only when Sleep isn't already placed somewhere, or an
+      // armed timer would show two of the same button.
+      if (sleepActive && !_placedAnywhere('sleep'))
+        IconButton(
+          icon: Icon(Icons.bedtime_rounded, color: AppColors.accent),
+          tooltip: context.l10n.sleepTimerOn,
+          onPressed: onSleep,
+        ),
+      // Episodes and ⋮ More live in the bottom bar now — a second
+      // copy up here just split the same action across two places.
+      // Lock stays: it's the one control you want reachable without
+      // looking down at the bar you're about to hide.
+      IconButton(
+        icon: const Icon(Icons.lock_open_rounded, color: Colors.white),
+        tooltip: context.l10n.lockControls,
+        onPressed: onLock,
+      ),
+      IconButton(
+        icon: const Icon(Icons.settings_rounded, color: Colors.white),
+        tooltip: context.l10n.settingsTooltip,
+        onPressed: onSettings,
+      ),
+      if (onChat != null)
+        IconButton(
+          icon: const Icon(
+            Icons.chat_bubble_outline_rounded,
+            color: Colors.white,
+          ),
+          tooltip: context.l10n.chat,
+          onPressed: onChat,
+        ),
+    ];
 
     return Stack(
       fit: StackFit.expand,
@@ -573,17 +666,37 @@ class _ControlsOverlay extends StatelessWidget {
               // 40px button out to the 48px minimum touch target). 32 + 12 puts
               // the back arrow on 44 — the exact line the bottom capsules start
               // at. Writing 44 here would land it at 56 and overshoot inward.
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
+              padding: EdgeInsets.symmetric(
+                horizontal: glass ? 16 : 32,
+                vertical: glass ? 8 : 4,
+              ),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
+                  if (glass)
+                    PlayerGlassControls.surface(
+                      circle: true,
+                      child: SizedBox.square(
+                        dimension: 44,
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Colors.white,
+                          ),
+                          tooltip: context.l10n.back,
+                          onPressed: onBack,
+                        ),
+                      ),
+                    )
+                  else
+                    IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                      tooltip: context.l10n.back,
+                      onPressed: onBack,
                     ),
-                    tooltip: context.l10n.back,
-                    onPressed: onBack,
-                  ),
+                  if (glass) const SizedBox(width: 8),
                   // Text hit-tests as opaque (RenderParagraph.hitTestSelf is
                   // true), so the title used to eat taps aimed at the video —
                   // a wide dead strip across the top where tapping did nothing.
@@ -646,52 +759,26 @@ class _ControlsOverlay extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Whatever the user put up here, in their order. Cast and
-                  // the ⓘ stats toggle live here by default; anything else in
-                  // the registry can be moved up in Settings.
-                  ..._topButtons(context, barConfig.top),
-                  // Sleep timer armed — a visible accent moon; tap to adjust or
-                  // cancel. Only shown while a timer / end-of-episode is set,
-                  // and only when Sleep isn't already placed somewhere, or an
-                  // armed timer would show two of the same button.
-                  if (sleepActive && !_placedAnywhere('sleep'))
-                    IconButton(
-                      icon: Icon(
-                        Icons.bedtime_rounded,
-                        color: AppColors.accent,
+                  if (glass)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: (screenWidth - 104)
+                            .clamp(0.0, screenWidth * 0.65)
+                            .toDouble(),
                       ),
-                      tooltip: context.l10n.sleepTimerOn,
-                      onPressed: onSleep,
-                    ),
-                  // Episodes and ⋮ More live in the bottom bar now — a second
-                  // copy up here just split the same action across two places.
-                  // Lock stays: it's the one control you want reachable without
-                  // looking down at the bar you're about to hide.
-                  IconButton(
-                    icon: const Icon(
-                      Icons.lock_open_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: context.l10n.lockControls,
-                    onPressed: onLock,
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.settings_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: context.l10n.settingsTooltip,
-                    onPressed: onSettings,
-                  ),
-                  if (onChat != null)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        color: Colors.white,
+                      child: PlayerGlassControls.surface(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: topActions,
+                          ),
+                        ),
                       ),
-                      tooltip: context.l10n.chat,
-                      onPressed: onChat,
-                    ),
+                    )
+                  else
+                    ...topActions,
                 ],
               ),
             ),
@@ -803,7 +890,12 @@ class _ControlsOverlay extends StatelessWidget {
                 // One margin for the whole block — timestamp, progress bar and
                 // both button groups share it, so every edge lines up. Kept wide
                 // so the controls sit clear of the screen edges.
-                padding: const EdgeInsets.fromLTRB(44, 0, 44, 14),
+                padding: EdgeInsets.fromLTRB(
+                  glass ? 16 : 44,
+                  0,
+                  glass ? 16 : 44,
+                  14,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -821,6 +913,7 @@ class _ControlsOverlay extends StatelessWidget {
                           duration: d > Duration.zero ? d : duration,
                           onInteract: onInteract,
                           hudVisible: visible,
+                          cleanTimestamp: glass,
                           // MegaSkip — manual jump-forward, riding the timestamp's
                           // line rather than a row of its own above it.
                           trailing: megaSkipEnabled
@@ -846,7 +939,7 @@ class _ControlsOverlay extends StatelessWidget {
                         // screen existed — so nobody's bar moves unless they
                         // move it.
                         final left = _barButtons(context, barConfig.left);
-                        final right = _barButtons(context, barConfig.right);
+                        final right = _barButtons(context, rightLayout);
                         // Buttons are a uniform 48 (12 padding + 24 icon + 12)
                         // and each group adds 8 of its own, so the width the bar
                         // wants is arithmetic rather than something to measure.
@@ -857,7 +950,11 @@ class _ControlsOverlay extends StatelessWidget {
                         final wanted =
                             groupWidth(left.length) + groupWidth(right.length);
 
-                        if (wanted <= constraints.maxWidth) {
+                        if (wanted +
+                                (glass && left.isNotEmpty && right.isNotEmpty
+                                    ? 8
+                                    : 0) <=
+                            constraints.maxWidth) {
                           return Row(
                             children: [
                               if (left.isNotEmpty) _BarGroup(children: left),

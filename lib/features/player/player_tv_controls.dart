@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/playback/playback_prefs.dart';
 import '../../l10n/l10n.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/tv/tv_focusable.dart';
 import '../../core/tv/tv_keys.dart';
+import 'player_glass_controls.dart';
 
 /// TV D-pad controls overlay for the video player.
 ///
@@ -25,6 +27,7 @@ import '../../core/tv/tv_keys.dart';
 class PlayerTvControls extends StatefulWidget {
   const PlayerTvControls({
     super.key,
+    this.liteGlass = false,
     required this.onTogglePlay,
     required this.onSeekBy,
     required this.onSpeed,
@@ -37,7 +40,8 @@ class PlayerTvControls extends StatefulWidget {
     this.onNext,
     this.onInfo,
     this.showInfo = false,
-    this.infoOpen = false,    required this.playingStream,
+    this.infoOpen = false,
+    required this.playingStream,
     required this.initialPlaying,
     required this.barVisible,
     required this.onBarChange,
@@ -47,6 +51,8 @@ class PlayerTvControls extends StatefulWidget {
     required this.initialDuration,
     required this.skipInfoFor,
   });
+
+  final bool liteGlass;
 
   /// Calls [PlayerCubit.togglePlay].
   final VoidCallback onTogglePlay;
@@ -297,8 +303,7 @@ class _PlayerTvControlsState extends State<PlayerTvControls> {
     final buttons = <(IconData, String, VoidCallback)>[
       (Icons.speed, 'Speed', widget.onSpeed),
       (Icons.subtitles_rounded, 'Audio & subs', widget.onAudioSubs),
-      if (widget.showQuality)
-        (Icons.high_quality, 'Quality', widget.onQuality),
+      if (widget.showQuality) (Icons.high_quality, 'Quality', widget.onQuality),
       (Icons.video_settings, 'Sources', widget.onSources),
       (Icons.aspect_ratio_rounded, 'Fit', widget.onFit),
       if (widget.onNext != null) (Icons.skip_next, 'Next', widget.onNext!),
@@ -319,96 +324,98 @@ class _PlayerTvControlsState extends State<PlayerTvControls> {
           fit: StackFit.expand,
           children: [
             // ── Bottom control bar ─────────────────────────────────────────
-            AnimatedOpacity(
-              opacity: widget.barVisible ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 220),
-              child: IgnorePointer(
-                ignoring: !widget.barVisible,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: FocusScope(
-                    node: _barScope,
-                    child: SafeArea(
-                      top: false,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [Color(0xE6000000), Color(0x00000000)],
-                          ),
+            PlayerGlassControls(
+              style: widget.liteGlass
+                  ? PlayerGlassStyle.lite
+                  : PlayerGlassStyle.off,
+              visible: widget.barVisible,
+              classicDuration: const Duration(milliseconds: 220),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: FocusScope(
+                  node: _barScope,
+                  child: SafeArea(
+                    top: false,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Color(0xE6000000), Color(0x00000000)],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // ── Seek bar (position / progress / duration) ──
-                              StreamBuilder<Duration>(
-                                stream: widget.durationStream,
-                                initialData: widget.initialDuration,
-                                builder: (context, durSnap) {
-                                  final dur = durSnap.data ?? Duration.zero;
-                                  return StreamBuilder<Duration>(
-                                    stream: _sampledPosition,
-                                    initialData: widget.initialPosition,
-                                    builder: (context, posSnap) {
-                                      final pos = posSnap.data ?? Duration.zero;
-                                      final progress = dur.inMilliseconds > 0
-                                          ? (pos.inMilliseconds /
-                                                    dur.inMilliseconds)
-                                                .clamp(0.0, 1.0)
-                                          : 0.0;
-                                      return Row(
-                                        children: [
-                                          Text(
-                                            _fmtDur(pos),
-                                            style: AppText.caption.copyWith(
-                                              color: Colors.white70,
-                                            ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // ── Seek bar (position / progress / duration) ──
+                            StreamBuilder<Duration>(
+                              stream: widget.durationStream,
+                              initialData: widget.initialDuration,
+                              builder: (context, durSnap) {
+                                final dur = durSnap.data ?? Duration.zero;
+                                return StreamBuilder<Duration>(
+                                  stream: _sampledPosition,
+                                  initialData: widget.initialPosition,
+                                  builder: (context, posSnap) {
+                                    final pos = posSnap.data ?? Duration.zero;
+                                    final progress = dur.inMilliseconds > 0
+                                        ? (pos.inMilliseconds /
+                                                  dur.inMilliseconds)
+                                              .clamp(0.0, 1.0)
+                                        : 0.0;
+                                    return Row(
+                                      children: [
+                                        Text(
+                                          _fmtDur(pos),
+                                          style: AppText.caption.copyWith(
+                                            color: Colors.white70,
                                           ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(2),
-                                              // Read-only label+value — NOT
-                                              // slider:true, so this stays a
-                                              // display node, not a focusable
-                                              // seek control.
-                                              child: Semantics(
-                                                label: context.l10n.seekBar,
-                                                value:
-                                                    '${_fmtDur(pos)} of ${_fmtDur(dur)}',
-                                                child: LinearProgressIndicator(
-                                                  value: progress,
-                                                  backgroundColor:
-                                                      Colors.white24,
-                                                  valueColor:
-                                                      AlwaysStoppedAnimation(
-                                                        AppColors.accent,
-                                                      ),
-                                                  minHeight: 4,
-                                                ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                            // Read-only label+value — NOT
+                                            // slider:true, so this stays a
+                                            // display node, not a focusable
+                                            // seek control.
+                                            child: Semantics(
+                                              label: context.l10n.seekBar,
+                                              value:
+                                                  '${_fmtDur(pos)} of ${_fmtDur(dur)}',
+                                              child: LinearProgressIndicator(
+                                                value: progress,
+                                                backgroundColor: Colors.white24,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation(
+                                                      AppColors.accent,
+                                                    ),
+                                                minHeight: 4,
                                               ),
                                             ),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            _fmtDur(dur),
-                                            style: AppText.caption.copyWith(
-                                              color: Colors.white70,
-                                            ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Text(
+                                          _fmtDur(dur),
+                                          style: AppText.caption.copyWith(
+                                            color: Colors.white70,
                                           ),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              // ── Button row ──────────────────────────────────
-                              Row(
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            // ── Button row ──────────────────────────────────
+                            PlayerGlassControls.surface(
+                              child: Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
@@ -449,8 +456,8 @@ class _PlayerTvControlsState extends State<PlayerTvControls> {
                                     ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
