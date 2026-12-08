@@ -5,6 +5,15 @@ import 'package:flutter/material.dart';
 
 import 'watch_page_info.dart';
 
+/// Sampling cadence for landscape ambient mode (~1.5s, auto-backing off on slow devices).
+const Duration kLandscapeAmbientInterval = Duration(milliseconds: 1500);
+
+/// Smooth cross-fade duration for landscape ambient color transitions.
+const Duration kLandscapeAmbientFadeDuration = Duration(milliseconds: 800);
+
+/// Deep cinema-black base color behind the soft wave-like radial glows.
+const Color kLandscapeAmbientBaseColor = Color(0xFF040406);
+
 /// Whether landscape fullscreen ambient glow should be visible and sampling.
 bool shouldShowLandscapeAmbient({
   required bool ambientEnabled,
@@ -49,10 +58,11 @@ class _EllipticalGradientTransform extends GradientTransform {
   }
 }
 
-/// Full-bleed Instagram-style multi-zone ambient glow rendered behind the video
-/// in landscape fullscreen. Anchors four overlapping wide elliptical glows along
-/// the left, right, top, and bottom video edges over a `#08080A` base wash,
-/// cross-fading smoothly without real-time blur passes.
+/// Soft wave-like multi-zone ambient glow rendered behind the video in
+/// landscape fullscreen. Anchors overlapping elliptical radial glows along the
+/// left, right, top, and bottom video edges peaking at ~49% alpha near the
+/// video border and feathering organically into `#040406`, cross-fading smoothly
+/// over 800ms with zero real-time blur passes.
 class LandscapeAmbientGlow extends StatefulWidget {
   const LandscapeAmbientGlow({
     super.key,
@@ -82,22 +92,33 @@ class LandscapeAmbientGlow extends StatefulWidget {
   State<LandscapeAmbientGlow> createState() => _LandscapeAmbientGlowState();
 }
 
-class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow> {
-  static const _baseBackground = Color(0xFF08080A);
-  static const _blackEdges = (
-    left: Colors.black,
-    right: Colors.black,
-    top: Colors.black,
-    bottom: Colors.black,
+class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
+    with SingleTickerProviderStateMixin {
+  static const AmbientEdgeColors _baseEdges = (
+    left: kLandscapeAmbientBaseColor,
+    right: kLandscapeAmbientBaseColor,
+    top: kLandscapeAmbientBaseColor,
+    bottom: kLandscapeAmbientBaseColor,
+  );
+
+  late final AnimationController _fadeController = AnimationController(
+    vsync: this,
+    duration: kLandscapeAmbientFadeDuration,
+  );
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _fadeController,
+    curve: Curves.easeInOut,
   );
 
   StreamSubscription<Uint8List?>? _sub;
-  late AmbientEdgeColors _colors = widget.initialColors ?? _blackEdges;
+  late AmbientEdgeColors _fromColors = widget.initialColors ?? _baseEdges;
+  late AmbientEdgeColors _toColors = widget.initialColors ?? _baseEdges;
   late int _rev = widget.initialColors != null ? 1 : 0;
 
   @override
   void initState() {
     super.initState();
+    if (_rev > 0) _fadeController.value = 1.0;
     if (widget.active) _subscribe();
   }
 
@@ -106,20 +127,24 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow> {
     super.didUpdateWidget(oldWidget);
     if (!widget.active) {
       _unsubscribe();
+      _fadeController.stop();
       return;
     }
     if (!oldWidget.active || widget.frameStream != oldWidget.frameStream) {
       _subscribe();
     }
     if (_rev == 0 && widget.initialColors != null) {
-      _colors = widget.initialColors!;
+      _fromColors = _baseEdges;
+      _toColors = widget.initialColors!;
       _rev = 1;
+      _fadeController.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
     _unsubscribe();
+    _fadeController.dispose();
     super.dispose();
   }
 
@@ -136,16 +161,35 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow> {
     _sub = null;
   }
 
+  AmbientEdgeColors _interpolatedColors() {
+    final t = _fade.value;
+    return (
+      left: Color.lerp(_fromColors.left, _toColors.left, t) ?? _toColors.left,
+      right:
+          Color.lerp(_fromColors.right, _toColors.right, t) ?? _toColors.right,
+      top: Color.lerp(_fromColors.top, _toColors.top, t) ?? _toColors.top,
+      bottom:
+          Color.lerp(_fromColors.bottom, _toColors.bottom, t) ??
+          _toColors.bottom,
+    );
+  }
+
   Future<void> _applyFrame(Uint8List bytes) async {
     final decode = widget.decodeColors ?? decodeAmbientEdgeGlowColor;
     final colors = await decode(bytes);
     if (!mounted || !widget.active || colors == null) return;
     if (ambientEdgeLuminance(colors) < 28 && _rev > 0) return;
+    final current = _rev == 0 ? _baseEdges : _interpolatedColors();
+    final target = _rev == 0
+        ? colors
+        : smoothAmbientEdgeColors(_toColors, colors);
     setState(() {
-      _colors = colors;
+      _fromColors = current;
+      _toColors = target;
       _rev++;
     });
-    widget.onColorsChanged?.call(colors);
+    _fadeController.forward(from: 0);
+    widget.onColorsChanged?.call(target);
   }
 
   Widget _edgeLayer({
@@ -164,9 +208,9 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow> {
             radius: 1.0,
             stops: const [0.0, 0.32, 0.68, 1.0],
             colors: [
-              color.withValues(alpha: 0.63),
-              color.withValues(alpha: 0.55),
-              color.withValues(alpha: 0.10),
+              color.withValues(alpha: 0.49),
+              color.withValues(alpha: 0.42),
+              color.withValues(alpha: 0.15),
               Colors.transparent,
             ],
             transform: _EllipticalGradientTransform(
@@ -189,61 +233,46 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow> {
           fit: BoxFit.fill,
           child: SizedBox.square(
             dimension: 256,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 1000),
-              switchInCurve: Curves.easeInOut,
-              switchOutCurve: Curves.easeInOut,
-              child: SizedBox.expand(
-                key: ValueKey<int>(_rev),
-                child: Stack(
+            child: AnimatedBuilder(
+              animation: _fade,
+              builder: (context, _) {
+                final c = _interpolatedColors();
+                return Stack(
                   key: const ValueKey('landscape-ambient-glow'),
                   fit: StackFit.expand,
                   children: [
-                    const ColoredBox(color: _baseBackground),
-                    DecoratedBox(
-                      key: const ValueKey('landscape-ambient-base-wash'),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            _colors.left.withValues(alpha: 0.15),
-                            _colors.right.withValues(alpha: 0.15),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const ColoredBox(color: kLandscapeAmbientBaseColor),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-left',
-                      color: _colors.left,
-                      center: const Alignment(-0.64, 0.0),
-                      scaleX: 0.27,
-                      scaleY: 0.92,
+                      color: c.left,
+                      center: const Alignment(-0.69, 0.0),
+                      scaleX: 0.205,
+                      scaleY: 0.64,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-right',
-                      color: _colors.right,
-                      center: const Alignment(0.64, 0.0),
-                      scaleX: 0.27,
-                      scaleY: 0.92,
+                      color: c.right,
+                      center: const Alignment(0.69, 0.0),
+                      scaleX: 0.205,
+                      scaleY: 0.64,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-top',
-                      color: _colors.top,
-                      center: const Alignment(0.0, -0.64),
-                      scaleX: 0.92,
-                      scaleY: 0.27,
+                      color: c.top,
+                      center: const Alignment(0.0, -0.69),
+                      scaleX: 0.64,
+                      scaleY: 0.205,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-bottom',
-                      color: _colors.bottom,
-                      center: const Alignment(0.0, 0.64),
-                      scaleX: 0.92,
-                      scaleY: 0.27,
+                      color: c.bottom,
+                      center: const Alignment(0.0, 0.69),
+                      scaleX: 0.64,
+                      scaleY: 0.205,
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),

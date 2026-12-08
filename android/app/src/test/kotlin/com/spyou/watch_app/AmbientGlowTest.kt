@@ -159,4 +159,42 @@ class AmbientGlowTest {
         assertEquals(0xFF000000.toInt(), empty.top)
         assertEquals(0xFF000000.toInt(), empty.bottom)
     }
+
+    @Test
+    fun `landscape sampling cadence, crop rect, and flicker smoothing behave as tuned`() {
+        assertEquals(800L, landscapeAmbientIntervalMs(isLowRamDevice = false))
+        assertEquals(2_000L, landscapeAmbientIntervalMs(isLowRamDevice = true))
+        assertEquals(650L, LANDSCAPE_AMBIENT_FADE_MS)
+        assertEquals(24, LANDSCAPE_SAMPLE_WIDTH)
+        assertEquals(14, LANDSCAPE_SAMPLE_HEIGHT)
+
+        // 24x14 frame with black pillarbox bars on cols 0..3 and 20..23;
+        // cropRect excludes those bars so left/right pick up the inner picture.
+        val pixels = IntArray(24 * 14) { 0xFF000000.toInt() }
+        for (y in 0 until 14) {
+            for (x in 4 until 20) {
+                pixels[y * 24 + x] = if (x < 12) 0xFFD03030.toInt() else 0xFF3030D0.toInt()
+            }
+        }
+        val cropped = ambientEdgeGlowColors(pixels, 24, 14, cropX = 4, cropY = 0, cropW = 16, cropH = 14)
+        assertTrue(((cropped.left shr 16) and 0xFF) > (cropped.left and 0xFF))
+        assertTrue((cropped.right and 0xFF) > ((cropped.right shr 16) and 0xFF))
+
+        val prev = AmbientEdgeColors(
+            left = 0xFF000000.toInt(),
+            right = 0xFF000000.toInt(),
+            top = 0xFF000000.toInt(),
+            bottom = 0xFF000000.toInt(),
+        )
+        val target = AmbientEdgeColors(
+            left = 0xFFFF0000.toInt(),
+            right = 0xFF00FF00.toInt(),
+            top = 0xFF0000FF.toInt(),
+            bottom = 0xFFFFFFFF.toInt(),
+        )
+        val smoothed = smoothAmbientEdgeColors(prev, target, factor = 0.5f)
+        assertEquals(128, (smoothed.left shr 16) and 0xFF)
+        assertEquals(128, (smoothed.right shr 8) and 0xFF)
+        assertEquals(128, smoothed.top and 0xFF)
+    }
 }

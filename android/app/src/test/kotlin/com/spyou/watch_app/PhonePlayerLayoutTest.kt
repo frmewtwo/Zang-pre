@@ -571,6 +571,35 @@ class PhonePlayerLayoutTest {
         bitmap.recycle()
     }
 
+    @Test
+    @Config(manifest = Config.NONE, sdk = [34], qualifiers = "land")
+    fun `landscape ambient uses 800ms cadence and triggers immediately on demand`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = Intent(context, PhonePlayerActivity::class.java)
+            .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
+            .putExtra(PhonePlayerIntent.EXTRA_AMBIENT_ENABLED, true)
+        val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent)
+            .create().start().resume()
+        val activity = controller.get()
+        val forceField = PhonePlayerActivity::class.java.getDeclaredField("forceNextAmbientSample")
+            .apply { isAccessible = true }
+
+        assertEquals(800L, activity.ambientIntervalMs())
+
+        forceField.setBoolean(activity, false)
+        activity.triggerAmbientSample(immediate = true)
+        assertTrue(forceField.getBoolean(activity))
+
+        // Deactivated in FILL mode: triggerAmbientSample does not arm a forced grab.
+        forceField.setBoolean(activity, false)
+        activity.findViewById<View>(R.id.quick_display).performClick()
+        assertFalse(activity.isLandscapeAmbientActive())
+        activity.triggerAmbientSample(immediate = true)
+        assertFalse(forceField.getBoolean(activity))
+
+        controller.pause().stop().destroy()
+    }
+
     private fun dp(activity: PhonePlayerActivity, value: Int): Int =
         (value * activity.resources.displayMetrics.density + 0.5f).toInt()
 

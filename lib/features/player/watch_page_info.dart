@@ -303,6 +303,21 @@ int ambientEdgeLuminance(AmbientEdgeColors c) =>
         ambientLuminance(c.bottom)) ~/
     4;
 
+/// Gently smooths rapid micro-flicker across landscape ambient updates.
+AmbientEdgeColors smoothAmbientEdgeColors(
+  AmbientEdgeColors previous,
+  AmbientEdgeColors target, {
+  double factor = 0.72,
+}) {
+  final t = factor.clamp(0.0, 1.0);
+  return (
+    left: Color.lerp(previous.left, target.left, t) ?? target.left,
+    right: Color.lerp(previous.right, target.right, t) ?? target.right,
+    top: Color.lerp(previous.top, target.top, t) ?? target.top,
+    bottom: Color.lerp(previous.bottom, target.bottom, t) ?? target.bottom,
+  );
+}
+
 Future<({ByteData data, int width, int height})?> _decodeAmbientRgba(
   Uint8List bytes,
 ) async {

@@ -887,6 +887,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// playing texture (a blurred backdrop needs no frame rate), only while
   /// the page is visible, never in background.
   Timer? _ambientTimer;
+  Timer? _ambientSeekDebounce;
   Duration? _ambientTimerInterval;
   final StreamController<Uint8List?> _ambientFrames =
       StreamController<Uint8List?>.broadcast();
@@ -894,6 +895,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Set once a glow color is up. A paused frame never changes, so there is
   /// nothing new to sample — sampling only runs while the picture moves.
   bool _ambientGlowReady = false;
+  bool _ambientForceSample = false;
+  bool _ambientSamplingInFlight = false;
 
   /// Permanent give-up kept killing the glow when the player was just slow
   /// to produce its first frame. Now misses only back the sampler off for
@@ -901,6 +904,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   int _ambientSkip = 0;
   int _ambientMisses = 0;
   int _ambientEp = -1;
+  int _ambientFirstFrameEp = -1;
 
   bool _isLandscape = false;
   bool _appResumed = true;
@@ -928,7 +932,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           _isLandscapeAmbientActive);
 
   Duration get _desiredAmbientInterval => _isLandscapeAmbientActive
-      ? const Duration(seconds: 3)
+      ? kLandscapeAmbientInterval
       : const Duration(seconds: 6);
 
   void _syncAmbientSampler() {
@@ -941,7 +945,22 @@ class _PlayerScreenState extends State<PlayerScreen>
         _ambientTimerInterval == interval) {
       return;
     }
+    if (_isLandscapeAmbientActive) _ambientForceSample = true;
     _startAmbientSampler();
+  }
+
+  void _triggerImmediateAmbientSample({bool force = true}) {
+    if (!mounted || !_shouldSampleAmbient) return;
+    if (force) _ambientForceSample = true;
+    unawaited(_sampleAmbientFrame());
+  }
+
+  void _triggerSeekAmbientSample() {
+    if (!mounted || !_shouldSampleAmbient) return;
+    _ambientSeekDebounce?.cancel();
+    _ambientSeekDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (mounted) _triggerImmediateAmbientSample();
+    });
   }
 
   @override
@@ -974,11 +993,13 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _stopAmbientSampler() {
     _ambientTimer?.cancel();
     _ambientTimer = null;
+    _ambientSeekDebounce?.cancel();
+    _ambientSeekDebounce = null;
     _ambientTimerInterval = null;
   }
 
   Future<void> _sampleAmbientFrame() async {
-    if (!mounted || !_shouldSampleAmbient) {
+    if (!mounted || !_shouldSampleAmbient || _ambientSamplingInFlight) {
       return;
     }
     if (_ambientEp != _c.state.currentIndex) {
@@ -986,20 +1007,23 @@ class _PlayerScreenState extends State<PlayerScreen>
       _ambientMisses = 0;
       _ambientSkip = 0;
     }
+    final forced = _ambientForceSample;
+    _ambientForceSample = false;
     // Paused with a glow up: the frame is frozen, sampling it again only
-    // burns battery for identical bytes.
-    if (!_c.player.state.playing && _ambientGlowReady) return;
-    if (_ambientSkip > 0) {
+    // burns battery for identical bytes (unless a seek/rotation just landed).
+    if (!_c.player.state.playing && _ambientGlowReady && !forced) return;
+    if (!forced && _ambientSkip > 0) {
       _ambientSkip--;
       return;
     }
-    if (_ambientMisses >= 3) {
+    if (!forced && _ambientMisses >= 3) {
       // No readable frame three times in a row — back off a minute and
       // try again instead of giving up for the whole episode.
       _ambientMisses = 0;
       _ambientSkip = 10;
       return;
     }
+    _ambientSamplingInFlight = true;
     final sw = Stopwatch()..start();
     try {
       final bytes = await _c.player.screenshot();
@@ -1013,7 +1037,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         );
         return;
       }
-      if (sw.elapsedMilliseconds > 800) _ambientSkip = 2;
+      if (_isLandscapeAmbientActive) {
+        if (sw.elapsedMilliseconds > 120) _ambientSkip = 1;
+      } else {
+        if (sw.elapsedMilliseconds > 800) _ambientSkip = 2;
+      }
       _ambientMisses = 0;
       _ambientGlowReady = true;
       if (!_ambientFrames.isClosed) _ambientFrames.add(bytes);
@@ -1021,6 +1049,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (!mounted) return;
       _ambientMisses++;
       AppLogger.instance.log('[watch-ambient] frame error: $e');
+    } finally {
+      _ambientSamplingInFlight = false;
     }
   }
 
@@ -2192,8 +2222,20 @@ class _PlayerScreenState extends State<PlayerScreen>
     // playing/buffering, released on pause. Set up here (not _initInApp) because
     // _c isn't built until this point.
     _playingSub = _c.player.stream.playing.listen((_) => _syncWakelock());
+    _c.onUserSeek = _triggerSeekAmbientSample;
+    unawaited(
+      _c.videoController.waitUntilFirstFrameRendered.then((_) {
+        if (mounted) _triggerImmediateAmbientSample();
+      }),
+    );
     _guideSub = _c.player.stream.width.listen((w) {
-      if ((w ?? 0) > 0) _maybeShowGuide();
+      if ((w ?? 0) > 0) {
+        _maybeShowGuide();
+        if (_ambientFirstFrameEp != _c.state.currentIndex) {
+          _ambientFirstFrameEp = _c.state.currentIndex;
+          _triggerImmediateAmbientSample();
+        }
+      }
     });
     _bufferingSub = _c.player.stream.buffering.listen((_) => _syncWakelock());
     _syncWakelock();
@@ -2446,6 +2488,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     WakelockPlus.disable();
     final routeLease = _routeTeardownLease;
     if (_ready) {
+      _c.onUserSeek = null;
       _c.close();
       unawaited(
         _c.nativeTeardown.whenComplete(() {
@@ -4075,7 +4118,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       onSelectSeason: (s) => setState(() => _watchSeason = s),
       serverName: _c.state.active?.label,
       onTogglePlay: _c.togglePlay,
-      onSeek: (d) => _c.player.seek(d),
+      onSeek: (d) {
+        _c.player.seek(d);
+        _triggerSeekAmbientSample();
+      },
       onSeekBy: _locked ? null : _c.seekBy,
       doubleTapSeconds: _seekSeconds,
       onHoldSpeedChanged: !_holdSpeedEnabled || _locked

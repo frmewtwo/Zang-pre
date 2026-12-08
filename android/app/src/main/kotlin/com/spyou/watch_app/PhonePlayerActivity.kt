@@ -873,7 +873,10 @@ class PhonePlayerActivity : Activity() {
                 (sb as? WavySeekBar)?.setScrubbing(false)
                 seekPreview.hide()
                 val d = player?.duration ?: 0L
-                if (d > 0) player?.seekTo(d * sb.progress / 1000)
+                if (d > 0) {
+                    player?.seekTo(d * sb.progress / 1000)
+                    triggerAmbientSample(immediate = true, delayMs = 120L)
+                }
                 bumpControls()
             }
         })
@@ -997,6 +1000,7 @@ class PhonePlayerActivity : Activity() {
                 )
                 hideLoading()
                 showParentalGuide()
+                triggerAmbientSample(immediate = true)
             }
 
             // Force cues onto the user's vertical Position (0=top … 100=bottom).
@@ -1044,6 +1048,11 @@ class PhonePlayerActivity : Activity() {
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 sendDiscordPresence()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    triggerAmbientSample(immediate = true, delayMs = 120L)
+                }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -2481,12 +2490,30 @@ class PhonePlayerActivity : Activity() {
     private var ambientReady = false
     private var isActivityResumed = false
     private var inPipMode = false
+    private var forceNextAmbientSample = false
+    private var ambientSampleBitmap: android.graphics.Bitmap? = null
+    private val ambientPixelBuffer = IntArray(LANDSCAPE_SAMPLE_WIDTH * LANDSCAPE_SAMPLE_HEIGHT)
+    private val isLowRamDevice: Boolean by lazy {
+        (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }
 
     private fun isPortraitWatchPage(): Boolean =
         resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT && watchPage
 
-    private fun ambientIntervalMs(): Long =
-        if (isLandscapeAmbientActive()) 3_000L else 6_000L
+    internal fun ambientIntervalMs(): Long =
+        if (isLandscapeAmbientActive()) landscapeAmbientIntervalMs(isLowRamDevice) else 6_000L
+
+    internal fun triggerAmbientSample(immediate: Boolean = false, delayMs: Long = 0L) {
+        if (!shouldRunAmbient()) return
+        if (immediate) forceNextAmbientSample = true
+        val h = ambientHandler ?: handler.also { ambientHandler = it }
+        h.removeCallbacks(ambientRunnable)
+        if (delayMs > 0L) {
+            h.postDelayed(ambientRunnable, delayMs)
+        } else {
+            h.post(ambientRunnable)
+        }
+    }
 
     internal fun isLandscapeAmbientActive(): Boolean =
         shouldRunLandscapeAmbient(
@@ -2541,7 +2568,10 @@ class PhonePlayerActivity : Activity() {
             root.background = drawable
             playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             playerView.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-            if (!wasLandscape) stopAmbient()
+            if (!wasLandscape) {
+                stopAmbient()
+                forceNextAmbientSample = true
+            }
             if (shouldRunAmbient()) startAmbient() else stopAmbient()
         } else {
             root.setBackgroundColor(getColor(R.color.phone_player_background))
@@ -2555,52 +2585,62 @@ class PhonePlayerActivity : Activity() {
         override fun run() {
             if (!shouldRunAmbient()) return
             val intervalMs = ambientIntervalMs()
+            val forced = forceNextAmbientSample
+            forceNextAmbientSample = false
             // A paused picture never changes — resampling it only burns
             // battery for identical colors (mpv's sampler does the same).
-            if (player?.isPlaying != true && ambientReady) {
+            if (player?.isPlaying != true && ambientReady && !forced) {
                 ambientHandler?.postDelayed(this, intervalMs)
                 return
             }
-            // A tiny grab is enough to average a color from — no need for a
-            // full-resolution frame just to collapse it to one swatch. The
-            // crop drops letterbox bars so the average is the picture, not
-            // the black around it (mpv screenshots the frame, not the view).
             val view = textureView()
             val vw = view?.width ?: 0
             val vh = view?.height ?: 0
-            val frame = if (view != null && vw > 0 && vh > 0) {
-                runCatching { view.getBitmap(32, (32 * vh / vw).coerceAtLeast(1)) }.getOrNull()
-            } else null
-            if (frame != null) {
-                // Letterbox bars only exist in FIT mode — in FILL/ZOOM the
-                // video already covers the view, so cropping as if there
-                // were bars would sample the wrong sub-rect.
+            if (view != null && vw > 0 && vh > 0) {
                 val vs = if (playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
                     player?.videoSize
                 } else null
-                val r = videoSampleRect(frame.width, frame.height, vs?.width ?: 0, vs?.height ?: 0)
-                val cropped = if (r[0] != 0 || r[1] != 0 || r[2] != frame.width || r[3] != frame.height) {
-                    runCatching { android.graphics.Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]) }.getOrNull()
-                } else null
-                val sample = cropped ?: frame
                 if (isPortraitWatchPage()) {
-                    val (top, bottom) = ambientGlowColor(sample)
-                    val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
-                        ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
-                    // A fully unreadable grab must not paint an existing glow away.
-                    if (lum >= 28 || !ambientReady) {
-                        ambientEdgeColors = AmbientEdgeColors(top, top, top, bottom)
-                        applyAmbientColors(top, bottom)
+                    val frame = runCatching {
+                        view.getBitmap(32, (32 * vh / vw).coerceAtLeast(1))
+                    }.getOrNull()
+                    if (frame != null) {
+                        val r = videoSampleRect(frame.width, frame.height, vs?.width ?: 0, vs?.height ?: 0)
+                        val cropped = if (r[0] != 0 || r[1] != 0 || r[2] != frame.width || r[3] != frame.height) {
+                            runCatching { android.graphics.Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]) }.getOrNull()
+                        } else null
+                        val (top, bottom) = ambientGlowColor(cropped ?: frame)
+                        cropped?.recycle()
+                        frame.recycle()
+                        val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
+                            ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
+                        if (lum >= 28 || !ambientReady) {
+                            ambientEdgeColors = AmbientEdgeColors(top, top, top, bottom)
+                            applyAmbientColors(top, bottom)
+                        }
                     }
                 } else if (isLandscapeAmbientActive()) {
-                    val edges = ambientEdgeGlowColor(sample)
-                    val lum = ambientEdgeLuminance(edges)
-                    if (lum >= 28 || !ambientReady) {
-                        applyLandscapeAmbientColors(edges)
+                    val sampleBmp = ambientSampleBitmap?.takeUnless { it.isRecycled }
+                        ?: android.graphics.Bitmap.createBitmap(
+                            LANDSCAPE_SAMPLE_WIDTH,
+                            LANDSCAPE_SAMPLE_HEIGHT,
+                            android.graphics.Bitmap.Config.ARGB_8888,
+                        ).also { ambientSampleBitmap = it }
+                    val grabbed = runCatching { view.getBitmap(sampleBmp) }.getOrNull()
+                    if (grabbed != null) {
+                        val r = videoSampleRect(grabbed.width, grabbed.height, vs?.width ?: 0, vs?.height ?: 0)
+                        val edges = ambientEdgeGlowColor(grabbed, ambientPixelBuffer, r)
+                        val lum = ambientEdgeLuminance(edges)
+                        if (lum >= 28 || !ambientReady) {
+                            val smoothed = if (ambientReady && !forced) {
+                                smoothAmbientEdgeColors(ambientEdgeColors, edges)
+                            } else {
+                                edges
+                            }
+                            applyLandscapeAmbientColors(smoothed)
+                        }
                     }
                 }
-                cropped?.recycle()
-                frame.recycle()
             }
             ambientHandler?.postDelayed(this, intervalMs)
         }
@@ -2707,7 +2747,7 @@ class PhonePlayerActivity : Activity() {
         val evaluator = android.animation.ArgbEvaluator()
         ambientAnimator?.cancel()
         ambientAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1_000L
+            duration = LANDSCAPE_AMBIENT_FADE_MS
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 val interpolated = AmbientEdgeColors(
@@ -5819,6 +5859,8 @@ class PhonePlayerActivity : Activity() {
         watchPanel?.close()
         isActivityResumed = false
         stopAmbient()
+        ambientSampleBitmap?.recycle()
+        ambientSampleBitmap = null
         landscapeAmbientDrawable = null
         PhonePlayerBridge.clearWatchData(sessionId)
         val finalPosition = player?.currentPosition ?: 0L
