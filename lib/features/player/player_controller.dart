@@ -407,6 +407,9 @@ class PlayerCubit extends Cubit<PlayerState> {
   /// broadcast. Null (and never set) outside a room — zero effect on normal use.
   void Function(String event, Duration pos)? onLocalPlayback;
 
+  /// Optional UI hook notified after [seekTo] or [seekBy] runs (e.g. instant ambient refresh).
+  VoidCallback? onUserSeek;
+
   /// The currently-playing category. Re-resolving sources rewrites the
   /// episode URL's `/sub/` ↔ `/dub/` segment to this. Persisted per-title.
   String _activeCategory;
@@ -1392,6 +1395,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     _pendingResume = Duration.zero; // user took control → drop the resume floor
     _markUserSeek(d);
     player.seek(d);
+    onUserSeek?.call();
     if (roomRole == RoomRole.host) onLocalPlayback?.call('seek', d);
   }
 
@@ -1406,6 +1410,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         : (dur > Duration.zero && target > dur ? dur : target);
     _markUserSeek(clamped);
     player.seek(clamped);
+    onUserSeek?.call();
     if (roomRole == RoomRole.host) onLocalPlayback?.call('seek', clamped);
   }
 

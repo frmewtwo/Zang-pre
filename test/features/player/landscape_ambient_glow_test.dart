@@ -48,10 +48,16 @@ void main() {
       expect(eval(fit: BoxFit.cover), isFalse);
       expect(eval(fit: BoxFit.fill), isFalse);
     });
+
+    test('uses 1500ms sampling cadence and 800ms crossfade tokens', () {
+      expect(kLandscapeAmbientInterval, const Duration(milliseconds: 1500));
+      expect(kLandscapeAmbientFadeDuration, const Duration(milliseconds: 800));
+      expect(kLandscapeAmbientBaseColor, const Color(0xFF040406));
+    });
   });
 
   group('LandscapeAmbientGlow widget', () {
-    testWidgets('renders full-bleed multi-zone glow on live frame and hides when deactivated', (
+    testWidgets('renders soft wave-like multi-zone glow and hides when deactivated', (
       tester,
     ) async {
       final frames = StreamController<Uint8List?>.broadcast();
@@ -88,6 +94,11 @@ void main() {
 
       final glowFinder = find.byKey(const ValueKey('landscape-ambient-glow'));
       expect(glowFinder, findsOneWidget);
+      // No flat full-width linear wash slab — pure overlapping wave radials.
+      expect(
+        find.byKey(const ValueKey('landscape-ambient-base-wash')),
+        findsNothing,
+      );
       for (final edgeKey in const [
         'landscape-ambient-left',
         'landscape-ambient-right',
@@ -96,18 +107,10 @@ void main() {
       ]) {
         final box = tester.widget<DecoratedBox>(find.byKey(ValueKey(edgeKey)));
         final gradient = (box.decoration as BoxDecoration).gradient! as RadialGradient;
-        expect(gradient.colors.first.a, closeTo(0.63, 0.02));
+        expect(gradient.colors.first.a, closeTo(0.49, 0.02));
+        expect(gradient.colors[1].a, closeTo(0.42, 0.02));
         expect(gradient.colors.last, Colors.transparent);
       }
-
-      final wash = tester.widget<DecoratedBox>(
-        find.byKey(const ValueKey('landscape-ambient-base-wash')),
-      );
-      final linear = (wash.decoration as BoxDecoration).gradient! as LinearGradient;
-      expect(linear.colors.first.a, closeTo(0.15, 0.02));
-
-      final switcher = tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher));
-      expect(switcher.duration, const Duration(milliseconds: 1000));
 
       // Toggling active off (ambientPlayer=false / cover / PiP / background) hides immediately.
       hostSetState(() => active = false);
@@ -126,7 +129,7 @@ void main() {
       await frames.close();
     });
 
-    testWidgets('paints distinct edge-matched left/right/top/bottom colors', (
+    testWidgets('paints distinct edge-matched left/right/top/bottom colors smoothly over 800ms', (
       tester,
     ) async {
       final frames = StreamController<Uint8List?>.broadcast();
@@ -158,7 +161,7 @@ void main() {
 
       frames.add(Uint8List.fromList([1, 2, 3, 4]));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(reported, expectedEdges);
 
@@ -168,6 +171,10 @@ void main() {
         return g.colors.first.withValues(alpha: 1.0);
       }
 
+      // Mid-800ms crossfade should be between base #040406 and target.
+      expect(edgeBaseColor('landscape-ambient-left').r, inInclusiveRange(0.15, 0.90));
+
+      await tester.pumpAndSettle();
       expect(edgeBaseColor('landscape-ambient-left'), expectedEdges.left);
       expect(edgeBaseColor('landscape-ambient-right'), expectedEdges.right);
       expect(edgeBaseColor('landscape-ambient-top'), expectedEdges.top);

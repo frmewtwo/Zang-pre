@@ -333,5 +333,25 @@ void main() {
       expect(empty.top, const Color(0xFF000000));
       expect(empty.bottom, const Color(0xFF000000));
     });
+
+    test('smoothAmbientEdgeColors blends gently toward target', () {
+      const prev = (
+        left: Color(0xFF000000),
+        right: Color(0xFF000000),
+        top: Color(0xFF000000),
+        bottom: Color(0xFF000000),
+      );
+      const target = (
+        left: Color(0xFFFF0000),
+        right: Color(0xFF00FF00),
+        top: Color(0xFF0000FF),
+        bottom: Color(0xFFFFFFFF),
+      );
+      final blended = smoothAmbientEdgeColors(prev, target, factor: 0.5);
+      expect(blended.left.r, closeTo(0.5, 0.02));
+      expect(blended.right.g, closeTo(0.5, 0.02));
+      expect(blended.top.b, closeTo(0.5, 0.02));
+      expect(blended.bottom.r, closeTo(0.5, 0.02));
+    });
   });
 }

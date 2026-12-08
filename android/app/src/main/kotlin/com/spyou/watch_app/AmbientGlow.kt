@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -14,6 +13,12 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import kotlin.math.roundToInt
 
+const val LANDSCAPE_AMBIENT_INTERVAL_MS = 800L
+const val LANDSCAPE_AMBIENT_LOW_RAM_INTERVAL_MS = 2_000L
+const val LANDSCAPE_AMBIENT_FADE_MS = 650L
+const val LANDSCAPE_SAMPLE_WIDTH = 24
+const val LANDSCAPE_SAMPLE_HEIGHT = 14
+
 /** Four edge-matched mood colors for full-bleed landscape ambient mode. */
 data class AmbientEdgeColors(
     val left: Int = Color.BLACK,
@@ -21,6 +26,10 @@ data class AmbientEdgeColors(
     val top: Int = Color.BLACK,
     val bottom: Int = Color.BLACK,
 )
+
+/** Sampling interval in landscape: 800ms on normal devices, 2000ms on low-RAM. */
+fun landscapeAmbientIntervalMs(isLowRamDevice: Boolean): Long =
+    if (isLowRamDevice) LANDSCAPE_AMBIENT_LOW_RAM_INTERVAL_MS else LANDSCAPE_AMBIENT_INTERVAL_MS
 
 private fun boostMoodColor(avgR: Int, avgG: Int, avgB: Int): Int {
     val l = (avgR + avgG + avgB) / 3
@@ -33,7 +42,7 @@ private fun boostMoodColor(avgR: Int, avgG: Int, avgB: Int): Int {
 
 private fun sampleRegionMoodColor(
     pixels: IntArray,
-    width: Int,
+    stride: Int,
     xStart: Int,
     xEnd: Int,
     yStart: Int,
@@ -44,7 +53,7 @@ private fun sampleRegionMoodColor(
     var b = 0L
     var n = 0L
     for (y in yStart until yEnd) {
-        val rowOffset = y * width
+        val rowOffset = y * stride
         for (x in xStart until xEnd) {
             val px = pixels[rowOffset + x]
             if (((px ushr 24) and 0xFF) < 128) continue
@@ -99,27 +108,83 @@ fun ambientGlowColors(pixels: IntArray): Pair<Int, Int> {
 
 /**
  * Samples the left, right, top, and bottom border strips from a single tiny
- * frame so landscape pillarbox and letterbox bars match the adjacent scene.
+ * bitmap (optionally reusing [pixelBuffer] and reading only [cropRect]) so
+ * landscape pillarbox and letterbox bars match the adjacent scene with zero
+ * per-tick allocations.
  */
-fun ambientEdgeGlowColor(bmp: Bitmap): AmbientEdgeColors {
+fun ambientEdgeGlowColor(
+    bmp: Bitmap,
+    pixelBuffer: IntArray? = null,
+    cropRect: IntArray? = null,
+): AmbientEdgeColors {
     if (bmp.width <= 0 || bmp.height <= 0) return AmbientEdgeColors()
-    val pixels = IntArray(bmp.width * bmp.height)
+    val needed = bmp.width * bmp.height
+    val pixels = if (pixelBuffer != null && pixelBuffer.size >= needed) {
+        pixelBuffer
+    } else {
+        IntArray(needed)
+    }
     bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-    return ambientEdgeGlowColors(pixels, bmp.width, bmp.height)
+    val cx = cropRect?.getOrNull(0) ?: 0
+    val cy = cropRect?.getOrNull(1) ?: 0
+    val cw = cropRect?.getOrNull(2) ?: bmp.width
+    val ch = cropRect?.getOrNull(3) ?: bmp.height
+    return ambientEdgeGlowColors(pixels, bmp.width, bmp.height, cx, cy, cw, ch)
 }
 
 /** Pure part of [ambientEdgeGlowColor], unit-testable without a Bitmap. */
-fun ambientEdgeGlowColors(pixels: IntArray, width: Int, height: Int): AmbientEdgeColors {
+fun ambientEdgeGlowColors(
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+    cropX: Int = 0,
+    cropY: Int = 0,
+    cropW: Int = width,
+    cropH: Int = height,
+): AmbientEdgeColors {
     if (width <= 0 || height <= 0 || pixels.size < width * height) {
         return AmbientEdgeColors()
     }
-    val stripW = (width * 0.28).roundToInt().coerceIn(1, width)
-    val stripH = (height * 0.28).roundToInt().coerceIn(1, height)
+    val x0 = cropX.coerceIn(0, width - 1)
+    val y0 = cropY.coerceIn(0, height - 1)
+    val x1 = (cropX + cropW).coerceIn(x0 + 1, width)
+    val y1 = (cropY + cropH).coerceIn(y0 + 1, height)
+    val rw = x1 - x0
+    val rh = y1 - y0
+    val stripW = (rw * 0.28).roundToInt().coerceIn(1, rw)
+    val stripH = (rh * 0.28).roundToInt().coerceIn(1, rh)
     return AmbientEdgeColors(
-        left = sampleRegionMoodColor(pixels, width, 0, stripW, 0, height),
-        right = sampleRegionMoodColor(pixels, width, width - stripW, width, 0, height),
-        top = sampleRegionMoodColor(pixels, width, 0, width, 0, stripH),
-        bottom = sampleRegionMoodColor(pixels, width, 0, width, height - stripH, height),
+        left = sampleRegionMoodColor(pixels, width, x0, x0 + stripW, y0, y1),
+        right = sampleRegionMoodColor(pixels, width, x1 - stripW, x1, y0, y1),
+        top = sampleRegionMoodColor(pixels, width, x0, x1, y0, y0 + stripH),
+        bottom = sampleRegionMoodColor(pixels, width, x0, x1, y1 - stripH, y1),
+    )
+}
+
+/** Gently smooths rapid micro-flicker across edge color updates. */
+fun smoothAmbientEdgeColors(
+    previous: AmbientEdgeColors,
+    target: AmbientEdgeColors,
+    factor: Float = 0.72f,
+): AmbientEdgeColors {
+    val t = factor.coerceIn(0f, 1f)
+    fun lerpChannel(from: Int, to: Int): Int {
+        val r0 = (from shr 16) and 0xFF
+        val g0 = (from shr 8) and 0xFF
+        val b0 = from and 0xFF
+        val r1 = (to shr 16) and 0xFF
+        val g1 = (to shr 8) and 0xFF
+        val b1 = to and 0xFF
+        val r = (r0 + (r1 - r0) * t).roundToInt().coerceIn(0, 255)
+        val g = (g0 + (g1 - g0) * t).roundToInt().coerceIn(0, 255)
+        val b = (b0 + (b1 - b0) * t).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return AmbientEdgeColors(
+        left = lerpChannel(previous.left, target.left),
+        right = lerpChannel(previous.right, target.right),
+        top = lerpChannel(previous.top, target.top),
+        bottom = lerpChannel(previous.bottom, target.bottom),
     )
 }
 
@@ -164,14 +229,14 @@ fun shouldRunLandscapeAmbient(
         resumed
 
 /**
- * Full-bleed Instagram-style multi-zone ambient glow for landscape fullscreen.
- * Anchors four wide elliptical radial glows along the left, right, top, and
- * bottom video edges over a subtle horizontal wash and `#08080A` base,
- * filling 100% of pillarbox/letterbox bars with zero GPU blur passes.
+ * Soft wave-like multi-zone ambient glow for landscape fullscreen.
+ * Anchors overlapping elliptical radial glows along the left, right, top, and
+ * bottom video edges peaking at ~48% alpha near the video border and
+ * feathering organically into `#040406` toward the outer bezel and corners,
+ * with zero uniform linear slab and zero GPU blur passes.
  */
 class LandscapeAmbientDrawable : Drawable() {
-    private val bgPaint = Paint().apply { color = Color.rgb(8, 8, 10) }
-    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val bgPaint = Paint().apply { color = Color.rgb(4, 4, 6) }
     private val leftPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val rightPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val topPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
@@ -207,9 +272,9 @@ class LandscapeAmbientDrawable : Drawable() {
         0f,
         1f,
         intArrayOf(
-            withAlpha(color, 160),
-            withAlpha(color, 140),
-            withAlpha(color, 26),
+            withAlpha(color, 124),
+            withAlpha(color, 108),
+            withAlpha(color, 38),
             withAlpha(color, 0),
         ),
         floatArrayOf(0f, 0.32f, 0.68f, 1f),
@@ -243,19 +308,10 @@ class LandscapeAmbientDrawable : Drawable() {
 
     private fun updateGeometry() {
         if (bounds.width() <= 0 || bounds.height() <= 0) return
-        basePaint.shader = LinearGradient(
-            bounds.left.toFloat(),
-            bounds.centerY().toFloat(),
-            bounds.right.toFloat(),
-            bounds.centerY().toFloat(),
-            withAlpha(currentColors.left, 38),
-            withAlpha(currentColors.right, 38),
-            Shader.TileMode.CLAMP,
-        )
-        placeRadial(leftShader, 0.18f, 0.50f, 0.27f, 0.92f)
-        placeRadial(rightShader, 0.82f, 0.50f, 0.27f, 0.92f)
-        placeRadial(topShader, 0.50f, 0.18f, 0.92f, 0.27f)
-        placeRadial(bottomShader, 0.50f, 0.82f, 0.92f, 0.27f)
+        placeRadial(leftShader, 0.155f, 0.50f, 0.205f, 0.64f)
+        placeRadial(rightShader, 0.845f, 0.50f, 0.205f, 0.64f)
+        placeRadial(topShader, 0.50f, 0.155f, 0.64f, 0.205f)
+        placeRadial(bottomShader, 0.50f, 0.845f, 0.64f, 0.205f)
     }
 
     override fun onBoundsChange(bounds: Rect) {
@@ -268,7 +324,6 @@ class LandscapeAmbientDrawable : Drawable() {
         if (bounds.isEmpty) return
         if (leftShader == null) updateShaders()
         canvas.drawRect(bounds, bgPaint)
-        canvas.drawRect(bounds, basePaint)
         canvas.drawRect(bounds, leftPaint)
         canvas.drawRect(bounds, rightPaint)
         canvas.drawRect(bounds, topPaint)
@@ -276,7 +331,6 @@ class LandscapeAmbientDrawable : Drawable() {
     }
 
     override fun setAlpha(alpha: Int) {
-        basePaint.alpha = alpha
         leftPaint.alpha = alpha
         rightPaint.alpha = alpha
         topPaint.alpha = alpha
@@ -285,7 +339,6 @@ class LandscapeAmbientDrawable : Drawable() {
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
-        basePaint.colorFilter = colorFilter
         leftPaint.colorFilter = colorFilter
         rightPaint.colorFilter = colorFilter
         topPaint.colorFilter = colorFilter
