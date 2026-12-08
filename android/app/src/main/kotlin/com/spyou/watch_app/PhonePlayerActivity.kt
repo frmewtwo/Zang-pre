@@ -2479,6 +2479,7 @@ class PhonePlayerActivity : Activity() {
     private var ambientBottomColor = android.graphics.Color.BLACK
     private var ambientReady = false
     private var isActivityResumed = false
+    private var inPipMode = false
 
     private fun isPortraitWatchPage(): Boolean =
         resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT && watchPage
@@ -2488,14 +2489,14 @@ class PhonePlayerActivity : Activity() {
             ambientEnabled = ambientEnabled,
             isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
             watchPage = watchPage,
-            inPip = isInPictureInPictureMode,
+            inPip = isInPictureInPictureMode || inPipMode,
             docked = docked,
             resizeModeFit = playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT,
             resumed = isActivityResumed,
         )
 
     private fun shouldRunAmbient(): Boolean =
-        uiAlive() && isActivityResumed && !isInPictureInPictureMode && !docked &&
+        uiAlive() && isActivityResumed && !(isInPictureInPictureMode || inPipMode) && !docked &&
             ((isPortraitWatchPage() && ambientEnabled) || isLandscapeAmbientActive())
 
     private fun updateAmbientState() {
@@ -5741,6 +5742,7 @@ class PhonePlayerActivity : Activity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (glassStyle) glassBackdrop.refresh()
+        inPipMode = isInPictureInPictureMode
         scheduleSoftwareSurfaceRefresh()
         // The app behind a PiP window is live and visible; it must not stay frozen.
         PhonePlayerBridge.channel?.invokeMethod(
