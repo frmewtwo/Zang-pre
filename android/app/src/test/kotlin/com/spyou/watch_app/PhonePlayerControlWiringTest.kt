@@ -98,8 +98,9 @@ class PhonePlayerControlWiringTest {
 
     @Test fun `lock has a working unlock control and Back unlocks before exiting`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // The lock controls can be exercised before source resolution. An
+        // empty media file would trigger player failover as the clock advances.
         val intent = Intent(context, PhonePlayerActivity::class.java)
-            .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
         val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent).setup()
         try {
             val activity = controller.get()
