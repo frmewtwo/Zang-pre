@@ -3026,5 +3026,13 @@
 	"continueSeasonEpisode": "م{season} ح{episode}",
 	"seekbarStyle": "نمط شريط التمرير",
 	"seekbarStyleWavy": "متموج",
-	"seekbarStyleNormal": "عادي"
+	"seekbarStyleNormal": "عادي",
+	"playerUiStyle": "واجهة المشغل",
+	"playerUiClassic": "كلاسيكي",
+	"playerUiGlassDock": "شريط زجاجي",
+	"playerGlassBlur": "تمويه الزجاج",
+	"playerGlassBlurHelp": "ينطبق على الشريط الزجاجي.",
+	"playerGlassLive": "مباشر",
+	"playerGlassEndsAt": "ينتهي عند {time}",
+	"playerGlassEpisode": "الحلقة {episode}"
 }

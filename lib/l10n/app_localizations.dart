@@ -10719,6 +10719,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Normal'**
   String get seekbarStyleNormal;
+
+  /// No description provided for @playerUiStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Player UI'**
+  String get playerUiStyle;
+
+  /// No description provided for @playerUiClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get playerUiClassic;
+
+  /// No description provided for @playerUiGlassDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass Dock'**
+  String get playerUiGlassDock;
+
+  /// No description provided for @playerGlassBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass blur'**
+  String get playerGlassBlur;
+
+  /// No description provided for @playerGlassBlurHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to Glass Dock.'**
+  String get playerGlassBlurHelp;
+
+  /// No description provided for @playerGlassLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get playerGlassLive;
+
+  /// No description provided for @playerGlassEndsAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends at {time}'**
+  String playerGlassEndsAt(String time);
+
+  /// No description provided for @playerGlassEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'E{episode}'**
+  String playerGlassEpisode(String episode);
 }
 
 class _AppLocalizationsDelegate

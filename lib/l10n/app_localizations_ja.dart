@@ -6063,4 +6063,32 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => '標準';
+
+  @override
+  String get playerUiStyle => 'プレーヤーの表示';
+
+  @override
+  String get playerUiClassic => 'クラシック';
+
+  @override
+  String get playerUiGlassDock => 'ガラスドック';
+
+  @override
+  String get playerGlassBlur => 'ガラスのぼかし';
+
+  @override
+  String get playerGlassBlurHelp => 'ガラスドックに適用されます。';
+
+  @override
+  String get playerGlassLive => 'ライブ';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return '終了時刻 $time';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return '第$episode話';
+  }
 }

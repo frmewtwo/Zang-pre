@@ -6208,4 +6208,32 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => 'Normal';
+
+  @override
+  String get playerUiStyle => 'Interface du lecteur';
+
+  @override
+  String get playerUiClassic => 'Classique';
+
+  @override
+  String get playerUiGlassDock => 'Barre vitrée';
+
+  @override
+  String get playerGlassBlur => 'Flou du verre';
+
+  @override
+  String get playerGlassBlurHelp => 'S’applique à la barre vitrée.';
+
+  @override
+  String get playerGlassLive => 'En direct';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return 'Se termine à $time';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return 'É$episode';
+  }
 }

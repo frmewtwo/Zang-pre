@@ -6243,4 +6243,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => 'عادي';
+
+  @override
+  String get playerUiStyle => 'واجهة المشغل';
+
+  @override
+  String get playerUiClassic => 'كلاسيكي';
+
+  @override
+  String get playerUiGlassDock => 'شريط زجاجي';
+
+  @override
+  String get playerGlassBlur => 'تمويه الزجاج';
+
+  @override
+  String get playerGlassBlurHelp => 'ينطبق على الشريط الزجاجي.';
+
+  @override
+  String get playerGlassLive => 'مباشر';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return 'ينتهي عند $time';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return 'الحلقة $episode';
+  }
 }

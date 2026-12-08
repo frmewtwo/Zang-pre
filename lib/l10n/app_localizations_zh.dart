@@ -6021,6 +6021,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => '普通';
+
+  @override
+  String get playerUiStyle => '播放器界面';
+
+  @override
+  String get playerUiClassic => '经典';
+
+  @override
+  String get playerUiGlassDock => '玻璃控制栏';
+
+  @override
+  String get playerGlassBlur => '玻璃模糊';
+
+  @override
+  String get playerGlassBlurHelp => '适用于玻璃控制栏。';
+
+  @override
+  String get playerGlassLive => '实时';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return '预计 $time 结束';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return '第$episode集';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -10814,4 +10842,32 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get seekbarStyleNormal => '一般';
+
+  @override
+  String get playerUiStyle => '播放器介面';
+
+  @override
+  String get playerUiClassic => '經典';
+
+  @override
+  String get playerUiGlassDock => '玻璃控制列';
+
+  @override
+  String get playerGlassBlur => '玻璃模糊';
+
+  @override
+  String get playerGlassBlurHelp => '適用於玻璃控制列。';
+
+  @override
+  String get playerGlassLive => '即時';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return '預計 $time 結束';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return '第$episode集';
+  }
 }

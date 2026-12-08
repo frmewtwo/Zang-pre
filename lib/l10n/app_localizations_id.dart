@@ -6183,4 +6183,32 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => 'Normal';
+
+  @override
+  String get playerUiStyle => 'Antarmuka pemutar';
+
+  @override
+  String get playerUiClassic => 'Klasik';
+
+  @override
+  String get playerUiGlassDock => 'Panel kaca';
+
+  @override
+  String get playerGlassBlur => 'Buram kaca';
+
+  @override
+  String get playerGlassBlurHelp => 'Berlaku untuk panel kaca.';
+
+  @override
+  String get playerGlassLive => 'Langsung';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return 'Berakhir pukul $time';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return 'E$episode';
+  }
 }

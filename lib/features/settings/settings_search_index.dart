@@ -245,6 +245,16 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.playerUiStyle,
+    keywords: 'classic glass dock player UI',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => l.playerGlassBlur,
+    keywords: 'glass blur lite auto live',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.seekbarStyle,
     keywords: 'wavy normal seek bar progress',
   ),

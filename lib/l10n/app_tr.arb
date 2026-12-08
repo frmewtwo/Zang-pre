@@ -3025,5 +3025,13 @@
 	"continueSeasonEpisode": "S{season} B{episode}",
 	"seekbarStyle": "Arama çubuğu stili",
 	"seekbarStyleWavy": "Dalgalı",
-	"seekbarStyleNormal": "Normal"
+	"seekbarStyleNormal": "Normal",
+	"playerUiStyle": "Oynatıcı arayüzü",
+	"playerUiClassic": "Klasik",
+	"playerUiGlassDock": "Cam çubuk",
+	"playerGlassBlur": "Cam bulanıklığı",
+	"playerGlassBlurHelp": "Cam çubuğa uygulanır.",
+	"playerGlassLive": "Canlı",
+	"playerGlassEndsAt": "Bitiş saati {time}",
+	"playerGlassEpisode": "B{episode}"
 }

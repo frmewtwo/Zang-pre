@@ -6178,4 +6178,32 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get seekbarStyleNormal => 'Normal';
+
+  @override
+  String get playerUiStyle => 'Oynatıcı arayüzü';
+
+  @override
+  String get playerUiClassic => 'Klasik';
+
+  @override
+  String get playerUiGlassDock => 'Cam çubuk';
+
+  @override
+  String get playerGlassBlur => 'Cam bulanıklığı';
+
+  @override
+  String get playerGlassBlurHelp => 'Cam çubuğa uygulanır.';
+
+  @override
+  String get playerGlassLive => 'Canlı';
+
+  @override
+  String playerGlassEndsAt(String time) {
+    return 'Bitiş saati $time';
+  }
+
+  @override
+  String playerGlassEpisode(String episode) {
+    return 'B$episode';
+  }
 }

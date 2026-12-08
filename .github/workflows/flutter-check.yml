@@ -1,0 +1,42 @@
+name: Flutter Analyze & Test
+
+on:
+  push:
+    branches: [player-ui-change]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ZANGETSU_NO_DISCORD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Verify generated localization files
+        run: |
+          git diff --exit-code HEAD -- lib/l10n
+          test -z "$(git ls-files --others --exclude-standard -- lib/l10n)"
+      - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+      - name: Run Flutter tests
+        run: |
+          QJS_SO=$(find "${PUB_CACHE:-$HOME/.pub-cache}" -name "libquickjs_c_bridge_plugin.so" 2>/dev/null | head -n 1 || true)
+          if [ -n "$QJS_SO" ]; then
+            export LD_LIBRARY_PATH="$(dirname "$QJS_SO"):${LD_LIBRARY_PATH:-}"
+          fi
+          flutter test test/core/playback/player_glass_prefs_test.dart \
+            test/core/playback/seekbar_style_pref_test.dart \
+            test/features/player/phone_playback_launch_test.dart \
+            test/features/settings/settings_search_index_test.dart \
+            test/features/settings/seekbar_style_picker_test.dart \
+            test/l10n/player_glass_l10n_parity_test.dart

@@ -3026,5 +3026,13 @@
 	"continueSeasonEpisode": "T{season} E{episode}",
 	"seekbarStyle": "Estilo da barra de progresso",
 	"seekbarStyleWavy": "Ondulado",
-	"seekbarStyleNormal": "Normal"
+	"seekbarStyleNormal": "Normal",
+	"playerUiStyle": "Interface do leitor",
+	"playerUiClassic": "Clássica",
+	"playerUiGlassDock": "Barra de vidro",
+	"playerGlassBlur": "Desfoque do vidro",
+	"playerGlassBlurHelp": "Aplica-se à barra de vidro.",
+	"playerGlassLive": "Ao vivo",
+	"playerGlassEndsAt": "Termina às {time}",
+	"playerGlassEpisode": "E{episode}"
 }

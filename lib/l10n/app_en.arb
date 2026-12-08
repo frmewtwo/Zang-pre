@@ -3416,5 +3416,27 @@
 	},
 	"seekbarStyle": "Seekbar style",
 	"seekbarStyleWavy": "Wavy",
-	"seekbarStyleNormal": "Normal"
+	"seekbarStyleNormal": "Normal",
+	"playerUiStyle": "Player UI",
+	"playerUiClassic": "Classic",
+	"playerUiGlassDock": "Glass Dock",
+	"playerGlassBlur": "Glass blur",
+	"playerGlassBlurHelp": "Applies to Glass Dock.",
+	"playerGlassLive": "Live",
+	"playerGlassEndsAt": "Ends at {time}",
+	"@playerGlassEndsAt": {
+		"placeholders": {
+			"time": {
+				"type": "String"
+			}
+		}
+	},
+	"playerGlassEpisode": "E{episode}",
+	"@playerGlassEpisode": {
+		"placeholders": {
+			"episode": {
+				"type": "String"
+			}
+		}
+	}
 }
