@@ -2,6 +2,7 @@ package com.spyou.watch_app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
@@ -10,8 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34], qualifiers = "land")
@@ -97,17 +100,34 @@ class PhonePlayerControlWiringTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = Intent(context, PhonePlayerActivity::class.java)
             .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
-        val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent).create().start().resume()
-        val activity = controller.get()
-        activity.findViewById<View>(R.id.btn_controls_lock).performClick()
-        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.controls).visibility)
-        activity.onBackPressed()
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
-        assertFalse(activity.isFinishing)
-        activity.findViewById<View>(R.id.btn_controls_lock).performClick()
-        activity.findViewById<View>(R.id.btn_controls_unlock).performClick()
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
-        controller.pause().stop().destroy()
+        val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent).setup()
+        try {
+            val activity = controller.get()
+            val hud = activity.findViewById<View>(R.id.controls)
+            val lock = activity.findViewById<View>(R.id.btn_controls_lock)
+            val mainLooper = shadowOf(Looper.getMainLooper())
+            // Allow the frame callback and the 200 ms unlock fade to finish.
+            val fade = Duration.ofMillis(250)
+
+            lock.performClick()
+            val unlock = activity.findViewById<View>(R.id.btn_controls_unlock)
+            mainLooper.idleFor(fade)
+            assertEquals(View.VISIBLE, unlock.visibility)
+            assertEquals(View.GONE, hud.visibility)
+            activity.onBackPressed()
+            mainLooper.idleFor(fade)
+            assertEquals(View.GONE, unlock.visibility)
+            assertFalse(activity.isFinishing)
+            assertEquals(View.VISIBLE, hud.visibility)
+
+            lock.performClick()
+            mainLooper.idleFor(fade)
+            unlock.performClick()
+            mainLooper.idleFor(fade)
+            assertEquals(View.GONE, unlock.visibility)
+            assertEquals(View.VISIBLE, hud.visibility)
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 }
