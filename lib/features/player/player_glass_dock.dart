@@ -10,14 +10,16 @@ class _GlassDock extends StatefulWidget {
   State<_GlassDock> createState() => _GlassDockState();
 }
 
-class _GlassDockState extends State<_GlassDock> {
+class _GlassDockState extends State<_GlassDock>
+    with SingleTickerProviderStateMixin {
   final _lifecycle = ValueNotifier<AppLifecycleState?>(
     WidgetsBinding.instance.lifecycleState,
   );
   late final AppLifecycleListener _listener;
   String? _requestedLogo;
   Future<Uint8List?>? _logoBytes;
-  bool _readyToFade = false;
+  late final AnimationController _appearance;
+  late final Animation<double> _surfaceScale;
   bool _paintControls = false;
 
   Future<Uint8List?> _loadLogo(String url, Map<String, String> headers) async {
@@ -46,9 +48,16 @@ class _GlassDockState extends State<_GlassDock> {
   void initState() {
     super.initState();
     _paintControls = widget.visible;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _readyToFade = true);
+    _appearance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && !widget.visible && _paintControls) {
+        setState(() => _paintControls = false);
+      }
     });
+    _surfaceScale = Tween<double>(begin: .97, end: 1).animate(_appearance);
+    if (widget.visible) _appearance.animateTo(1, curve: Curves.easeOutCubic);
     _listener = AppLifecycleListener(
       onStateChange: (state) => _lifecycle.value = state,
     );
@@ -57,30 +66,26 @@ class _GlassDockState extends State<_GlassDock> {
   @override
   void didUpdateWidget(covariant _GlassDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.visible == oldWidget.visible) return;
     if (widget.visible) {
       _paintControls = true;
-    } else if (!_readyToFade) {
-      _paintControls = false;
+      _appearance.animateTo(1, curve: Curves.easeOutCubic);
+    } else {
+      _appearance.animateBack(0, curve: Curves.easeOutCubic);
     }
   }
 
   @override
   void dispose() {
+    _appearance.dispose();
     _listener.dispose();
     _lifecycle.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: _readyToFade && widget.visible ? 1 : 0,
-    duration: const Duration(milliseconds: 200),
-    curve: Curves.easeOutCubic,
-    onEnd: () {
-      if (!widget.visible && _paintControls) {
-        setState(() => _paintControls = false);
-      }
-    },
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _appearance,
     child: _paintControls
         ? IgnorePointer(
             ignoring: !widget.visible,
@@ -119,7 +124,7 @@ class _GlassDockState extends State<_GlassDock> {
                 active != null &&
                 !active.isDrm;
             Widget glass(Widget child) => _GlassSurface(
-              live: live, shown: _readyToFade && widget.visible, child: child,
+              live: live, scale: _surfaceScale, child: child,
             );
             Widget dock(List<Widget> actions, {bool top = false}) => glass(
               SizedBox(
@@ -451,10 +456,10 @@ class _GlassPressTargetState extends State<_GlassPressTarget> {
 }
 
 class _GlassSurface extends StatelessWidget {
-  const _GlassSurface({required this.live, required this.shown, required this.child});
+  const _GlassSurface({required this.live, required this.scale, required this.child});
 
   final bool live;
-  final bool shown;
+  final Animation<double> scale;
   final Widget child;
 
   static const _radius = BorderRadius.all(Radius.circular(100));
@@ -467,10 +472,8 @@ class _GlassSurface extends StatelessWidget {
       pixel: 1 / MediaQuery.devicePixelRatioOf(context),
       child: child,
     );
-    return AnimatedScale(
-      scale: shown ? 1 : .97,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
+    return ScaleTransition(
+      scale: scale,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           borderRadius: _radius,

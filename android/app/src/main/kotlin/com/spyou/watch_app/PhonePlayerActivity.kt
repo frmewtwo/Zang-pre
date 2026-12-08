@@ -2117,9 +2117,9 @@ class PhonePlayerActivity : Activity() {
         top.removeAllViews()
 
         val dock = LinearLayout(this).apply {
-            layoutParams = glassRowParams()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48))
             gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(6), dp(1), dp(6), dp(1))
+            setPaddingRelative(dp(6), 0, dp(6), 0)
         }
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             dock.addView(glassButton(R.drawable.phone_player_glass_pip, getString(R.string.phone_player_menu_pip)) {
@@ -5290,6 +5290,10 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun restoreControls() {
+        if (glassHudActive && controlsHiding) {
+            showControls()
+            return
+        }
         controlsHiding = false
         controls.animate().cancel()
         controls.visibility = View.VISIBLE
@@ -5312,11 +5316,11 @@ class PhonePlayerActivity : Activity() {
      * rises, the play button grows a little. The shadows are not touched, so
      * they stay on the screen edges and only fade with the container.
      */
-    private fun animateControlParts(show: Boolean, durationMs: Long) {
+    private fun animateControlParts(show: Boolean, durationMs: Long, fromHidden: Boolean = show) {
         if (glassHudActive) {
             for (host in glassHosts) {
                 host.animate().cancel()
-                if (show) {
+                if (fromHidden) {
                     host.scaleX = .97f
                     host.scaleY = .97f
                 }
@@ -5353,6 +5357,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun showControls() {
         if (controlsLocked) { setUnlockHintVisible(true); return }
+        val fromHidden = controls.visibility != View.VISIBLE || controls.alpha <= 0f
         controlsHiding = false
         controls.animate().cancel()
         controls.visibility = View.VISIBLE
@@ -5364,12 +5369,12 @@ class PhonePlayerActivity : Activity() {
         }
         // Fade only. The controls used to zoom too, which pulled the top and
         // bottom shadows away from the screen edges while they animated.
-        controls.alpha = 0f
+        if (!glassHudActive || fromHidden) controls.alpha = 0f
         controls.scaleX = 1f
         controls.scaleY = 1f
         syncGuidePlacement()
         updateNextUpPlacement(animate = true)
-        animateControlParts(show = true, durationMs = 260L)
+        animateControlParts(show = true, durationMs = 260L, fromHidden = fromHidden)
         controls.animate()
             .alpha(1f)
             .setDuration(if (glassHudActive) 200L else 220L)
