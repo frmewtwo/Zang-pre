@@ -161,40 +161,57 @@ class AmbientGlowTest {
     }
 
     @Test
-    fun `landscape sampling cadence, crop rect, and flicker smoothing behave as tuned`() {
-        assertEquals(800L, landscapeAmbientIntervalMs(isLowRamDevice = false))
-        assertEquals(2_000L, landscapeAmbientIntervalMs(isLowRamDevice = true))
-        assertEquals(650L, LANDSCAPE_AMBIENT_FADE_MS)
-        assertEquals(24, LANDSCAPE_SAMPLE_WIDTH)
-        assertEquals(14, LANDSCAPE_SAMPLE_HEIGHT)
+    fun `landscape sampling cadence, 16x10 crop rect, cinema tone, and deadband-scene-cut behave as tuned`() {
+        assertEquals(300L, landscapeAmbientIntervalMs(isLowRamDevice = false))
+        assertEquals(1_200L, landscapeAmbientIntervalMs(isLowRamDevice = true))
+        assertEquals(500L, LANDSCAPE_AMBIENT_FADE_MS)
+        assertEquals(420L, LANDSCAPE_AMBIENT_SCENE_CUT_FADE_MS)
+        assertEquals(16, LANDSCAPE_SAMPLE_WIDTH)
+        assertEquals(10, LANDSCAPE_SAMPLE_HEIGHT)
 
-        // 24x14 frame with black pillarbox bars on cols 0..3 and 20..23;
-        // cropRect excludes those bars so left/right pick up the inner picture.
-        val pixels = IntArray(24 * 14) { 0xFF000000.toInt() }
-        for (y in 0 until 14) {
-            for (x in 4 until 20) {
-                pixels[y * 24 + x] = if (x < 12) 0xFFD03030.toInt() else 0xFF3030D0.toInt()
+        // Bright white frame is softly compressed to muted cinema tone (<200) instead of neon white.
+        val whiteCinema = cinemaMoodColor(255, 255, 255)
+        assertTrue((whiteCinema and 0xFF) in 160..195)
+
+        // 16x10 frame with black pillarbox bars on cols 0..1 and 14..15;
+        // cropRect excludes those bars so left/right pick up the inner picture's 20% strips
+        // and leftTop/leftBottom capture vertical halves independently.
+        val pixels = IntArray(16 * 10) { 0xFF000000.toInt() }
+        for (y in 0 until 10) {
+            for (x in 2 until 14) {
+                pixels[y * 16 + x] = when {
+                    x < 6 && y < 5 -> 0xFFD03030.toInt()
+                    x < 6 -> 0xFF30D030.toInt()
+                    x >= 10 -> 0xFF3030D0.toInt()
+                    else -> 0xFF707070.toInt()
+                }
             }
         }
-        val cropped = ambientEdgeGlowColors(pixels, 24, 14, cropX = 4, cropY = 0, cropW = 16, cropH = 14)
-        assertTrue(((cropped.left shr 16) and 0xFF) > (cropped.left and 0xFF))
+        val cropped = ambientEdgeGlowColors(pixels, 16, 10, cropX = 2, cropY = 0, cropW = 12, cropH = 10)
+        assertTrue(((cropped.leftTop shr 16) and 0xFF) > (cropped.leftTop and 0xFF))
+        assertTrue(((cropped.leftBottom shr 8) and 0xFF) > ((cropped.leftBottom shr 16) and 0xFF))
         assertTrue((cropped.right and 0xFF) > ((cropped.right shr 16) and 0xFF))
 
-        val prev = AmbientEdgeColors(
-            left = 0xFF000000.toInt(),
-            right = 0xFF000000.toInt(),
-            top = 0xFF000000.toInt(),
-            bottom = 0xFF000000.toInt(),
+        // Deadband (<10) ignored; moderate change (10..35) smoothed via 0.35 EMA over 500ms;
+        // scene cut (>=36) snapped directly over 420ms.
+        val base = AmbientEdgeColors(
+            left = 0xFF404040.toInt(),
+            right = 0xFF404040.toInt(),
+            top = 0xFF404040.toInt(),
+            bottom = 0xFF404040.toInt(),
         )
-        val target = AmbientEdgeColors(
-            left = 0xFFFF0000.toInt(),
-            right = 0xFF00FF00.toInt(),
-            top = 0xFF0000FF.toInt(),
-            bottom = 0xFFFFFFFF.toInt(),
-        )
-        val smoothed = smoothAmbientEdgeColors(prev, target, factor = 0.5f)
-        assertEquals(128, (smoothed.left shr 16) and 0xFF)
-        assertEquals(128, (smoothed.right shr 8) and 0xFF)
-        assertEquals(128, smoothed.top and 0xFF)
+        val tinyJitter = base.copy(left = 0xFF464040.toInt())
+        assertEquals(null, resolveAmbientEdgeTransition(base, tinyJitter, ready = true))
+
+        val moderate = base.copy(left = 0xFF584040.toInt()) // delta = 24
+        val modTransition = resolveAmbientEdgeTransition(base, moderate, ready = true)!!
+        assertEquals(500L, modTransition.durationMs)
+        // 0x40 (64) + (0x58 (88) - 64) * 0.35 = 72
+        assertEquals(72, (modTransition.colors.left shr 16) and 0xFF)
+
+        val sceneCut = base.copy(left = 0xFFB04040.toInt()) // delta = 112
+        val cutTransition = resolveAmbientEdgeTransition(base, sceneCut, ready = true)!!
+        assertEquals(420L, cutTransition.durationMs)
+        assertEquals(0xFFB04040.toInt(), cutTransition.colors.left)
     }
 }

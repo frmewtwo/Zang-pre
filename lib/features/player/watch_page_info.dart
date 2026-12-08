@@ -188,13 +188,26 @@ String _headingOf(Episode ep) {
   return '$n. $title';
 }
 
-/// Four edge-matched mood colors for full-bleed landscape ambient mode.
+/// Edge-matched mood colors (including upper/lower vertical contour halves) for
+/// full-bleed landscape ambient mode.
 typedef AmbientEdgeColors = ({
   Color left,
   Color right,
   Color top,
   Color bottom,
+  Color leftTop,
+  Color leftBottom,
+  Color rightTop,
+  Color rightBottom,
 });
+
+const int kLandscapeDeadbandDelta = 10;
+const int kLandscapeSceneCutDelta = 36;
+const double kLandscapeEmaFactor = 0.35;
+const Duration kLandscapeAmbientFadeDuration = Duration(milliseconds: 500);
+const Duration kLandscapeAmbientSceneCutFadeDuration = Duration(
+  milliseconds: 480,
+);
 
 Color _boostMoodColor(int avgR, int avgG, int avgB) {
   final l = (avgR + avgG + avgB) ~/ 3;
@@ -207,14 +220,44 @@ Color _boostMoodColor(int avgR, int avgG, int avgB) {
   );
 }
 
+/// Natural-to-slightly-muted cinema tone for landscape ambient bars: keeps
+/// natural hue (`0.96x` saturation) and softly compresses bright/neon peaks.
+Color cinemaMoodColor(int avgR, int avgG, int avgB) {
+  final l = (avgR + avgG + avgB) / 3.0;
+  var r = (l + (avgR - l) * 0.96).clamp(0.0, 255.0) + 6.0;
+  var g = (l + (avgG - l) * 0.96).clamp(0.0, 255.0) + 6.0;
+  var b = (l + (avgB - l) * 0.96).clamp(0.0, 255.0) + 6.0;
+  final peak = r > g ? (r > b ? r : b) : (g > b ? g : b);
+  if (peak > 195.0) {
+    final scale = (195.0 + (peak - 195.0) * 0.25) / peak;
+    r *= scale;
+    g *= scale;
+    b *= scale;
+  }
+  final mean = (r + g + b) / 3.0;
+  if (mean > 150.0) {
+    final scale = (150.0 + (mean - 150.0) * 0.35) / mean;
+    r *= scale;
+    g *= scale;
+    b *= scale;
+  }
+  return Color.fromARGB(
+    255,
+    r.round().clamp(0, 255),
+    g.round().clamp(0, 255),
+    b.round().clamp(0, 255),
+  );
+}
+
 Color _sampleRegionMoodColor(
   ByteData bytes,
   int width,
   int xStart,
   int xEnd,
   int yStart,
-  int yEnd,
-) {
+  int yEnd, {
+  bool cinemaTone = false,
+}) {
   var r = 0, g = 0, b = 0, n = 0;
   for (var y = yStart; y < yEnd; y++) {
     final rowOffset = y * width;
@@ -228,7 +271,10 @@ Color _sampleRegionMoodColor(
     }
   }
   if (n == 0) return const Color(0xFF000000);
-  return _boostMoodColor(r ~/ n, g ~/ n, b ~/ n);
+  final ar = r ~/ n;
+  final ag = g ~/ n;
+  final ab = b ~/ n;
+  return cinemaTone ? cinemaMoodColor(ar, ag, ab) : _boostMoodColor(ar, ag, ab);
 }
 
 /// The backdrop's mood colors: the frame's average pushed warm and lifted,
@@ -270,8 +316,9 @@ Color _sampleRegionMoodColor(
   );
 }
 
-/// Samples the left, right, top, and bottom border strips from a single tiny
-/// frame so landscape pillarbox and letterbox bars match adjacent scene edges.
+/// Samples the outermost ~20% left, right, top, and bottom border strips (plus
+/// upper/lower vertical halves on left and right) so pillarbox and letterbox
+/// bars stay naturally distinct and cinema-toned.
 AmbientEdgeColors ambientEdgeGlowColor(
   ByteData bytes,
   int width,
@@ -279,15 +326,30 @@ AmbientEdgeColors ambientEdgeGlowColor(
 ) {
   const black = Color(0xFF000000);
   if (width <= 0 || height <= 0 || bytes.lengthInBytes < width * height * 4) {
-    return (left: black, right: black, top: black, bottom: black);
+    return (
+      left: black,
+      right: black,
+      top: black,
+      bottom: black,
+      leftTop: black,
+      leftBottom: black,
+      rightTop: black,
+      rightBottom: black,
+    );
   }
-  final stripW = (width * 0.28).round().clamp(1, width);
-  final stripH = (height * 0.28).round().clamp(1, height);
+  final stripW = (width * 0.20).round().clamp(1, width);
+  final stripH = (height * 0.20).round().clamp(1, height);
+  final topEndY = height > 1 ? height ~/ 2 : height;
+  final bottomStartY = height > 1 ? height ~/ 2 : 0;
   return (
-    left: _sampleRegionMoodColor(bytes, width, 0, stripW, 0, height),
-    right: _sampleRegionMoodColor(bytes, width, width - stripW, width, 0, height),
-    top: _sampleRegionMoodColor(bytes, width, 0, width, 0, stripH),
-    bottom: _sampleRegionMoodColor(bytes, width, 0, width, height - stripH, height),
+    left: _sampleRegionMoodColor(bytes, width, 0, stripW, 0, height, cinemaTone: true),
+    right: _sampleRegionMoodColor(bytes, width, width - stripW, width, 0, height, cinemaTone: true),
+    top: _sampleRegionMoodColor(bytes, width, 0, width, 0, stripH, cinemaTone: true),
+    bottom: _sampleRegionMoodColor(bytes, width, 0, width, height - stripH, height, cinemaTone: true),
+    leftTop: _sampleRegionMoodColor(bytes, width, 0, stripW, 0, topEndY, cinemaTone: true),
+    leftBottom: _sampleRegionMoodColor(bytes, width, 0, stripW, bottomStartY, height, cinemaTone: true),
+    rightTop: _sampleRegionMoodColor(bytes, width, width - stripW, width, 0, topEndY, cinemaTone: true),
+    rightBottom: _sampleRegionMoodColor(bytes, width, width - stripW, width, bottomStartY, height, cinemaTone: true),
   );
 }
 
@@ -307,7 +369,7 @@ int ambientEdgeLuminance(AmbientEdgeColors c) =>
 AmbientEdgeColors smoothAmbientEdgeColors(
   AmbientEdgeColors previous,
   AmbientEdgeColors target, {
-  double factor = 0.72,
+  double factor = kLandscapeEmaFactor,
 }) {
   final t = factor.clamp(0.0, 1.0);
   return (
@@ -315,6 +377,62 @@ AmbientEdgeColors smoothAmbientEdgeColors(
     right: Color.lerp(previous.right, target.right, t) ?? target.right,
     top: Color.lerp(previous.top, target.top, t) ?? target.top,
     bottom: Color.lerp(previous.bottom, target.bottom, t) ?? target.bottom,
+    leftTop: Color.lerp(previous.leftTop, target.leftTop, t) ?? target.leftTop,
+    leftBottom:
+        Color.lerp(previous.leftBottom, target.leftBottom, t) ??
+        target.leftBottom,
+    rightTop:
+        Color.lerp(previous.rightTop, target.rightTop, t) ?? target.rightTop,
+    rightBottom:
+        Color.lerp(previous.rightBottom, target.rightBottom, t) ??
+        target.rightBottom,
+  );
+}
+
+/// Maximum per-channel RGB difference (0..255) across all edge zones.
+int maxAmbientEdgeDelta(AmbientEdgeColors a, AmbientEdgeColors b) {
+  int colorDelta(Color c1, Color c2) {
+    final dr = ((c1.r - c2.r) * 255).abs().round();
+    final dg = ((c1.g - c2.g) * 255).abs().round();
+    final db = ((c1.b - c2.b) * 255).abs().round();
+    return dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db);
+  }
+
+  return [
+    colorDelta(a.left, b.left),
+    colorDelta(a.right, b.right),
+    colorDelta(a.top, b.top),
+    colorDelta(a.bottom, b.bottom),
+    colorDelta(a.leftTop, b.leftTop),
+    colorDelta(a.leftBottom, b.leftBottom),
+    colorDelta(a.rightTop, b.rightTop),
+    colorDelta(a.rightBottom, b.rightBottom),
+  ].reduce((x, y) => x > y ? x : y);
+}
+
+/// Applies deadband (<10 ignored), EMA smoothing (10..35 over 500ms), or fast
+/// scene-cut snap (>=36 over 480ms) relative to [currentTarget].
+({AmbientEdgeColors colors, Duration duration})? resolveAmbientEdgeTransition(
+  AmbientEdgeColors currentTarget,
+  AmbientEdgeColors sampled, {
+  required bool ready,
+  bool forced = false,
+}) {
+  if (!ready || forced) {
+    return (colors: sampled, duration: kLandscapeAmbientSceneCutFadeDuration);
+  }
+  final delta = maxAmbientEdgeDelta(currentTarget, sampled);
+  if (delta < kLandscapeDeadbandDelta) return null;
+  if (delta >= kLandscapeSceneCutDelta) {
+    return (colors: sampled, duration: kLandscapeAmbientSceneCutFadeDuration);
+  }
+  return (
+    colors: smoothAmbientEdgeColors(
+      currentTarget,
+      sampled,
+      factor: kLandscapeEmaFactor,
+    ),
+    duration: kLandscapeAmbientFadeDuration,
   );
 }
 

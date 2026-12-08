@@ -5,14 +5,11 @@ import 'package:flutter/material.dart';
 
 import 'watch_page_info.dart';
 
-/// Sampling cadence for landscape ambient mode (~1.5s, auto-backing off on slow devices).
-const Duration kLandscapeAmbientInterval = Duration(milliseconds: 1500);
+/// Sampling cadence for landscape ambient mode (~900ms, auto-backing off on slow devices).
+const Duration kLandscapeAmbientInterval = Duration(milliseconds: 900);
 
-/// Smooth cross-fade duration for landscape ambient color transitions.
-const Duration kLandscapeAmbientFadeDuration = Duration(milliseconds: 800);
-
-/// Deep cinema-black base color behind the soft wave-like radial glows.
-const Color kLandscapeAmbientBaseColor = Color(0xFF040406);
+/// Deep pure-black base color behind the soft wave-like radial glows.
+const Color kLandscapeAmbientBaseColor = Color(0xFF000000);
 
 /// Whether landscape fullscreen ambient glow should be visible and sampling.
 bool shouldShowLandscapeAmbient({
@@ -58,11 +55,11 @@ class _EllipticalGradientTransform extends GradientTransform {
   }
 }
 
-/// Soft wave-like multi-zone ambient glow rendered behind the video in
-/// landscape fullscreen. Anchors overlapping elliptical radial glows along the
-/// left, right, top, and bottom video edges peaking at ~49% alpha near the
-/// video border and feathering organically into `#040406`, cross-fading smoothly
-/// over 800ms with zero real-time blur passes.
+/// Cinema-toned wave-like multi-zone ambient glow rendered behind the video in
+/// landscape fullscreen. Anchors six overlapping elliptical radial waves along
+/// left-top, left-bottom, right-top, right-bottom, top, and bottom borders
+/// peaking around ~38–44% alpha and feathering organically into `#000000` with
+/// zero real-time blur passes.
 class LandscapeAmbientGlow extends StatefulWidget {
   const LandscapeAmbientGlow({
     super.key,
@@ -99,6 +96,10 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
     right: kLandscapeAmbientBaseColor,
     top: kLandscapeAmbientBaseColor,
     bottom: kLandscapeAmbientBaseColor,
+    leftTop: kLandscapeAmbientBaseColor,
+    leftBottom: kLandscapeAmbientBaseColor,
+    rightTop: kLandscapeAmbientBaseColor,
+    rightBottom: kLandscapeAmbientBaseColor,
   );
 
   late final AnimationController _fadeController = AnimationController(
@@ -107,7 +108,7 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
   );
   late final Animation<double> _fade = CurvedAnimation(
     parent: _fadeController,
-    curve: Curves.easeInOut,
+    curve: Curves.easeOutCubic,
   );
 
   StreamSubscription<Uint8List?>? _sub;
@@ -137,6 +138,7 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
       _fromColors = _baseEdges;
       _toColors = widget.initialColors!;
       _rev = 1;
+      _fadeController.duration = kLandscapeAmbientSceneCutFadeDuration;
       _fadeController.forward(from: 0);
     }
   }
@@ -163,14 +165,16 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
 
   AmbientEdgeColors _interpolatedColors() {
     final t = _fade.value;
+    Color lerp(Color a, Color b) => Color.lerp(a, b, t) ?? b;
     return (
-      left: Color.lerp(_fromColors.left, _toColors.left, t) ?? _toColors.left,
-      right:
-          Color.lerp(_fromColors.right, _toColors.right, t) ?? _toColors.right,
-      top: Color.lerp(_fromColors.top, _toColors.top, t) ?? _toColors.top,
-      bottom:
-          Color.lerp(_fromColors.bottom, _toColors.bottom, t) ??
-          _toColors.bottom,
+      left: lerp(_fromColors.left, _toColors.left),
+      right: lerp(_fromColors.right, _toColors.right),
+      top: lerp(_fromColors.top, _toColors.top),
+      bottom: lerp(_fromColors.bottom, _toColors.bottom),
+      leftTop: lerp(_fromColors.leftTop, _toColors.leftTop),
+      leftBottom: lerp(_fromColors.leftBottom, _toColors.leftBottom),
+      rightTop: lerp(_fromColors.rightTop, _toColors.rightTop),
+      rightBottom: lerp(_fromColors.rightBottom, _toColors.rightBottom),
     );
   }
 
@@ -179,17 +183,21 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
     final colors = await decode(bytes);
     if (!mounted || !widget.active || colors == null) return;
     if (ambientEdgeLuminance(colors) < 28 && _rev > 0) return;
+    final transition = resolveAmbientEdgeTransition(
+      _toColors,
+      colors,
+      ready: _rev > 0,
+    );
+    if (transition == null) return;
     final current = _rev == 0 ? _baseEdges : _interpolatedColors();
-    final target = _rev == 0
-        ? colors
-        : smoothAmbientEdgeColors(_toColors, colors);
     setState(() {
       _fromColors = current;
-      _toColors = target;
+      _toColors = transition.colors;
       _rev++;
     });
+    _fadeController.duration = transition.duration;
     _fadeController.forward(from: 0);
-    widget.onColorsChanged?.call(target);
+    widget.onColorsChanged?.call(transition.colors);
   }
 
   Widget _edgeLayer({
@@ -206,11 +214,11 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
           gradient: RadialGradient(
             center: center,
             radius: 1.0,
-            stops: const [0.0, 0.32, 0.68, 1.0],
+            stops: const [0.0, 0.28, 0.64, 1.0],
             colors: [
-              color.withValues(alpha: 0.49),
-              color.withValues(alpha: 0.42),
-              color.withValues(alpha: 0.15),
+              color.withValues(alpha: 0.38),
+              color.withValues(alpha: 0.31),
+              color.withValues(alpha: 0.10),
               Colors.transparent,
             ],
             transform: _EllipticalGradientTransform(
@@ -243,32 +251,46 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
                   children: [
                     const ColoredBox(color: kLandscapeAmbientBaseColor),
                     _edgeLayer(
-                      layerKey: 'landscape-ambient-left',
-                      color: c.left,
-                      center: const Alignment(-0.69, 0.0),
-                      scaleX: 0.205,
-                      scaleY: 0.64,
+                      layerKey: 'landscape-ambient-left-top',
+                      color: c.leftTop,
+                      center: const Alignment(-0.71, -0.34),
+                      scaleX: 0.195,
+                      scaleY: 0.38,
                     ),
                     _edgeLayer(
-                      layerKey: 'landscape-ambient-right',
-                      color: c.right,
-                      center: const Alignment(0.69, 0.0),
-                      scaleX: 0.205,
-                      scaleY: 0.64,
+                      layerKey: 'landscape-ambient-left-bottom',
+                      color: c.leftBottom,
+                      center: const Alignment(-0.71, 0.34),
+                      scaleX: 0.195,
+                      scaleY: 0.38,
+                    ),
+                    _edgeLayer(
+                      layerKey: 'landscape-ambient-right-top',
+                      color: c.rightTop,
+                      center: const Alignment(0.71, -0.34),
+                      scaleX: 0.195,
+                      scaleY: 0.38,
+                    ),
+                    _edgeLayer(
+                      layerKey: 'landscape-ambient-right-bottom',
+                      color: c.rightBottom,
+                      center: const Alignment(0.71, 0.34),
+                      scaleX: 0.195,
+                      scaleY: 0.38,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-top',
                       color: c.top,
-                      center: const Alignment(0.0, -0.69),
-                      scaleX: 0.64,
-                      scaleY: 0.205,
+                      center: const Alignment(0.0, -0.71),
+                      scaleX: 0.58,
+                      scaleY: 0.195,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-bottom',
                       color: c.bottom,
-                      center: const Alignment(0.0, 0.69),
-                      scaleX: 0.64,
-                      scaleY: 0.205,
+                      center: const Alignment(0.0, 0.71),
+                      scaleX: 0.58,
+                      scaleY: 0.195,
                     ),
                   ],
                 );

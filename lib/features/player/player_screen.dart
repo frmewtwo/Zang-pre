@@ -1038,7 +1038,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         return;
       }
       if (_isLandscapeAmbientActive) {
-        if (sw.elapsedMilliseconds > 120) _ambientSkip = 1;
+        if (sw.elapsedMilliseconds > 100) _ambientSkip = 1;
       } else {
         if (sw.elapsedMilliseconds > 800) _ambientSkip = 2;
       }
