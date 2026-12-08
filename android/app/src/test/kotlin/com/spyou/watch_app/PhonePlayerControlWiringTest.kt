@@ -98,8 +98,9 @@ class PhonePlayerControlWiringTest {
 
     @Test fun `lock has a working unlock control and Back unlocks before exiting`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // This exercises control chrome without triggering media error handling
+        // while the main looper advances through the unlock animation.
         val intent = Intent(context, PhonePlayerActivity::class.java)
-            .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
         val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent).create().start().resume()
         val activity = controller.get()
         activity.findViewById<View>(R.id.btn_controls_lock).performClick()

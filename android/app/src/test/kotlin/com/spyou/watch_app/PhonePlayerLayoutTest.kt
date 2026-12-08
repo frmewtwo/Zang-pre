@@ -171,31 +171,27 @@ class PhonePlayerLayoutTest {
     }
 
     @Test
-    @Config(manifest = Config.NONE, sdk = [34])
-    fun `more panel keeps the full player action list`() {
+    @Config(manifest = Config.NONE, sdk = [34], qualifiers = "land")
+    fun `more panel keeps auxiliary actions available`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = Intent(context, PhonePlayerActivity::class.java)
             .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
-            .putExtra(PhonePlayerIntent.EXTRA_CONTROLS, """{"top":[],"left":["more"],"right":[]}""")
         val controller = Robolectric.buildActivity(PhonePlayerActivity::class.java, intent)
             .create().start().resume()
         val activity = controller.get()
 
-        activity.findViewById<View>(R.id.btn_more).performClick()
+        activity.findViewById<View>(R.id.quick_more).performClick()
 
         val dialog = ShadowDialog.getLatestDialog()
         assertTrue(dialog.isShowing)
         val list = (dialog as android.app.AlertDialog).listView
         val labels = (0 until list.count).map { list.adapter.getItem(it).toString() }
-        for (id in listOf(
-            R.string.phone_player_title_speed, R.string.phone_player_title_tracks,
-            R.string.phone_player_title_quality, R.string.phone_player_menu_sources,
-            R.string.phone_player_menu_episodes, R.string.phone_player_menu_display,
-            R.string.phone_player_menu_rotate, R.string.phone_player_menu_info,
-        )) {
-            val label = activity.getString(id)
-            assertTrue("Missing player action: $label", label in labels)
-        }
+        assertTrue("Missing sleep timer: $labels", "Sleep timer" in labels)
+        assertTrue(activity.getString(R.string.phone_player_menu_switch_player) in labels)
+        assertTrue(labels.any {
+            it == activity.getString(R.string.phone_player_menu_ambient_on) ||
+                it == activity.getString(R.string.phone_player_menu_ambient_off)
+        })
         controller.pause().stop().destroy()
     }
 
