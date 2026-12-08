@@ -71,6 +71,7 @@ Future<NuvioTmdbQuery?> resolveStremioNuvioQuery(
   if (isStremioChannelType(ref.type)) return null;
   final coords = parseStremioVideoCoords(ref);
   final rawSeason = hints?.season ?? coords.season;
+  if (rawSeason == 0) return null; // Specials have no regular-episode fallback.
   final effectiveSeason = (rawSeason != null && rawSeason > 0)
       ? rawSeason
       : null;
@@ -170,7 +171,7 @@ Future<NuvioTmdbQuery?> resolveStremioNuvioQuery(
       season: effectiveSeason ?? mappedSeason,
       episode: (effectiveSeason != null && effectiveEpisode != null)
           ? effectiveEpisode
-          : (effectiveEpisode ?? mappedEpisode),
+          : mappedEpisode,
     );
   }
 
