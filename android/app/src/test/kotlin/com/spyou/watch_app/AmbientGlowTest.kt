@@ -130,4 +130,33 @@ class AmbientGlowTest {
             ),
         )
     }
+
+    @Test
+    fun `edge sampling isolates left, right, top, and bottom zones independently`() {
+        // 4x4 frame: left col pure red, right col pure blue, middle cols pure green.
+        val pixels = IntArray(16)
+        val red = 0xFFC83232.toInt()
+        val blue = 0xFF3232C8.toInt()
+        val green = 0xFF32C832.toInt()
+        for (y in 0 until 4) {
+            pixels[y * 4 + 0] = red
+            pixels[y * 4 + 1] = green
+            pixels[y * 4 + 2] = green
+            pixels[y * 4 + 3] = blue
+        }
+        val edges = ambientEdgeGlowColors(pixels, 4, 4)
+        // Left strip samples col 0 (red-dominant), right strip samples col 3 (blue-dominant).
+        assertTrue(((edges.left shr 16) and 0xFF) > (edges.left and 0xFF))
+        assertTrue((edges.right and 0xFF) > ((edges.right shr 16) and 0xFF))
+        // Top and bottom strips span all 4 cols (green-dominant).
+        assertTrue(((edges.top shr 8) and 0xFF) > ((edges.top shr 16) and 0xFF))
+        assertEquals(edges.top, edges.bottom)
+        assertTrue(ambientEdgeLuminance(edges) >= 28)
+
+        val empty = ambientEdgeGlowColors(IntArray(0), 0, 0)
+        assertEquals(0xFF000000.toInt(), empty.left)
+        assertEquals(0xFF000000.toInt(), empty.right)
+        assertEquals(0xFF000000.toInt(), empty.top)
+        assertEquals(0xFF000000.toInt(), empty.bottom)
+    }
 }

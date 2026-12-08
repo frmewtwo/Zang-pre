@@ -887,6 +887,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// playing texture (a blurred backdrop needs no frame rate), only while
   /// the page is visible, never in background.
   Timer? _ambientTimer;
+  Duration? _ambientTimerInterval;
   final StreamController<Uint8List?> _ambientFrames =
       StreamController<Uint8List?>.broadcast();
 
@@ -903,7 +904,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   bool _isLandscape = false;
   bool _appResumed = true;
-  ({Color top, Color bottom})? _lastAmbientColors;
+  AmbientEdgeColors? _lastAmbientColors;
 
   bool get _isLandscapeAmbientActive => shouldShowLandscapeAmbient(
     ambientEnabled: sl<PlaybackPrefs>().ambientPlayer,
@@ -926,12 +927,21 @@ class _PlayerScreenState extends State<PlayerScreen>
       (_presentation == PlayerPresentation.watchPage ||
           _isLandscapeAmbientActive);
 
+  Duration get _desiredAmbientInterval => _isLandscapeAmbientActive
+      ? const Duration(seconds: 3)
+      : const Duration(seconds: 6);
+
   void _syncAmbientSampler() {
-    if (_shouldSampleAmbient) {
-      _startAmbientSampler();
-    } else {
+    if (!_shouldSampleAmbient) {
       _stopAmbientSampler();
+      return;
     }
+    final interval = _desiredAmbientInterval;
+    if ((_ambientTimer?.isActive ?? false) &&
+        _ambientTimerInterval == interval) {
+      return;
+    }
+    _startAmbientSampler();
   }
 
   @override
@@ -947,10 +957,15 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _startAmbientSampler() {
-    if (!_shouldSampleAmbient || (_ambientTimer?.isActive ?? false)) {
+    final interval = _desiredAmbientInterval;
+    if (!_shouldSampleAmbient ||
+        ((_ambientTimer?.isActive ?? false) &&
+            _ambientTimerInterval == interval)) {
       return;
     }
-    _ambientTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+    _stopAmbientSampler();
+    _ambientTimerInterval = interval;
+    _ambientTimer = Timer.periodic(interval, (_) {
       _sampleAmbientFrame();
     });
     _sampleAmbientFrame();
@@ -959,6 +974,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _stopAmbientSampler() {
     _ambientTimer?.cancel();
     _ambientTimer = null;
+    _ambientTimerInterval = null;
   }
 
   Future<void> _sampleAmbientFrame() async {

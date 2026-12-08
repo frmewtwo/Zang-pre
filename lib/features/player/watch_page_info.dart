@@ -188,6 +188,49 @@ String _headingOf(Episode ep) {
   return '$n. $title';
 }
 
+/// Four edge-matched mood colors for full-bleed landscape ambient mode.
+typedef AmbientEdgeColors = ({
+  Color left,
+  Color right,
+  Color top,
+  Color bottom,
+});
+
+Color _boostMoodColor(int avgR, int avgG, int avgB) {
+  final l = (avgR + avgG + avgB) ~/ 3;
+  int boost(int v) => (l + (v - l) * 1.5).round() + 22;
+  return Color.fromARGB(
+    255,
+    boost(avgR).clamp(0, 255),
+    boost(avgG).clamp(0, 255),
+    boost(avgB).clamp(0, 255),
+  );
+}
+
+Color _sampleRegionMoodColor(
+  ByteData bytes,
+  int width,
+  int xStart,
+  int xEnd,
+  int yStart,
+  int yEnd,
+) {
+  var r = 0, g = 0, b = 0, n = 0;
+  for (var y = yStart; y < yEnd; y++) {
+    final rowOffset = y * width;
+    for (var x = xStart; x < xEnd; x++) {
+      final offset = (rowOffset + x) * 4;
+      if (bytes.getUint8(offset + 3) < 128) continue;
+      r += bytes.getUint8(offset);
+      g += bytes.getUint8(offset + 1);
+      b += bytes.getUint8(offset + 2);
+      n++;
+    }
+  }
+  if (n == 0) return const Color(0xFF000000);
+  return _boostMoodColor(r ~/ n, g ~/ n, b ~/ n);
+}
+
 /// The backdrop's mood colors: the frame's average pushed warm and lifted,
 /// with a deeper twin for the wash's lower half (like the reference, which
 /// glows bright up top and melts into black below). Pure and unit-testable;
@@ -197,27 +240,27 @@ String _headingOf(Episode ep) {
   int width,
   int height,
 ) {
-  var r = 0, g = 0, b = 0, n = 0;
-  if (width > 0 && height > 0 && bytes.lengthInBytes >= width * height * 4) {
-    for (var i = 0; i < width * height; i++) {
-      if (bytes.getUint8(i * 4 + 3) < 128) continue;
-      r += bytes.getUint8(i * 4);
-      g += bytes.getUint8(i * 4 + 1);
-      b += bytes.getUint8(i * 4 + 2);
-      n++;
-    }
-  }
-  if (n == 0) {
-    const black = Color(0xFF000000);
+  const black = Color(0xFF000000);
+  if (width <= 0 || height <= 0 || bytes.lengthInBytes < width * height * 4) {
     return (top: black, bottom: black);
   }
-  final l = (r + g + b) ~/ (3 * n);
-  int boost(int v) => (l + (v ~/ n - l) * 1.5).round() + 22;
-  final tr = boost(r).clamp(0, 255);
-  final tg = boost(g).clamp(0, 255);
-  final tb = boost(b).clamp(0, 255);
+  final top = _sampleRegionMoodColor(bytes, width, 0, width, 0, height);
+  if (top == black) {
+    // Distinguish all-transparent input from dark opaque frames just like before.
+    var hasOpaque = false;
+    for (var i = 0; i < width * height; i++) {
+      if (bytes.getUint8(i * 4 + 3) >= 128) {
+        hasOpaque = true;
+        break;
+      }
+    }
+    if (!hasOpaque) return (top: black, bottom: black);
+  }
+  final tr = (top.r * 255).round();
+  final tg = (top.g * 255).round();
+  final tb = (top.b * 255).round();
   return (
-    top: Color.fromARGB(255, tr, tg, tb),
+    top: top,
     bottom: Color.fromARGB(
       255,
       (tr * 0.55).round(),
@@ -227,13 +270,40 @@ String _headingOf(Episode ep) {
   );
 }
 
+/// Samples the left, right, top, and bottom border strips from a single tiny
+/// frame so landscape pillarbox and letterbox bars match adjacent scene edges.
+AmbientEdgeColors ambientEdgeGlowColor(
+  ByteData bytes,
+  int width,
+  int height,
+) {
+  const black = Color(0xFF000000);
+  if (width <= 0 || height <= 0 || bytes.lengthInBytes < width * height * 4) {
+    return (left: black, right: black, top: black, bottom: black);
+  }
+  final stripW = (width * 0.28).round().clamp(1, width);
+  final stripH = (height * 0.28).round().clamp(1, height);
+  return (
+    left: _sampleRegionMoodColor(bytes, width, 0, stripW, 0, height),
+    right: _sampleRegionMoodColor(bytes, width, width - stripW, width, 0, height),
+    top: _sampleRegionMoodColor(bytes, width, 0, width, 0, stripH),
+    bottom: _sampleRegionMoodColor(bytes, width, 0, width, height - stripH, height),
+  );
+}
+
 /// Average RGB channel luminance (0..255) used to skip near-black frames.
 int ambientLuminance(Color c) =>
     ((c.r * 255).round() + (c.g * 255).round() + (c.b * 255).round()) ~/ 3;
 
-/// Decodes a grabbed frame at thumbnail width and returns its ambient mood
-/// colors, or `null` when decoding fails.
-Future<({Color top, Color bottom})?> decodeAmbientGlowColor(
+/// Average luminance (0..255) across all four sampled edge zones.
+int ambientEdgeLuminance(AmbientEdgeColors c) =>
+    (ambientLuminance(c.left) +
+        ambientLuminance(c.right) +
+        ambientLuminance(c.top) +
+        ambientLuminance(c.bottom)) ~/
+    4;
+
+Future<({ByteData data, int width, int height})?> _decodeAmbientRgba(
   Uint8List bytes,
 ) async {
   try {
@@ -245,8 +315,28 @@ Future<({Color top, Color bottom})?> decodeAmbientGlowColor(
     final h = img.height;
     img.dispose();
     if (data == null) return null;
-    return ambientGlowColor(data, w, h);
+    return (data: data, width: w, height: h);
   } catch (_) {
     return null;
   }
+}
+
+/// Decodes a grabbed frame at thumbnail width and returns its ambient mood
+/// colors, or `null` when decoding fails.
+Future<({Color top, Color bottom})?> decodeAmbientGlowColor(
+  Uint8List bytes,
+) async {
+  final rgba = await _decodeAmbientRgba(bytes);
+  if (rgba == null) return null;
+  return ambientGlowColor(rgba.data, rgba.width, rgba.height);
+}
+
+/// Decodes a grabbed frame at thumbnail width and returns four edge-matched
+/// landscape ambient colors, or `null` when decoding fails.
+Future<AmbientEdgeColors?> decodeAmbientEdgeGlowColor(
+  Uint8List bytes,
+) async {
+  final rgba = await _decodeAmbientRgba(bytes);
+  if (rgba == null) return null;
+  return ambientEdgeGlowColor(rgba.data, rgba.width, rgba.height);
 }

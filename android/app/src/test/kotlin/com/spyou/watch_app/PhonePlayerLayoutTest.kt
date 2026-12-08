@@ -548,15 +548,25 @@ class PhonePlayerLayoutTest {
 
     @Test
     @Config(manifest = Config.NONE, sdk = [34])
-    fun `landscape ambient drawable draws elliptical gradient without error`() {
+    fun `landscape ambient drawable draws full-bleed multi-zone glow without error`() {
         val drawable = LandscapeAmbientDrawable()
-        drawable.bounds = Rect(0, 0, 800, 400)
-        drawable.setColors(Color.RED, Color.BLUE)
-        assertEquals(Color.RED, drawable.currentTopColor)
-        assertEquals(Color.BLUE, drawable.currentBottomColor)
+        drawable.bounds = Rect(0, 0, 900, 400)
+        val edges = AmbientEdgeColors(
+            left = Color.RED,
+            right = Color.BLUE,
+            top = Color.GREEN,
+            bottom = Color.YELLOW,
+        )
+        drawable.setEdgeColors(edges)
+        assertEquals(edges, drawable.currentColors)
+        assertEquals(Color.GREEN, drawable.currentTopColor)
+        assertEquals(Color.YELLOW, drawable.currentBottomColor)
         @Suppress("DEPRECATION")
         assertEquals(PixelFormat.OPAQUE, drawable.opacity)
-        val bitmap = android.graphics.Bitmap.createBitmap(800, 400, android.graphics.Bitmap.Config.ARGB_8888)
+        val bitmap = android.graphics.Bitmap.createBitmap(900, 400, android.graphics.Bitmap.Config.ARGB_8888)
+        drawable.draw(Canvas(bitmap))
+        drawable.setAlpha(180)
+        drawable.bounds = Rect(0, 0, 800, 400)
         drawable.draw(Canvas(bitmap))
         bitmap.recycle()
     }
