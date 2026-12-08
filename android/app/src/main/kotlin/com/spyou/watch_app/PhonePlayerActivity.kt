@@ -2134,6 +2134,7 @@ class PhonePlayerActivity : Activity() {
         quickActions.visibility = View.GONE
         controls.findViewById<View>(R.id.btn_previous).visibility = View.GONE
         controls.findViewById<View>(R.id.btn_next).visibility = View.GONE
+        controls.findViewById<View>(R.id.btn_more).visibility = View.GONE
         ((titleText.parent as View).parent as View).visibility = if (mini) View.GONE else View.VISIBLE
         glassEndsAt?.visibility = if (mini) View.GONE else View.VISIBLE
         glassBackdrop.refresh()
@@ -5341,6 +5342,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     override fun onStop() {
+        if (glassStyle) glassBackdrop.stop()
         super.onStop()
         // Out of sight now; the next visit starts from the full page.
         if (minimizeP > 0f) resetMinimize()

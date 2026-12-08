@@ -165,6 +165,14 @@ class _GlassDockState extends State<_GlassDock> {
                           initialData: player.state.duration,
                           builder: (context, snapshot) {
                             final duration = snapshot.data ?? Duration.zero;
+                            if (duration > Duration.zero && duration != screen._duration) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted && screen.mounted && screen._duration != duration) {
+                                  screen.setState(() => screen._duration = duration);
+                                }
+                              });
+                            }
+
                             return StreamBuilder<Duration>(
                               stream: screen._positionBySecond,
                               initialData: player.state.position,
