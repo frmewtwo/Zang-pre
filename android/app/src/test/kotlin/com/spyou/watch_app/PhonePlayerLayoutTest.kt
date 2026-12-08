@@ -570,7 +570,7 @@ class PhonePlayerLayoutTest {
 
     @Test
     @Config(manifest = Config.NONE, sdk = [34], qualifiers = "land")
-    fun `landscape ambient uses 800ms cadence and triggers immediately on demand`() {
+    fun `landscape ambient uses 300ms cadence and triggers immediately on demand`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = Intent(context, PhonePlayerActivity::class.java)
             .putExtra(PhonePlayerIntent.EXTRA_URL, "file:///dev/null")
@@ -581,7 +581,7 @@ class PhonePlayerLayoutTest {
         val forceField = PhonePlayerActivity::class.java.getDeclaredField("forceNextAmbientSample")
             .apply { isAccessible = true }
 
-        assertEquals(800L, activity.ambientIntervalMs())
+        assertEquals(300L, activity.ambientIntervalMs())
 
         forceField.setBoolean(activity, false)
         activity.triggerAmbientSample(immediate = true)

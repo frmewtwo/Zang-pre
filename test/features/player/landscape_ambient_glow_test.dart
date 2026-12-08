@@ -7,6 +7,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_app/features/player/landscape_ambient_glow.dart';
 import 'package:watch_app/features/player/watch_page_info.dart';
 
+AmbientEdgeColors _edges({
+  required Color left,
+  required Color right,
+  required Color top,
+  required Color bottom,
+  Color? leftTop,
+  Color? leftBottom,
+  Color? rightTop,
+  Color? rightBottom,
+}) => (
+  left: left,
+  right: right,
+  top: top,
+  bottom: bottom,
+  leftTop: leftTop ?? left,
+  leftBottom: leftBottom ?? left,
+  rightTop: rightTop ?? right,
+  rightBottom: rightBottom ?? right,
+);
+
 void main() {
   final samplePng = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -49,10 +69,14 @@ void main() {
       expect(eval(fit: BoxFit.fill), isFalse);
     });
 
-    test('uses 1500ms sampling cadence and 800ms crossfade tokens', () {
-      expect(kLandscapeAmbientInterval, const Duration(milliseconds: 1500));
-      expect(kLandscapeAmbientFadeDuration, const Duration(milliseconds: 800));
-      expect(kLandscapeAmbientBaseColor, const Color(0xFF040406));
+    test('uses 900ms sampling cadence, 480/500ms crossfade, and #000000 base tokens', () {
+      expect(kLandscapeAmbientInterval, const Duration(milliseconds: 900));
+      expect(kLandscapeAmbientFadeDuration, const Duration(milliseconds: 500));
+      expect(
+        kLandscapeAmbientSceneCutFadeDuration,
+        const Duration(milliseconds: 480),
+      );
+      expect(kLandscapeAmbientBaseColor, const Color(0xFF000000));
     });
   });
 
@@ -94,21 +118,22 @@ void main() {
 
       final glowFinder = find.byKey(const ValueKey('landscape-ambient-glow'));
       expect(glowFinder, findsOneWidget);
-      // No flat full-width linear wash slab — pure overlapping wave radials.
       expect(
         find.byKey(const ValueKey('landscape-ambient-base-wash')),
         findsNothing,
       );
       for (final edgeKey in const [
-        'landscape-ambient-left',
-        'landscape-ambient-right',
+        'landscape-ambient-left-top',
+        'landscape-ambient-left-bottom',
+        'landscape-ambient-right-top',
+        'landscape-ambient-right-bottom',
         'landscape-ambient-top',
         'landscape-ambient-bottom',
       ]) {
         final box = tester.widget<DecoratedBox>(find.byKey(ValueKey(edgeKey)));
         final gradient = (box.decoration as BoxDecoration).gradient! as RadialGradient;
-        expect(gradient.colors.first.a, closeTo(0.49, 0.02));
-        expect(gradient.colors[1].a, closeTo(0.42, 0.02));
+        expect(gradient.colors.first.a, closeTo(0.38, 0.02));
+        expect(gradient.colors[1].a, closeTo(0.31, 0.02));
         expect(gradient.colors.last, Colors.transparent);
       }
 
@@ -129,17 +154,22 @@ void main() {
       await frames.close();
     });
 
-    testWidgets('paints distinct edge-matched left/right/top/bottom colors smoothly over 800ms', (
+    testWidgets('paints distinct edge-matched zones and ignores micro-flicker deadband', (
       tester,
     ) async {
       final frames = StreamController<Uint8List?>.broadcast();
       AmbientEdgeColors? reported;
-      const expectedEdges = (
-        left: Color(0xFFFF3333),
-        right: Color(0xFF3333FF),
-        top: Color(0xFF33FF33),
-        bottom: Color(0xFFFFFF33),
+      final expectedEdges = _edges(
+        left: const Color(0xFFCC3333),
+        right: const Color(0xFF3333CC),
+        top: const Color(0xFF33CC33),
+        bottom: const Color(0xFFCCCC33),
+        leftTop: const Color(0xFFD04040),
+        leftBottom: const Color(0xFF4090A0),
+        rightTop: const Color(0xFF3333CC),
+        rightBottom: const Color(0xFF5533AA),
       );
+      var nextEmit = expectedEdges;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -150,7 +180,7 @@ void main() {
                 child: LandscapeAmbientGlow(
                   active: true,
                   frameStream: frames.stream,
-                  decodeColors: (_) async => expectedEdges,
+                  decodeColors: (_) async => nextEmit,
                   onColorsChanged: (c) => reported = c,
                 ),
               ),
@@ -161,7 +191,7 @@ void main() {
 
       frames.add(Uint8List.fromList([1, 2, 3, 4]));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 240));
 
       expect(reported, expectedEdges);
 
@@ -171,14 +201,44 @@ void main() {
         return g.colors.first.withValues(alpha: 1.0);
       }
 
-      // Mid-800ms crossfade should be between base #040406 and target.
-      expect(edgeBaseColor('landscape-ambient-left').r, inInclusiveRange(0.15, 0.90));
+      // Mid-480ms glide should be between black and target.
+      expect(
+        edgeBaseColor('landscape-ambient-left-top').r,
+        inInclusiveRange(0.15, 0.85),
+      );
 
       await tester.pumpAndSettle();
-      expect(edgeBaseColor('landscape-ambient-left'), expectedEdges.left);
-      expect(edgeBaseColor('landscape-ambient-right'), expectedEdges.right);
+      expect(edgeBaseColor('landscape-ambient-left-top'), expectedEdges.leftTop);
+      expect(
+        edgeBaseColor('landscape-ambient-left-bottom'),
+        expectedEdges.leftBottom,
+      );
+      expect(
+        edgeBaseColor('landscape-ambient-right-top'),
+        expectedEdges.rightTop,
+      );
+      expect(
+        edgeBaseColor('landscape-ambient-right-bottom'),
+        expectedEdges.rightBottom,
+      );
       expect(edgeBaseColor('landscape-ambient-top'), expectedEdges.top);
       expect(edgeBaseColor('landscape-ambient-bottom'), expectedEdges.bottom);
+
+      // Tiny delta (<10) should be ignored by deadband without firing onColorsChanged.
+      reported = null;
+      nextEmit = _edges(
+        left: const Color(0xFFCE3333),
+        right: const Color(0xFF3333CC),
+        top: const Color(0xFF33CC33),
+        bottom: const Color(0xFFCCCC33),
+        leftTop: const Color(0xFFD24040),
+        leftBottom: const Color(0xFF4090A0),
+        rightTop: const Color(0xFF3333CC),
+        rightBottom: const Color(0xFF5533AA),
+      );
+      frames.add(Uint8List.fromList([5, 6, 7, 8]));
+      await tester.pumpAndSettle();
+      expect(reported, isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await frames.close();
@@ -219,11 +279,11 @@ void main() {
                       child: LandscapeAmbientGlow(
                         active: active,
                         frameStream: frames.stream,
-                        initialColors: const (
-                          left: Color(0xFFCC4422),
-                          right: Color(0xFF2244CC),
-                          top: Color(0xFFCC4422),
-                          bottom: Color(0xFF702512),
+                        initialColors: _edges(
+                          left: const Color(0xFFCC4422),
+                          right: const Color(0xFF2244CC),
+                          top: const Color(0xFFCC4422),
+                          bottom: const Color(0xFF702512),
                         ),
                       ),
                     ),

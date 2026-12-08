@@ -334,24 +334,70 @@ void main() {
       expect(empty.bottom, const Color(0xFF000000));
     });
 
-    test('smoothAmbientEdgeColors blends gently toward target', () {
+    test('smoothAmbientEdgeColors blends gently and resolves deadband/scene-cut transitions', () {
       const prev = (
-        left: Color(0xFF000000),
-        right: Color(0xFF000000),
-        top: Color(0xFF000000),
-        bottom: Color(0xFF000000),
+        left: Color(0xFF404040),
+        right: Color(0xFF404040),
+        top: Color(0xFF404040),
+        bottom: Color(0xFF404040),
+        leftTop: Color(0xFF404040),
+        leftBottom: Color(0xFF404040),
+        rightTop: Color(0xFF404040),
+        rightBottom: Color(0xFF404040),
       );
       const target = (
-        left: Color(0xFFFF0000),
-        right: Color(0xFF00FF00),
-        top: Color(0xFF0000FF),
-        bottom: Color(0xFFFFFFFF),
+        left: Color(0xFF804040),
+        right: Color(0xFF408040),
+        top: Color(0xFF404080),
+        bottom: Color(0xFFC0C0C0),
+        leftTop: Color(0xFF804040),
+        leftBottom: Color(0xFF804040),
+        rightTop: Color(0xFF408040),
+        rightBottom: Color(0xFF408040),
       );
       final blended = smoothAmbientEdgeColors(prev, target, factor: 0.5);
-      expect(blended.left.r, closeTo(0.5, 0.02));
-      expect(blended.right.g, closeTo(0.5, 0.02));
-      expect(blended.top.b, closeTo(0.5, 0.02));
-      expect(blended.bottom.r, closeTo(0.5, 0.02));
+      expect(blended.left.r, closeTo((0x40 + 0x80) / 2 / 255, 0.02));
+      expect(blended.right.g, closeTo((0x40 + 0x80) / 2 / 255, 0.02));
+      expect(blended.top.b, closeTo((0x40 + 0x80) / 2 / 255, 0.02));
+
+      // Deadband (<10) ignored.
+      const jitter = (
+        left: Color(0xFF464040),
+        right: Color(0xFF404040),
+        top: Color(0xFF404040),
+        bottom: Color(0xFF404040),
+        leftTop: Color(0xFF464040),
+        leftBottom: Color(0xFF404040),
+        rightTop: Color(0xFF404040),
+        rightBottom: Color(0xFF404040),
+      );
+      expect(
+        resolveAmbientEdgeTransition(prev, jitter, ready: true),
+        isNull,
+      );
+
+      // Moderate (10..35) uses 500ms EMA.
+      const moderate = (
+        left: Color(0xFF584040),
+        right: Color(0xFF404040),
+        top: Color(0xFF404040),
+        bottom: Color(0xFF404040),
+        leftTop: Color(0xFF584040),
+        leftBottom: Color(0xFF404040),
+        rightTop: Color(0xFF404040),
+        rightBottom: Color(0xFF404040),
+      );
+      final mod = resolveAmbientEdgeTransition(prev, moderate, ready: true)!;
+      expect(mod.duration, kLandscapeAmbientFadeDuration);
+
+      // Scene cut (>=36) snaps directly over 480ms.
+      final cut = resolveAmbientEdgeTransition(prev, target, ready: true)!;
+      expect(cut.duration, kLandscapeAmbientSceneCutFadeDuration);
+      expect(cut.colors, target);
+
+      // Cinema tone compresses white instead of neon clipping.
+      final whiteCinema = cinemaMoodColor(255, 255, 255);
+      expect((whiteCinema.r * 255).round(), inInclusiveRange(160, 195));
     });
   });
 }

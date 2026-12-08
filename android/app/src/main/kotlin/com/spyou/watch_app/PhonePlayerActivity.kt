@@ -1995,6 +1995,8 @@ class PhonePlayerActivity : Activity() {
     private var ambientTopColor = android.graphics.Color.BLACK
     private var ambientBottomColor = android.graphics.Color.BLACK
     private var ambientEdgeColors = AmbientEdgeColors()
+    private var ambientTargetEdgeColors = AmbientEdgeColors()
+    private val landscapeAmbientInterpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
     private var ambientReady = false
     private var isActivityResumed = false
     private var inPipMode = false
@@ -2124,6 +2126,7 @@ class PhonePlayerActivity : Activity() {
                             ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
                         if (lum >= 28 || !ambientReady) {
                             ambientEdgeColors = AmbientEdgeColors(top, top, top, bottom)
+                            ambientTargetEdgeColors = ambientEdgeColors
                             applyAmbientColors(top, bottom)
                         }
                     }
@@ -2140,12 +2143,15 @@ class PhonePlayerActivity : Activity() {
                         val edges = ambientEdgeGlowColor(grabbed, ambientPixelBuffer, r)
                         val lum = ambientEdgeLuminance(edges)
                         if (lum >= 28 || !ambientReady) {
-                            val smoothed = if (ambientReady && !forced) {
-                                smoothAmbientEdgeColors(ambientEdgeColors, edges)
-                            } else {
-                                edges
+                            val transition = resolveAmbientEdgeTransition(
+                                currentTarget = ambientTargetEdgeColors,
+                                sampled = edges,
+                                ready = ambientReady,
+                                forced = forced,
+                            )
+                            if (transition != null) {
+                                applyLandscapeAmbientColors(transition.colors, transition.durationMs)
                             }
-                            applyLandscapeAmbientColors(smoothed)
                         }
                     }
                 }
@@ -2243,7 +2249,10 @@ class PhonePlayerActivity : Activity() {
         })
     }
 
-    private fun applyLandscapeAmbientColors(newColors: AmbientEdgeColors) {
+    private fun applyLandscapeAmbientColors(
+        newColors: AmbientEdgeColors,
+        durationMs: Long = LANDSCAPE_AMBIENT_FADE_MS,
+    ) {
         if (!isLandscapeAmbientActive()) return
         val root = findViewById<View>(R.id.watch_root) ?: return
         if (root.width <= 0 || root.height <= 0) return
@@ -2251,11 +2260,13 @@ class PhonePlayerActivity : Activity() {
             landscapeAmbientDrawable = it
         }
         root.background = drawable
+        ambientTargetEdgeColors = newColors
         val from = ambientEdgeColors
         val evaluator = android.animation.ArgbEvaluator()
         ambientAnimator?.cancel()
         ambientAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = LANDSCAPE_AMBIENT_FADE_MS
+            duration = durationMs
+            interpolator = landscapeAmbientInterpolator
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 val interpolated = AmbientEdgeColors(
@@ -2263,6 +2274,10 @@ class PhonePlayerActivity : Activity() {
                     right = evaluator.evaluate(f, from.right, newColors.right) as Int,
                     top = evaluator.evaluate(f, from.top, newColors.top) as Int,
                     bottom = evaluator.evaluate(f, from.bottom, newColors.bottom) as Int,
+                    leftTop = evaluator.evaluate(f, from.leftTop, newColors.leftTop) as Int,
+                    leftBottom = evaluator.evaluate(f, from.leftBottom, newColors.leftBottom) as Int,
+                    rightTop = evaluator.evaluate(f, from.rightTop, newColors.rightTop) as Int,
+                    rightBottom = evaluator.evaluate(f, from.rightBottom, newColors.rightBottom) as Int,
                 )
                 drawable.setEdgeColors(interpolated)
                 ambientEdgeColors = interpolated
