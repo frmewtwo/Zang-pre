@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_mode.dart';
@@ -497,6 +498,7 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
                     child: _ScraperRow(
                       isTv: _isTv,
                       scraper: scraper,
+                      repoName: repo.name,
                       globalEnabled: _manager.globalEnabled,
                       onToggle: (enabled) => _manager.setScraperEnabled(
                         scraper.uid, enabled,
@@ -987,6 +989,8 @@ class _RepoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final author = repo.author?.trim();
+    final description = repo.description?.trim();
     return Container(
       decoration: BoxDecoration(
         color: AppColors.settingsCard,
@@ -1042,6 +1046,26 @@ class _RepoSection extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (author != null &&
+                          author.isNotEmpty &&
+                          author.toLowerCase() != repo.name.trim().toLowerCase())
+                        Text(
+                          author,
+                          style: AppText.caption.copyWith(
+                            color: AppColors.textTertiary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (description != null && description.isNotEmpty)
+                        Text(
+                          description,
+                          style: AppText.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       const SizedBox(height: 2),
                       Text(
                         repo.manifestUrl,
@@ -1138,6 +1162,7 @@ class _ScraperRow extends StatelessWidget {
   const _ScraperRow({
     required this.isTv,
     required this.scraper,
+    required this.repoName,
     required this.globalEnabled,
     required this.onToggle,
     required this.onTest,
@@ -1146,6 +1171,7 @@ class _ScraperRow extends StatelessWidget {
 
   final bool isTv;
   final NuvioScraper scraper;
+  final String repoName;
   final bool globalEnabled;
   final ValueChanged<bool> onToggle;
   final VoidCallback onTest;
@@ -1154,14 +1180,60 @@ class _ScraperRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final author = scraper.author?.trim();
+    final description = scraper.description?.trim();
+    final language = scraper.contentLanguage?.trim();
+    final logo = Uri.tryParse(scraper.logo?.trim() ?? '');
+    final settingsIcon = Icon(
+      Icons.settings_outlined,
+      color: globalEnabled ? AppColors.accent : AppColors.textSecondary,
+    );
+    const fallbackLogo = Center(
+      child: Icon(
+        Icons.extension_rounded,
+        color: AppColors.textSecondary,
+        size: 20,
+      ),
+    );
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
+          Container(
+            width: 36,
+            height: 36,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppColors.surface2,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: logo != null &&
+                    (logo.scheme == 'http' || logo.scheme == 'https') &&
+                    logo.host.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: logo.toString(),
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => fallbackLogo,
+                    errorWidget: (_, _, _) => fallbackLogo,
+                  )
+                : fallbackLogo,
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (author != null &&
+                    author.isNotEmpty &&
+                    author.toLowerCase() != repoName.trim().toLowerCase())
+                  Text(
+                    author,
+                    style: AppText.caption.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 Text(
                   scraper.name,
                   style: AppText.body.copyWith(
@@ -1171,6 +1243,16 @@ class _ScraperRow extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                if (description != null && description.isNotEmpty)
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
@@ -1178,6 +1260,8 @@ class _ScraperRow extends StatelessWidget {
                   children: [
                     if (scraper.version.isNotEmpty)
                       _Badge(label: 'v${scraper.version}'),
+                    if (language != null && language.isNotEmpty)
+                      _Badge(label: language.toUpperCase()),
                     for (final type in scraper.supportedTypes)
                       _Badge(label: type.toUpperCase()),
                   ],
@@ -1194,9 +1278,9 @@ class _ScraperRow extends StatelessWidget {
                 borderRadius: 10,
                 semanticLabel: l10n.nuvioPluginSettings,
                 onTap: open,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.tune_rounded, color: AppColors.textSecondary),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: settingsIcon,
                 ),
               )
             else
@@ -1204,7 +1288,7 @@ class _ScraperRow extends StatelessWidget {
                 key: Key('nuvio_settings_${scraper.uid}'),
                 tooltip: l10n.nuvioPluginSettings,
                 onPressed: open,
-                icon: const Icon(Icons.tune_rounded, color: AppColors.textSecondary),
+                icon: settingsIcon,
               ),
           if (isTv)
             TvFocusable(
@@ -1283,15 +1367,14 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
   late Map<String, dynamic> _values;
   bool _loading = false;
   bool _loadFailed = false;
+  bool _edited = false;
 
   @override
   void initState() {
     super.initState();
     _fields = widget.scraper.settings;
     _values = widget.manager.scraperConfig(widget.scraper);
-    if (_fields.isEmpty &&
-        widget.scraper.hasSettings &&
-        !widget.scraper.settingsResolved) {
+    if (widget.scraper.hasSettings && !widget.scraper.settingsResolved) {
       _loading = true;
       _loadSettings();
     }
@@ -1303,8 +1386,11 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
       if (!mounted) return;
       final values = widget.manager.scraperConfig(widget.scraper);
       setState(() {
-        _fields = fields;
-        _values = values;
+        if (!_edited) {
+          _fields = fields;
+          _values = values;
+          _syncControllers();
+        }
         _loading = false;
       });
     } catch (_) {
@@ -1313,6 +1399,20 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
         _loading = false;
         _loadFailed = true;
       });
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    _loadSettings();
+  }
+
+  void _syncControllers() {
+    for (final entry in _controllers.entries) {
+      entry.value.text = _values[entry.key]?.toString() ?? '';
     }
   }
 
@@ -1330,21 +1430,25 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
 
   void _reset() {
     setState(() {
+      _edited = true;
       _invalidField = null;
       _saveFailed = false;
       _values = {
         for (final field in _fields)
           if (field.defaultValue != null) field.key: field.defaultValue,
       };
-      for (final entry in _controllers.entries) {
-        entry.value.text = _values[entry.key]?.toString() ?? '';
-      }
+      _syncControllers();
     });
   }
 
   Future<void> _save() async {
     final values = Map<String, dynamic>.of(_values);
     for (final field in _fields) {
+      if (field.type == NuvioSettingType.info ||
+          field.type == NuvioSettingType.select ||
+          field.type == NuvioSettingType.toggle) {
+        continue;
+      }
       final text = _controllers[field.key]?.text;
       if (text == null) continue;
       if (field.type == NuvioSettingType.number && text.trim().isEmpty) {
@@ -1388,7 +1492,10 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
       );
     }
     final value = _values[field.key];
-    void update(Object? value) => setState(() => _values[field.key] = value);
+    void update(Object? value) => setState(() {
+      _edited = true;
+      _values[field.key] = value;
+    });
     final description = field.description;
     if (field.type == NuvioSettingType.toggle) {
       return SwitchListTile(
@@ -1401,6 +1508,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
     }
     final decoration = InputDecoration(
       labelText: field.label,
+      hintText: field.placeholder,
       helperText: description,
       helperMaxLines: 3,
       errorText: _invalidField == field.key ? context.l10n.nuvioInvalidNumber : null,
@@ -1435,6 +1543,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
     if (widget.isTv && !masked) {
       return TvTextField(
         controller: controller,
+        onChanged: (_) => _edited = true,
         enabled: !_saving,
         decoration: decoration,
         keyboardType: keyboardType,
@@ -1443,6 +1552,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
     return TextField(
       key: ValueKey('nuvio_config_${field.key}'),
       controller: controller,
+      onChanged: (_) => _edited = true,
       decoration: decoration,
       enabled: !_saving,
       keyboardType: keyboardType,
@@ -1465,11 +1575,11 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_loading)
+              if (_loading && _fields.isEmpty)
                 const Center(child: CircularProgressIndicator())
               else if (_loadFailed)
                 Text(l10n.error)
-              else if (_fields.isEmpty)
+              else if (!_loading && _fields.isEmpty)
                 Text(l10n.noResults),
               for (final field in _fields)
                 Padding(
@@ -1482,6 +1592,11 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
         ),
       ),
       actions: [
+        if (_loadFailed)
+          TextButton(
+            onPressed: _saving ? null : _retry,
+            child: Text(l10n.retry),
+          ),
         if (editable)
           TextButton(
             onPressed: _saving ? null : _reset,
@@ -1492,7 +1607,10 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
           child: Text(editable ? l10n.cancel : l10n.close),
         ),
         if (editable)
-          FilledButton(onPressed: _saving ? null : _save, child: Text(l10n.save)),
+          FilledButton(
+            onPressed: _saving || _loading ? null : _save,
+            child: Text(l10n.save),
+          ),
       ],
     );
   }

@@ -23,6 +23,7 @@ class _MemNuvioManager extends NuvioManager {
   List<NuvioSetting> declaredSettings = const [];
   Completer<List<NuvioSetting>>? pendingSettings;
   int settingsLoads = 0;
+  String scraperAuthor = 'sample nuvio repo';
 
   @override
   Future<List<NuvioSetting>> resolveSettings(NuvioScraper scraper) {
@@ -125,6 +126,8 @@ class _MemNuvioManager extends NuvioManager {
     final repo = NuvioRepo(
       id: 'repo_1',
       name: 'Sample Nuvio Repo',
+      author: 'Repo Maintainer',
+      description: 'An example repository',
       manifestUrl: manifestUrl,
       version: '1.0.0',
       addedAtMs: 1,
@@ -137,6 +140,9 @@ class _MemNuvioManager extends NuvioManager {
       repoId: 'repo_1',
       manifestId: 'vid',
       name: 'VidPlugin',
+      author: scraperAuthor,
+      description: 'Finds movie and TV links',
+      contentLanguage: 'en',
       scriptUrl: 'https://repo.test/vid.js',
       filename: 'vid.js',
       version: '2.1.0',
@@ -184,6 +190,7 @@ void main() {
 
   testWidgets('plugin settings gear edits and saves masked fields', (tester) async {
     final manager = _MemNuvioManager()
+      ..scraperAuthor = 'Plugin Author'
       ..declaredSettings = const [
         NuvioSetting(key: 'secret', label: 'API token', type: NuvioSettingType.password),
       ];
@@ -200,6 +207,16 @@ void main() {
     final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
     await tester.ensureVisible(gear);
     await tester.pumpAndSettle();
+    expect(find.text('An example repository'), findsOneWidget);
+    expect(find.text('Repo Maintainer'), findsOneWidget);
+    expect(find.text('Plugin Author'), findsOneWidget);
+    expect(find.text('Finds movie and TV links'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.byIcon(Icons.extension_rounded), findsOneWidget);
+    expect(
+      find.descendant(of: gear, matching: find.byIcon(Icons.settings_outlined)),
+      findsOneWidget,
+    );
     await tester.tap(gear);
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('nuvio_config_secret'));
@@ -246,6 +263,103 @@ void main() {
     expect(find.byKey(const ValueKey('nuvio_config_region')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('retries a failed schema load and shows the field hint', (
+    tester,
+  ) async {
+    final failed = Completer<List<NuvioSetting>>();
+    final manager = _MemNuvioManager()..pendingSettings = failed;
+    await manager.addRepo('https://repo.test/manifest.json');
+    await tester.pumpWidget(wrap(NuvioSourcesScreen(
+      manager: manager,
+      provider: NuvioProvider(manager: manager, runtime: NuvioRuntime()),
+    )));
+    final expand = find.byKey(const Key('nuvio_expand_repo_1'));
+    await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
+    await tester.ensureVisible(gear);
+    await tester.pumpAndSettle();
+    await tester.tap(gear);
+    await tester.pump();
+
+    failed.completeError(StateError('failed to load schema'));
+    await tester.pumpAndSettle();
+    final retry = find.widgetWithText(TextButton, 'Retry');
+    expect(retry, findsOneWidget);
+    final pending = Completer<List<NuvioSetting>>();
+    manager.pendingSettings = pending;
+    await tester.tap(retry);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.complete(const [
+      NuvioSetting(
+        key: 'region',
+        label: 'Region',
+        type: NuvioSettingType.text,
+        placeholder: 'Example region',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('nuvio_config_region'));
+    expect(tester.widget<TextField>(field).decoration?.hintText, 'Example region');
+    expect(manager.settingsLoads, 2);
+    expect(retry, findsNothing);
+  });
+
+  for (final edit in [false, true]) {
+    testWidgets('shows cached fields during refresh (edited: $edit)', (
+      tester,
+    ) async {
+      final pending = Completer<List<NuvioSetting>>();
+      final manager = _MemNuvioManager()
+        ..pendingSettings = pending
+        ..savedSettings = {'region': 'cached'}
+        ..declaredSettings = const [
+          NuvioSetting(
+            key: 'region',
+            label: 'Cached region',
+            type: NuvioSettingType.text,
+          ),
+        ];
+      await manager.addRepo('https://repo.test/manifest.json');
+      await tester.pumpWidget(wrap(NuvioSourcesScreen(
+        manager: manager,
+        provider: NuvioProvider(manager: manager, runtime: NuvioRuntime()),
+      )));
+      final expand = find.byKey(const Key('nuvio_expand_repo_1'));
+      await tester.ensureVisible(expand);
+      await tester.pumpAndSettle();
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
+      await tester.ensureVisible(gear);
+      await tester.pumpAndSettle();
+      await tester.tap(gear);
+      await tester.pumpAndSettle();
+
+      final field = find.byKey(const ValueKey('nuvio_config_region'));
+      expect(manager.settingsLoads, 1);
+      expect(tester.widget<TextField>(field).controller?.text, 'cached');
+      if (edit) await tester.enterText(field, 'draft');
+
+      manager.savedSettings = {'region': 'updated'};
+      pending.complete(const [
+        NuvioSetting(
+          key: 'region',
+          label: 'Updated region',
+          type: NuvioSettingType.text,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      final input = tester.widget<TextField>(field);
+      expect(input.controller?.text, edit ? 'draft' : 'updated');
+      expect(input.decoration?.labelText, edit ? 'Cached region' : 'Updated region');
+    });
+  }
 
   testWidgets('adds, toggles, refreshes, shows errors, and removes repo', (
     tester,
@@ -326,6 +440,7 @@ void main() {
     await tester.tap(expand);
     await tester.pumpAndSettle();
     expect(find.text('VidPlugin'), findsOneWidget);
+    expect(find.text('sample nuvio repo'), findsNothing);
     expect(find.byKey(const Key('nuvio_settings_repo_1:vid')), findsNothing);
     expect(find.text('v2.1.0'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('nuvio_switch_repo_1:vid')));

@@ -136,6 +136,7 @@ class NuvioSetting extends Equatable {
     required this.label,
     required this.type,
     this.description,
+    this.placeholder,
     this.defaultValue,
     this.options = const {},
   });
@@ -144,6 +145,7 @@ class NuvioSetting extends Equatable {
   final String label;
   final NuvioSettingType type;
   final String? description;
+  final String? placeholder;
   final Object? defaultValue;
   final Map<Object, String> options;
 
@@ -170,6 +172,7 @@ class NuvioSetting extends Equatable {
     'label': label,
     'type': type.name,
     if (description != null) 'description': description,
+    if (placeholder != null) 'placeholder': placeholder,
     if (defaultValue != null) 'default': defaultValue,
     if (options.isNotEmpty)
       'options': [
@@ -185,16 +188,20 @@ class NuvioSetting extends Equatable {
       if (data is! Map) return;
       final type = switch (_optStr(data['type'])?.toLowerCase()) {
         'select' || 'dropdown' => NuvioSettingType.select,
-        'text' || 'string' => NuvioSettingType.text,
-        'password' => NuvioSettingType.password,
-        'toggle' || 'boolean' || 'bool' => NuvioSettingType.toggle,
+        'text' || 'string' || 'input' || 'url' || 'textarea' =>
+          NuvioSettingType.text,
+        'password' || 'secret' || 'token' => NuvioSettingType.password,
+        'toggle' || 'boolean' || 'bool' || 'switch' || 'checkbox' =>
+          NuvioSettingType.toggle,
         'number' => NuvioSettingType.number,
-        'info' => NuvioSettingType.info,
+        'info' || 'header' || 'heading' || 'section' || 'note' || 'description' =>
+          NuvioSettingType.info,
         _ => null,
       };
       if (type == null) return;
       final key = _optStr(data['key'] ?? data['id'] ?? mapKey ?? data['name']);
       final description = _optStr(data['description']);
+      final placeholder = _optStr(data['placeholder']);
       final title = _optStr(data['label'] ?? data['title'] ?? data['name']);
       if (type == NuvioSettingType.info) {
         if (title != null || description != null) {
@@ -203,6 +210,7 @@ class NuvioSetting extends Equatable {
             label: title ?? '',
             type: type,
             description: description,
+            placeholder: placeholder,
           ));
         }
         return;
@@ -244,6 +252,7 @@ class NuvioSetting extends Equatable {
         label: label,
         type: type,
         description: description,
+        placeholder: placeholder,
         options: field.options,
         defaultValue: field.normalize(data['default'] ?? data['defaultValue']),
       ));
@@ -263,7 +272,9 @@ class NuvioSetting extends Equatable {
   }
 
   @override
-  List<Object?> get props => [key, label, type, description, defaultValue, options];
+  List<Object?> get props => [
+    key, label, type, description, placeholder, defaultValue, options,
+  ];
 }
 
 /// Metadata for a single JavaScript scraper inside a [NuvioRepo].
@@ -527,6 +538,7 @@ abstract final class NuvioManifestParser {
         m['supportedTypes'] ?? m['types'] ?? m['mediaTypes'],
       );
       final uid = NuvioScraper.buildUid(repoId, manifestId);
+      final settings = NuvioSetting.parse(m['settings'] ?? m['config']);
       scrapers.add(
         NuvioScraper(
           uid: uid,
@@ -543,7 +555,8 @@ abstract final class NuvioManifestParser {
           contentLanguage: _parseContentLanguage(m['contentLanguage']),
           enabled: m['enabled'] != false,
           hasSettings: m['hasSettings'] == true,
-          settings: NuvioSetting.parse(m['settings'] ?? m['config']),
+          settings: settings,
+          settingsResolved: m['hasSettings'] == true && settings.isNotEmpty,
           updatedAtMs: ts,
         ),
       );

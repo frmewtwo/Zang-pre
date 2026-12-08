@@ -14,6 +14,38 @@ void main() {
       expect(NuvioScraper.fromMap(scraper.toMap()), scraper);
     });
 
+    test('parses settings aliases and round-trips placeholders', () {
+      const aliases = {
+        'input': NuvioSettingType.text,
+        'url': NuvioSettingType.text,
+        'textarea': NuvioSettingType.text,
+        'switch': NuvioSettingType.toggle,
+        'checkbox': NuvioSettingType.toggle,
+        'secret': NuvioSettingType.password,
+        'token': NuvioSettingType.password,
+        'header': NuvioSettingType.info,
+        'heading': NuvioSettingType.info,
+        'section': NuvioSettingType.info,
+        'note': NuvioSettingType.info,
+        'description': NuvioSettingType.info,
+      };
+      final fields = NuvioSetting.parse([
+        for (final type in aliases.keys)
+          {
+            'type': type,
+            'label': type,
+            if (aliases[type] != NuvioSettingType.info) 'key': type,
+            if (type == 'input') 'placeholder': 'Example address',
+          },
+      ]);
+      expect(fields.map((field) => field.type), aliases.values);
+      expect(fields.first.placeholder, 'Example address');
+      expect(
+        NuvioSetting.parse(fields.map((field) => field.toMap()).toList()),
+        fields,
+      );
+    });
+
     test('parses keyless notes, select options, and toggle defaults', () {
       final fields = NuvioSetting.parse([
         {'type': 'info', 'label': 'First note'},

@@ -101,7 +101,7 @@ void main() {
     }
   });
 
-  test('caches discovered schemas in Hive and excludes notes from config', () async {
+  test('caches schemas and preserves overrides through refresh', () async {
     const manifestUrl = 'https://repo.test/manifest.json';
     final dio = Dio()..httpClientAdapter = _MapHttpAdapter({
       manifestUrl: (
@@ -131,6 +131,20 @@ void main() {
     await manager.setScraperConfig(scraper.uid, {'': 'ignored', 'enabled': true});
     expect(manager.scraperConfig(scraper), {'enabled': true});
 
+    final refreshed = (await manager.refreshRepo(scraper.repoId)).scrapers.single;
+    expect(refreshed.settings, results.first);
+    expect(refreshed.settingsResolved, isFalse);
+    expect(manager.scraperConfig(refreshed), {'enabled': true});
+    expect(runtime.loads, 1);
+
+    await Future.wait([
+      manager.resolveSettings(refreshed),
+      manager.resolveSettings(refreshed),
+    ]);
+    expect(runtime.loads, 2);
+    expect(manager.scrapers.single.settingsResolved, isTrue);
+    expect(manager.scraperConfig(refreshed), {'enabled': true});
+
     final reopened = NuvioManager(
       scriptStore: scriptStore,
       runtimeFactory: () => runtime,
@@ -138,7 +152,28 @@ void main() {
     await reopened.init();
     expect(await reopened.resolveSettings(scraper), results.first);
     expect(reopened.scraperConfig(scraper), {'enabled': true});
-    expect(runtime.loads, 1);
+    expect(runtime.loads, 2);
+  });
+
+  test('restores overrides before a dynamic schema is available', () async {
+    final manager = NuvioManager(scriptStore: scriptStore);
+    final parsed = NuvioManifestParser.parse(
+      '{"scrapers":[{"id":"sample","filename":"sample.js","hasSettings":true}]}',
+      manifestUrl: 'https://repo.test/manifest.json',
+    );
+    final scraper = parsed.scrapers.single;
+    await manager.restoreBackupState({
+      'repos': [parsed.repo.toMap()],
+      'scrapers': [scraper.toMap()],
+      'scraperSettings': {
+        scraper.uid: {'region': 'gb', 'enabled': true},
+      },
+    });
+    expect(manager.scrapers.single.settings, isEmpty);
+    final config = manager.scraperConfig(scraper);
+    expect(config, {'region': 'gb', 'enabled': true});
+    config.clear();
+    expect(manager.scraperConfig(scraper), {'region': 'gb', 'enabled': true});
   });
 
   test(

@@ -442,8 +442,8 @@ class NuvioManager extends ChangeNotifier {
     final oldScrapers = _scrapers.values
         .where((s) => s.repoId == repoId)
         .toList();
-    final previousEnabled = <String, bool>{
-      for (final s in oldScrapers) s.uid: s.enabled,
+    final previousScrapers = <String, NuvioScraper>{
+      for (final s in oldScrapers) s.uid: s,
     };
 
     final nextScrapers = <NuvioScraper>[];
@@ -453,8 +453,13 @@ class NuvioManager extends ChangeNotifier {
       parsed.scrapers,
       cancelToken: cancelToken,
       onEach: (s, code, err) async {
-        final keptEnabled = previousEnabled[s.uid] ?? s.enabled;
-        final normalized = s.copyWith(enabled: keptEnabled);
+        final previous = previousScrapers[s.uid];
+        final needsSchema = s.hasSettings && s.settings.isEmpty;
+        final normalized = s.copyWith(
+          enabled: previous?.enabled,
+          settings: needsSchema ? previous?.settings ?? const [] : s.settings,
+          settingsResolved: !needsSchema && s.settingsResolved,
+        );
         if (code != null) {
           await _scriptStore.writeScript(normalized.uid, code);
           nextScrapers.add(normalized);
@@ -471,7 +476,7 @@ class NuvioManager extends ChangeNotifier {
 
     if (cancelToken.isCancelled) {
       await _scriptStore.deleteScripts(
-        nextScrapers.where((s) => !previousEnabled.containsKey(s.uid)).map((s) => s.uid),
+        nextScrapers.where((s) => !previousScrapers.containsKey(s.uid)).map((s) => s.uid),
       );
       _checkSyncCancellation(cancelToken);
     }
@@ -663,9 +668,7 @@ class NuvioManager extends ChangeNotifier {
     if (current == null || _removals.containsKey(scraper.repoId)) {
       throw StateError('Scraper is no longer installed');
     }
-    if (current.settings.isNotEmpty ||
-        current.settingsResolved ||
-        !current.hasSettings) {
+    if (!current.hasSettings || current.settingsResolved) {
       return current.settings;
     }
     final load = _settingsLoads.putIfAbsent(current, () async {
@@ -709,9 +712,13 @@ class NuvioManager extends ChangeNotifier {
   }
 
   Map<String, dynamic> scraperConfig(NuvioScraper scraper) {
+    final current = _scrapers[scraper.uid] ?? scraper;
     final saved = _prefsBox?.get('$_settingsPrefix${scraper.uid}');
+    if (current.settings.isEmpty && current.hasSettings && saved is Map) {
+      return Map<String, dynamic>.from(saved);
+    }
     return {
-      for (final field in (_scrapers[scraper.uid] ?? scraper).settings)
+      for (final field in current.settings)
         if ((field.normalize(saved is Map ? saved[field.key] : null) ??
                 field.defaultValue) case final value?)
           field.key: value,
@@ -723,6 +730,11 @@ class NuvioManager extends ChangeNotifier {
     final scraper = _scrapers[uid];
     if (scraper == null || _removals.containsKey(scraper.repoId)) return;
     final overrides = <String, dynamic>{
+      if (scraper.hasSettings && scraper.settings.isEmpty)
+        for (final entry in values.entries)
+          if (entry.key.isNotEmpty && entry.key != '__proto__')
+            if (entry.value case String() || bool() || num(isFinite: true))
+              entry.key: entry.value,
       for (final field in scraper.settings)
         if (field.normalize(values[field.key]) case final value?)
           if (value != field.defaultValue) field.key: value,
