@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:watch_app/core/models/episode.dart';
@@ -224,4 +225,28 @@ String _headingOf(Episode ep) {
       (tb * 0.55).round(),
     ),
   );
+}
+
+/// Average RGB channel luminance (0..255) used to skip near-black frames.
+int ambientLuminance(Color c) =>
+    ((c.r * 255).round() + (c.g * 255).round() + (c.b * 255).round()) ~/ 3;
+
+/// Decodes a grabbed frame at thumbnail width and returns its ambient mood
+/// colors, or `null` when decoding fails.
+Future<({Color top, Color bottom})?> decodeAmbientGlowColor(
+  Uint8List bytes,
+) async {
+  try {
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 64);
+    final frame = await codec.getNextFrame();
+    final img = frame.image;
+    final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final w = img.width;
+    final h = img.height;
+    img.dispose();
+    if (data == null) return null;
+    return ambientGlowColor(data, w, h);
+  } catch (_) {
+    return null;
+  }
 }
