@@ -445,6 +445,7 @@ final settingsLeaves = <SettingsLeaf>[
   ),
 
   SettingsLeaf(LeafParent.reader, (l) => l.showPageNumber),
+  SettingsLeaf(LeafParent.reader, (l) => l.paperPageTurn),
   SettingsLeaf(LeafParent.reader, (l) => l.mangaTranslationSettings),
   SettingsLeaf(LeafParent.reader, (l) => l.mangaTranslationAppearance),
 

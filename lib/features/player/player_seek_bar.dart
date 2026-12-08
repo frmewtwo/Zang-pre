@@ -9,12 +9,14 @@ class PlayerSeekBar extends StatefulWidget {
     required this.onInteract,
     this.hudVisible = true,
     this.trailing,
+    this.showTimestamp = true,
   });
 
   final PlayerCubit controller;
   final Duration duration;
   final VoidCallback onInteract;
   final bool hudVisible;
+  final bool showTimestamp;
 
   /// Sits at the far end of the timestamp's line (the MegaSkip pill). Riding
   /// the same row costs no extra height — it used to own a line to itself,
@@ -182,7 +184,7 @@ class _SeekRowState extends State<PlayerSeekBar> {
               // full width — easier to scrub, and it reads as one clean line.
               // Tapping still flips the total for a remaining countdown. Anything
               // passed as [trailing] shares this line at the far end.
-              Row(
+              if (widget.showTimestamp) Row(
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,

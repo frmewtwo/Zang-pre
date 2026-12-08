@@ -1,0 +1,149 @@
+# Fork-only verification for frmewtwo/Zang-pre.
+name: Glass Dock player UI CI
+
+on:
+  push:
+    branches: [player-ui-change]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: player-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter CI
+    if: github.repository == 'frmewtwo/Zang-pre' && github.ref == 'refs/heads/player-ui-change'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Check generated localizations
+        run: |
+          git diff --exit-code HEAD -- lib/l10n
+          test -z "$(git ls-files --others --exclude-standard -- lib/l10n)"
+      - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+      - name: Run Flutter tests
+        run: |
+          QJS_SO=$(find "${PUB_CACHE:-$HOME/.pub-cache}" -name "libquickjs_c_bridge_plugin.so" -print -quit)
+          if [ -n "$QJS_SO" ]; then
+            export LD_LIBRARY_PATH="$(dirname "$QJS_SO"):${LD_LIBRARY_PATH:-}"
+          fi
+          flutter test
+
+  kotlin:
+    name: Android Unit Tests
+    if: github.repository == 'frmewtwo/Zang-pre' && github.ref == 'refs/heads/player-ui-change'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ZANGETSU_NO_DISCORD: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14"
+      - run: flutter pub get
+      - name: Test Android
+        working-directory: android
+        run: |
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > local.properties
+          gradle :app:testDebugUnitTest
+
+  apk:
+    name: Signed Release APK
+    if: github.repository == 'frmewtwo/Zang-pre' && github.ref == 'refs/heads/player-ui-change'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ZANGETSU_NO_DISCORD: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build and verify APK
+        id: build
+        env:
+          SIGN_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.NIGHTLY_KEYSTORE_BASE64 }}
+          SIGN_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.NIGHTLY_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.NIGHTLY_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.NIGHTLY_KEY_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f android/key.properties android/player-ui-signing.jks' EXIT
+          signing=debug-signed-fallback
+          if [ -n "$SIGN_KEYSTORE" ] && [ -n "$SIGN_STORE_PASSWORD" ] &&
+             [ -n "$SIGN_KEY_ALIAS" ] && [ -n "$SIGN_KEY_PASSWORD" ]; then
+            printf '%s' "$SIGN_KEYSTORE" | base64 --decode > android/player-ui-signing.jks
+            python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape(value):
+              # Java Properties.load(InputStream) uses Latin-1 and Unicode escapes.
+              units = value.encode("utf-16-be")
+              return "".join(
+                  "\\u" + units[index:index + 2].hex()
+                  for index in range(0, len(units), 2)
+              )
+
+          properties = {
+              "storeFile": str(Path("android/player-ui-signing.jks").resolve()),
+              "storePassword": os.environ["SIGN_STORE_PASSWORD"],
+              "keyAlias": os.environ["SIGN_KEY_ALIAS"],
+              "keyPassword": os.environ["SIGN_KEY_PASSWORD"],
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{key}={escape(value)}\n" for key, value in properties.items()),
+              encoding="ascii",
+          )
+          PY
+            signing=repository-key-signed
+          fi
+          unset SIGN_KEYSTORE SIGN_STORE_PASSWORD SIGN_KEY_ALIAS SIGN_KEY_PASSWORD
+          flutter build apk --release
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$apksigner" verify build/app/outputs/flutter-apk/app-release.apk
+          printf 'signing=%s\n' "$signing" >> "$GITHUB_OUTPUT"
+          printf 'APK signature: %s\n' "$signing" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/key.properties android/player-ui-signing.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glass-dock-apk-${{ steps.build.outputs.signing }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature, ImageFilter;
 import 'dart:async';
 import 'dart:io';
 
@@ -97,6 +98,7 @@ import '../../l10n/l10n.dart';
 part 'player_cast_panel.dart';
 part 'player_overlays.dart';
 part 'player_controls_overlay.dart';
+part 'player_glass_dock.dart';
 part 'player_seek_bar.dart';
 part 'player_controls_widgets.dart';
 part 'player_episodes_panel.dart';
@@ -503,6 +505,7 @@ class _PlayerEngineHostState extends State<PlayerScreen> {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  late final Future<bool> _glassBlurSupported = PhoneNativePlayer.supportsGlassBlur();
   /// Which player this screen should hand off to: the episode list's one-off
   /// pick when there is one, otherwise the standing Settings default.
   ///
@@ -5132,7 +5135,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
 
                   // 6. Controls overlay (phone only — TV uses PlayerTvControls above).
-                  if (!sl<AppMode>().isTv && !_locked)
+                  if (!sl<AppMode>().isTv && !_locked &&
+                      sl<PlaybackPrefs>().playerUiStyle == PlaybackPrefs.playerUiGlassDock)
+                    if (_controlsVisible && !_inPip)
+                      _GlassDock(screen: this)
+                    else
+                      const SizedBox.shrink()
+                  else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
                       // Snappy pop-in, gentle fade-out; eased so it reads as fast.
