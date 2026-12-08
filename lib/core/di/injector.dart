@@ -845,7 +845,11 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   await mangayomiManager.init();
   sl.registerSingleton<MangayomiManager>(mangayomiManager);
 
-  final nuvioManager = NuvioManager(dio: dio, profiles: profileSources);
+  final nuvioManager = NuvioManager(
+    dio: dio,
+    profiles: profileSources,
+    runtimeFactory: () => sl<NuvioRuntime>(),
+  );
   await nuvioManager.init();
   sl.registerSingleton<NuvioManager>(nuvioManager);
   sl.registerLazySingleton<NuvioRuntime>(

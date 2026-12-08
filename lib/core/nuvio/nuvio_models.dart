@@ -128,7 +128,7 @@ class NuvioRepo extends Equatable {
   ];
 }
 
-enum NuvioSettingType { select, text, password, toggle, number }
+enum NuvioSettingType { select, text, password, toggle, number, info }
 
 class NuvioSetting extends Equatable {
   const NuvioSetting({
@@ -156,6 +156,7 @@ class NuvioSetting extends Equatable {
       final String s => _number(s),
       _ => null,
     },
+    NuvioSettingType.info => null,
     NuvioSettingType.select => options.containsKey(value) ? value : null,
   };
 
@@ -182,17 +183,31 @@ class NuvioSetting extends Equatable {
     final seen = <String>{};
     void read(Object? data, [String? mapKey]) {
       if (data is! Map) return;
-      final key = _optStr(data['key'] ?? data['id'] ?? mapKey ?? data['name']);
-      if (key == null || key == '__proto__' || seen.contains(key)) return;
       final type = switch (_optStr(data['type'])?.toLowerCase()) {
         'select' || 'dropdown' => NuvioSettingType.select,
         'text' || 'string' => NuvioSettingType.text,
         'password' => NuvioSettingType.password,
         'toggle' || 'boolean' || 'bool' => NuvioSettingType.toggle,
         'number' => NuvioSettingType.number,
+        'info' => NuvioSettingType.info,
         _ => null,
       };
       if (type == null) return;
+      final key = _optStr(data['key'] ?? data['id'] ?? mapKey ?? data['name']);
+      final description = _optStr(data['description']);
+      final title = _optStr(data['label'] ?? data['title'] ?? data['name']);
+      if (type == NuvioSettingType.info) {
+        if (title != null || description != null) {
+          fields.add(NuvioSetting(
+            key: '',
+            label: title ?? '',
+            type: type,
+            description: description,
+          ));
+        }
+        return;
+      }
+      if (key == null || key == '__proto__' || seen.contains(key)) return;
       final options = <Object, String>{};
       void addOption(Object? value, Object? label) {
         if (value is String || value is bool || (value is num && value.isFinite)) {
@@ -217,8 +232,7 @@ class NuvioSetting extends Equatable {
         }
       }
       if (type == NuvioSettingType.select && options.isEmpty) return;
-      final label = _optStr(data['label'] ?? data['title'] ?? data['name']) ?? key;
-      final description = _optStr(data['description']);
+      final label = title ?? key;
       final field = NuvioSetting(
         key: key,
         label: label,
@@ -268,6 +282,8 @@ class NuvioScraper extends Equatable {
     this.logo,
     this.contentLanguage,
     this.enabled = true,
+    this.hasSettings = false,
+    this.settingsResolved = false,
     this.settings = const [],
     required this.updatedAtMs,
   });
@@ -286,6 +302,8 @@ class NuvioScraper extends Equatable {
   final String? logo;
   final String? contentLanguage;
   final bool enabled;
+  final bool hasSettings;
+  final bool settingsResolved;
   final List<NuvioSetting> settings;
   final int updatedAtMs;
 
@@ -315,6 +333,8 @@ class NuvioScraper extends Equatable {
     String? logo,
     String? contentLanguage,
     bool? enabled,
+    List<NuvioSetting>? settings,
+    bool? settingsResolved,
     int? updatedAtMs,
   }) => NuvioScraper(
     uid: uid,
@@ -330,7 +350,9 @@ class NuvioScraper extends Equatable {
     logo: logo ?? this.logo,
     contentLanguage: contentLanguage ?? this.contentLanguage,
     enabled: enabled ?? this.enabled,
-    settings: settings,
+    hasSettings: hasSettings,
+    settingsResolved: settingsResolved ?? this.settingsResolved,
+    settings: settings ?? this.settings,
     updatedAtMs: updatedAtMs ?? this.updatedAtMs,
   );
 
@@ -348,6 +370,8 @@ class NuvioScraper extends Equatable {
     if (logo != null) 'logo': logo,
     if (contentLanguage != null) 'contentLanguage': contentLanguage,
     'enabled': enabled,
+    'hasSettings': hasSettings,
+    if (settingsResolved) 'settingsResolved': true,
     if (settings.isNotEmpty) 'settings': settings.map((field) => field.toMap()).toList(),
     'updatedAtMs': updatedAtMs,
   };
@@ -386,6 +410,8 @@ class NuvioScraper extends Equatable {
       logo: _optStr(m['logo']),
       contentLanguage: _optStr(m['contentLanguage']),
       enabled: m['enabled'] != false,
+      hasSettings: m['hasSettings'] == true,
+      settingsResolved: m['settingsResolved'] == true,
       settings: NuvioSetting.parse(m['settings'] ?? m['config']),
       updatedAtMs: (m['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
@@ -406,6 +432,8 @@ class NuvioScraper extends Equatable {
     logo,
     contentLanguage,
     enabled,
+    hasSettings,
+    settingsResolved,
     settings,
     updatedAtMs,
   ];
@@ -514,6 +542,7 @@ abstract final class NuvioManifestParser {
           logo: _resolveOptionalUrl(baseUri, _optStr(m['logo'])),
           contentLanguage: _parseContentLanguage(m['contentLanguage']),
           enabled: m['enabled'] != false,
+          hasSettings: m['hasSettings'] == true,
           settings: NuvioSetting.parse(m['settings'] ?? m['config']),
           updatedAtMs: ts,
         ),

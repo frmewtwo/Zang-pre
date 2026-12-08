@@ -1040,7 +1040,11 @@
     entry.fn.apply(global, entry.args);
   };
 
-  global.__nuvioLoadModule = function (code) {
+  global.__nuvioLoadModule = function (code, userConfig, tmdbApiKey) {
+    global.SCRAPER_SETTINGS = userConfig || {};
+    global.TMDB_API_KEY = tmdbApiKey || '';
+    delete global.getStreams;
+    delete global.onSettings;
     __loadedExports = null;
     __logs = [];
     __outbox = [];
@@ -1081,7 +1085,31 @@
     return 'ok';
   };
 
-  global.__nuvioInvoke = function (tmdbId, mediaType, season, episode, userConfig) {
+  global.__nuvioGetSettings = function () {
+    __runState = { done: false, ok: false, streamsJson: '[]', error: null };
+    return Promise.resolve().then(function () {
+      var owner = [__loadedExports, __loadedExports && __loadedExports.default, global]
+        .find(function (candidate) {
+          return candidate && typeof candidate.onSettings === 'function';
+        });
+      return owner ? owner.onSettings() : [];
+    }).then(function (layout) {
+      var json = JSON.stringify(Array.isArray(layout) ? layout : []);
+      __runState = { done: true, ok: true, streamsJson: json, error: null };
+      return json;
+    }).catch(function (err) {
+      __runState = {
+        done: true,
+        ok: false,
+        streamsJson: '[]',
+        error: err && err.message ? String(err.message) : String(err),
+      };
+    });
+  };
+
+  global.__nuvioInvoke = function (tmdbId, mediaType, season, episode, userConfig, tmdbApiKey) {
+    global.SCRAPER_SETTINGS = userConfig || {};
+    global.TMDB_API_KEY = tmdbApiKey || '';
     __runState = {
       done: false,
       ok: false,

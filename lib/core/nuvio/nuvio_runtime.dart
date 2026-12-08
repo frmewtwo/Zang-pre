@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_js/flutter_js.dart';
 
+import '../metadata/tmdb.dart';
 import '../metadata/tmdb_fallback.dart';
 import '../provider/js_call_scheduler.dart';
 import 'nuvio_models.dart';
@@ -230,9 +231,32 @@ class NuvioRuntime {
     return (_cachedCheerioJs!, _cachedHarnessJs!);
   }
 
-  bool get _shouldUseIsolate {
+  bool _shouldUseIsolate({required bool settingsOnly}) {
     if (_runtimeFactory != null || _httpHandler != null) return false;
-    return Platform.isAndroid || (_useBackgroundIsolate ?? false);
+    return settingsOnly ||
+        Platform.isAndroid ||
+        (_useBackgroundIsolate ?? false);
+  }
+
+  Future<List<NuvioSetting>> loadScraperSettings(
+    NuvioScraper scraper, {
+    required Future<String?> Function(CancelToken) loadScript,
+  }) async {
+    final result = await execute(
+      loadScript: (token) async {
+        final code = await loadScript(token);
+        if (code == null || code.isEmpty) {
+          throw StateError('Could not load the script for ${scraper.uid}');
+        }
+        return code;
+      },
+      tmdbId: '',
+      mediaType: '',
+      captureLogs: false,
+      settingsOnly: true,
+    );
+    if (result.error case final error?) throw StateError(error);
+    return NuvioSetting.parse(result.rawStreams);
   }
 
   /// Executes [scriptCode] in a fresh isolated JS context and never throws.
@@ -247,6 +271,7 @@ class NuvioRuntime {
     CancelToken? cancelToken,
     bool captureLogs = true,
     Map<String, dynamic> userConfig = const {},
+    bool settingsOnly = false,
   }) async {
     final sw = Stopwatch()..start();
     final stale = staleProviderCaller();
@@ -293,12 +318,13 @@ class NuvioRuntime {
           );
         }
 
-        if (_shouldUseIsolate) {
+        if (_shouldUseIsolate(settingsOnly: settingsOnly)) {
           return _executeInIsolate(
             cheerioJs: cheerioJs,
             harnessJs: harnessJs,
             scriptCode: code,
             userConfigJson: userConfigJson,
+            settingsOnly: settingsOnly,
             tmdbId: tmdbId,
             mediaType: normalizedType,
             season: season,
@@ -315,6 +341,7 @@ class NuvioRuntime {
           harnessJs: harnessJs,
           scriptCode: code,
           userConfigJson: userConfigJson,
+          settingsOnly: settingsOnly,
           tmdbId: tmdbId,
           mediaType: normalizedType,
           season: season,
@@ -350,6 +377,7 @@ class NuvioRuntime {
     required String harnessJs,
     required String scriptCode,
     required String userConfigJson,
+    required bool settingsOnly,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -367,6 +395,7 @@ class NuvioRuntime {
         harnessJs: harnessJs,
         scriptCode: scriptCode,
         userConfigJson: userConfigJson,
+        settingsOnly: settingsOnly,
         tmdbId: tmdbId,
         mediaType: mediaType,
         season: season,
@@ -402,6 +431,7 @@ class NuvioRuntime {
     required String harnessJs,
     required String scriptCode,
     required String userConfigJson,
+    required bool settingsOnly,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -431,6 +461,7 @@ class NuvioRuntime {
         runId: runId,
         scriptCode: scriptCode,
         userConfigJson: userConfigJson,
+        settingsOnly: settingsOnly,
         tmdbId: tmdbId,
         mediaType: mediaType,
         season: season,
@@ -678,6 +709,7 @@ class _NuvioPoolWorker {
     required int runId,
     required String scriptCode,
     required String userConfigJson,
+    required bool settingsOnly,
     required String tmdbId,
     required String mediaType,
     int? season,
@@ -698,6 +730,7 @@ class _NuvioPoolWorker {
       'runId': runId,
       'scriptCode': scriptCode,
       'userConfigJson': userConfigJson,
+      'settingsOnly': settingsOnly,
       'tmdbId': tmdbId,
       'mediaType': mediaType,
       'season': season,
@@ -817,6 +850,7 @@ void _nuvioPoolWorkerEntry(Map<String, dynamic> args) {
           skipBundleEval: true,
           scriptCode: message['scriptCode'] as String,
           userConfigJson: message['userConfigJson'] as String,
+          settingsOnly: message['settingsOnly'] == true,
           tmdbId: message['tmdbId'] as String,
           mediaType: message['mediaType'] as String,
           season: message['season'] as int?,
@@ -893,6 +927,7 @@ Future<NuvioExecutionResult> _runDriverLoop({
   bool skipBundleEval = false,
   required String scriptCode,
   required String userConfigJson,
+  required bool settingsOnly,
   required String tmdbId,
   required String mediaType,
   int? season,
@@ -949,8 +984,10 @@ Future<NuvioExecutionResult> _runDriverLoop({
   }
 
   // Load scraper module safely.
+  final config = 'JSON.parse(${jsonEncode(userConfigJson)})';
+  final apiKey = jsonEncode(Tmdb.apiKey);
   final loadRes = rt.evaluate(
-    'globalThis.__nuvioLoadModule(${jsonEncode(scriptCode)})',
+    'globalThis.__nuvioLoadModule(${jsonEncode(scriptCode)},$config,$apiKey)',
   );
   drainLogs();
   if (loadRes.isError || loadRes.stringResult != 'ok') {
@@ -965,11 +1002,13 @@ Future<NuvioExecutionResult> _runDriverLoop({
   }
 
   final invokeRes = rt.evaluate(
-    'globalThis.__nuvioInvoke('
-    '${jsonEncode(tmdbId)},'
-    '${jsonEncode(mediaType)},'
-    '${jsonEncode(season)},'
-    '${jsonEncode(episode)},JSON.parse(${jsonEncode(userConfigJson)}))',
+    settingsOnly
+        ? 'globalThis.__nuvioGetSettings(); "started"'
+        : 'globalThis.__nuvioInvoke('
+          '${jsonEncode(tmdbId)},'
+          '${jsonEncode(mediaType)},'
+          '${jsonEncode(season)},'
+          '${jsonEncode(episode)},$config,$apiKey)',
   );
   drainLogs();
   if (invokeRes.isError) {

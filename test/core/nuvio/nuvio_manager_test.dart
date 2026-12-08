@@ -9,6 +9,8 @@ import 'package:watch_app/core/zmode/match_store.dart';
 import 'package:watch_app/core/zmode/zmode_ids.dart';
 import 'package:watch_app/core/zmode/zmode_source_prefs.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
+import 'package:watch_app/core/nuvio/nuvio_models.dart';
+import 'package:watch_app/core/nuvio/nuvio_runtime.dart';
 import 'package:watch_app/core/nuvio/nuvio_script_store.dart';
 import 'package:watch_app/core/playback/pinned_sources.dart';
 import 'package:watch_app/core/profiles/profile_sources.dart';
@@ -57,6 +59,28 @@ class _BatchRecordingBox implements Box<Map> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _SettingsRuntime extends NuvioRuntime {
+  int loads = 0;
+
+  @override
+  Future<List<NuvioSetting>> loadScraperSettings(
+    NuvioScraper scraper, {
+    required Future<String?> Function(CancelToken) loadScript,
+  }) async {
+    loads++;
+    expect(await loadScript(CancelToken()), '/* cached script */');
+    return const [
+      NuvioSetting(key: '', label: 'Note', type: NuvioSettingType.info),
+      NuvioSetting(
+        key: 'enabled',
+        label: 'Enabled',
+        type: NuvioSettingType.toggle,
+        defaultValue: false,
+      ),
+    ];
+  }
+}
+
 void main() {
   late Directory tempDir;
   late Directory scriptDir;
@@ -75,6 +99,46 @@ void main() {
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
+  });
+
+  test('caches discovered schemas in Hive and excludes notes from config', () async {
+    const manifestUrl = 'https://repo.test/manifest.json';
+    final dio = Dio()..httpClientAdapter = _MapHttpAdapter({
+      manifestUrl: (
+        status: 200,
+        body: '{"scrapers":[{"id":"sample","filename":"sample.js","hasSettings":true}]}',
+      ),
+      'https://repo.test/sample.js': (status: 200, body: '/* cached script */'),
+    });
+    final runtime = _SettingsRuntime();
+    addTearDown(runtime.dispose);
+    final manager = NuvioManager(
+      dio: dio,
+      scriptStore: scriptStore,
+      runtimeFactory: () => runtime,
+    );
+    await manager.init();
+    final scraper = (await manager.addRepo(manifestUrl)).scrapers.single;
+    expect(runtime.loads, 0);
+    final results = await Future.wait([
+      manager.resolveSettings(scraper),
+      manager.resolveSettings(scraper),
+    ]);
+    expect(results.first, hasLength(2));
+    expect(results.last, results.first);
+    expect(runtime.loads, 1);
+    expect(manager.scraperConfig(scraper), {'enabled': false});
+    await manager.setScraperConfig(scraper.uid, {'': 'ignored', 'enabled': true});
+    expect(manager.scraperConfig(scraper), {'enabled': true});
+
+    final reopened = NuvioManager(
+      scriptStore: scriptStore,
+      runtimeFactory: () => runtime,
+    );
+    await reopened.init();
+    expect(await reopened.resolveSettings(scraper), results.first);
+    expect(reopened.scraperConfig(scraper), {'enabled': true});
+    expect(runtime.loads, 1);
   });
 
   test(

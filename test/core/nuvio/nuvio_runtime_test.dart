@@ -7,6 +7,7 @@ import 'package:watch_app/core/provider/js_call_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/logging/app_logger.dart';
+import 'package:watch_app/core/metadata/tmdb.dart';
 import 'package:watch_app/core/nuvio/nuvio_manager.dart';
 import 'package:watch_app/core/nuvio/nuvio_models.dart';
 import 'package:watch_app/core/nuvio/nuvio_provider.dart';
@@ -247,6 +248,40 @@ void main() {
       });
     }
 
+    test('loads asynchronous onSettings from a default export in the worker', () async {
+      final runtime = NuvioRuntime(assetLoader: _readAssetFile);
+      addTearDown(runtime.dispose);
+      final scraper = NuvioManifestParser.parse(
+        '{"scrapers":[{"id":"sample","filename":"sample.js","hasSettings":true}]}',
+        manifestUrl: 'https://repo.test/manifest.json',
+      ).scrapers.single;
+
+      final fields = await runtime.loadScraperSettings(
+        scraper,
+        loadScript: (_) async => '''
+          module.exports.default = {
+            onSettings: async () => {
+              await new Promise(resolve => setTimeout(resolve, 5));
+              return [{type: 'info', label: 'Worker note'}];
+            }
+          };
+        ''',
+      );
+      expect(fields.single.type, NuvioSettingType.info);
+      expect(fields.single.label, 'Worker note');
+      expect(runtime.idleWorkerCount, 1);
+
+      await runtime.loadScraperSettings(
+        scraper,
+        loadScript: (_) async => 'globalThis.onSettings = () => [{type: "info", label: "Global"}];',
+      );
+      final missing = await runtime.loadScraperSettings(
+        scraper,
+        loadScript: (_) async => 'module.exports = {};',
+      );
+      expect(missing, isEmpty);
+    });
+
     for (final useWorker in [false, true]) {
       test('passes settings as the fifth argument (worker: $useWorker)', () async {
         final runtime = NuvioRuntime(
@@ -255,13 +290,24 @@ void main() {
         );
         addTearDown(runtime.dispose);
         final result = await runtime.execute(
-          scriptCode: 'module.exports = { getStreams: (id, type, s, e, config) => [config] };',
+          scriptCode: '''
+            module.exports.getStreams = (id, type, s, e, config) => [{
+              ...config,
+              sameConfig: config === globalThis.SCRAPER_SETTINGS,
+              tmdbKey: globalThis.TMDB_API_KEY
+            }];
+          ''',
           userConfig: {'region': 'gb', 'enabled': true},
           tmdbId: '550',
           mediaType: 'movie',
         );
         expect(result.ok, isTrue, reason: result.error);
-        expect(result.rawStreams.single, {'region': 'gb', 'enabled': true});
+        expect(result.rawStreams.single, {
+          'region': 'gb',
+          'enabled': true,
+          'sameConfig': true,
+          'tmdbKey': Tmdb.apiKey,
+        });
       });
     }
 

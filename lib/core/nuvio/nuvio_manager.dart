@@ -13,6 +13,7 @@ import '../profiles/profile_sources.dart';
 import '../zmode/match_store.dart';
 import '../zmode/zmode_source_prefs.dart';
 import 'nuvio_models.dart';
+import 'nuvio_runtime.dart';
 import 'nuvio_script_store.dart';
 
 /// Result returned when adding or refreshing a Nuvio plugin repository.
@@ -38,12 +39,14 @@ class NuvioManager extends ChangeNotifier {
     Box<Map>? scrapersBox,
     Box<dynamic>? prefsBox,
     ProfileSources? profiles,
+    NuvioRuntime Function()? runtimeFactory,
   }) : _dio = dio ?? Dio(),
        _scriptStore = scriptStore ?? NuvioScriptStore(),
        _reposBox = reposBox,
        _scrapersBox = scrapersBox,
        _prefsBox = prefsBox,
-       _profiles = profiles {
+       _profiles = profiles,
+       _runtimeFactory = runtimeFactory {
     _profiles?.revision.addListener(_onProfilesChanged);
   }
 
@@ -62,6 +65,9 @@ class NuvioManager extends ChangeNotifier {
   final Dio _dio;
   final NuvioScriptStore _scriptStore;
   final ProfileSources? _profiles;
+  final NuvioRuntime Function()? _runtimeFactory;
+  final _settingsLoads =
+      Map<NuvioScraper, Future<List<NuvioSetting>>>.identity();
   Box<Map>? _reposBox;
   Box<Map>? _scrapersBox;
   Box<dynamic>? _prefsBox;
@@ -651,10 +657,61 @@ class NuvioManager extends ChangeNotifier {
   /// Exports light metadata snapshot for [SourcesBackup] & [ProfileSources].
   static const _settingsPrefix = 'scraperSettings:';
 
+  Future<List<NuvioSetting>> resolveSettings(NuvioScraper scraper) async {
+    await _ensureReady();
+    final current = _scrapers[scraper.uid];
+    if (current == null || _removals.containsKey(scraper.repoId)) {
+      throw StateError('Scraper is no longer installed');
+    }
+    if (current.settings.isNotEmpty ||
+        current.settingsResolved ||
+        !current.hasSettings) {
+      return current.settings;
+    }
+    final load = _settingsLoads.putIfAbsent(current, () async {
+      final runtime = _runtimeFactory?.call() ?? NuvioRuntime(dio: _dio);
+      try {
+        final settings = await runtime.loadScraperSettings(
+          current,
+          loadScript: (token) => loadScript(current, cancelToken: token),
+        );
+        if (!identical(_scrapers[current.uid], current) ||
+            _removals.containsKey(current.repoId)) {
+          throw StateError('Scraper changed while loading settings');
+        }
+        final updated = current.copyWith(
+          settings: settings,
+          settingsResolved: true,
+        );
+        final write = _scrapersBox!.put(updated.uid, updated.toMap());
+        _scrapers[updated.uid] = updated;
+        try {
+          await write;
+        } catch (_) {
+          if (identical(_scrapers[current.uid], updated)) {
+            _scrapers[current.uid] = current;
+          }
+          rethrow;
+        }
+        notifyListeners();
+        return settings;
+      } finally {
+        if (_runtimeFactory == null) runtime.dispose();
+      }
+    });
+    try {
+      return await load;
+    } finally {
+      if (identical(_settingsLoads[current], load)) {
+        _settingsLoads.remove(current);
+      }
+    }
+  }
+
   Map<String, dynamic> scraperConfig(NuvioScraper scraper) {
     final saved = _prefsBox?.get('$_settingsPrefix${scraper.uid}');
     return {
-      for (final field in scraper.settings)
+      for (final field in (_scrapers[scraper.uid] ?? scraper).settings)
         if ((field.normalize(saved is Map ? saved[field.key] : null) ??
                 field.defaultValue) case final value?)
           field.key: value,

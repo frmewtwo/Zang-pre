@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,15 @@ import 'package:watch_app/l10n/app_localizations.dart';
 
 class _MemNuvioManager extends NuvioManager {
   List<NuvioSetting> declaredSettings = const [];
+  Completer<List<NuvioSetting>>? pendingSettings;
+  int settingsLoads = 0;
+
+  @override
+  Future<List<NuvioSetting>> resolveSettings(NuvioScraper scraper) {
+    settingsLoads++;
+    return pendingSettings!.future;
+  }
+
   Map<String, dynamic> savedSettings = {};
 
   @override
@@ -122,6 +133,7 @@ class _MemNuvioManager extends NuvioManager {
     final scraper = NuvioScraper(
       uid: 'repo_1:vid',
       settings: declaredSettings,
+      hasSettings: pendingSettings != null,
       repoId: 'repo_1',
       manifestId: 'vid',
       name: 'VidPlugin',
@@ -196,6 +208,43 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(manager.savedSettings, {'secret': 'fixture-token'});
+  });
+
+  testWidgets('hasSettings shows a gear and loads the schema on tap', (
+    tester,
+  ) async {
+    final pending = Completer<List<NuvioSetting>>();
+    final manager = _MemNuvioManager()..pendingSettings = pending;
+    await manager.addRepo('https://repo.test/manifest.json');
+    await tester.pumpWidget(wrap(NuvioSourcesScreen(
+      manager: manager,
+      provider: NuvioProvider(manager: manager, runtime: NuvioRuntime()),
+    )));
+    final expand = find.byKey(const Key('nuvio_expand_repo_1'));
+    await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+
+    final gear = find.byKey(const Key('nuvio_settings_repo_1:vid'));
+    expect(gear, findsOneWidget);
+    expect(manager.settingsLoads, 0);
+    await tester.ensureVisible(gear);
+    await tester.pumpAndSettle();
+    await tester.tap(gear);
+    await tester.pump();
+    expect(manager.settingsLoads, 1);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.complete(const [
+      NuvioSetting(key: '', label: 'Read this note', type: NuvioSettingType.info),
+      NuvioSetting(key: 'region', label: 'Region', type: NuvioSettingType.text),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Read this note'), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    expect(find.byKey(const ValueKey('nuvio_config_region')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('adds, toggles, refreshes, shows errors, and removes repo', (

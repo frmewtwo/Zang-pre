@@ -258,9 +258,8 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
       context: context,
       builder: (_) => _PluginSettingsDialog(
         scraper: scraper,
-        values: manager.scraperConfig(scraper),
+        manager: manager,
         isTv: _isTv,
-        onSave: (values) => manager.setScraperConfig(scraper.uid, values),
       ),
     );
   }
@@ -503,7 +502,7 @@ class _NuvioSourcesScreenState extends State<NuvioSourcesScreen> {
                         scraper.uid, enabled,
                       ),
                       onTest: () => _openTester(scraper: scraper),
-                      onSettings: scraper.settings.isEmpty
+                      onSettings: scraper.settings.isEmpty && !scraper.hasSettings
                           ? null
                           : () => _openSettings(scraper),
                     ),
@@ -1266,15 +1265,13 @@ class _ScraperRow extends StatelessWidget {
 class _PluginSettingsDialog extends StatefulWidget {
   const _PluginSettingsDialog({
     required this.scraper,
-    required this.values,
+    required this.manager,
     required this.isTv,
-    required this.onSave,
   });
 
   final NuvioScraper scraper;
-  final Map<String, dynamic> values;
+  final NuvioManager manager;
   final bool isTv;
-  final Future<void> Function(Map<String, dynamic>) onSave;
 
   @override
   State<_PluginSettingsDialog> createState() => _PluginSettingsDialogState();
@@ -1282,7 +1279,43 @@ class _PluginSettingsDialog extends StatefulWidget {
 
 class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
   final _controllers = <String, TextEditingController>{};
-  late Map<String, dynamic> _values = Map.of(widget.values);
+  late List<NuvioSetting> _fields;
+  late Map<String, dynamic> _values;
+  bool _loading = false;
+  bool _loadFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fields = widget.scraper.settings;
+    _values = widget.manager.scraperConfig(widget.scraper);
+    if (_fields.isEmpty &&
+        widget.scraper.hasSettings &&
+        !widget.scraper.settingsResolved) {
+      _loading = true;
+      _loadSettings();
+    }
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final fields = await widget.manager.resolveSettings(widget.scraper);
+      if (!mounted) return;
+      final values = widget.manager.scraperConfig(widget.scraper);
+      setState(() {
+        _fields = fields;
+        _values = values;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
+  }
+
   String? _invalidField;
   bool _saving = false;
   bool _saveFailed = false;
@@ -1300,7 +1333,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
       _invalidField = null;
       _saveFailed = false;
       _values = {
-        for (final field in widget.scraper.settings)
+        for (final field in _fields)
           if (field.defaultValue != null) field.key: field.defaultValue,
       };
       for (final entry in _controllers.entries) {
@@ -1311,7 +1344,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
 
   Future<void> _save() async {
     final values = Map<String, dynamic>.of(_values);
-    for (final field in widget.scraper.settings) {
+    for (final field in _fields) {
       final text = _controllers[field.key]?.text;
       if (text == null) continue;
       if (field.type == NuvioSettingType.number && text.trim().isEmpty) {
@@ -1332,7 +1365,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
       _saveFailed = false;
     });
     try {
-      await widget.onSave(values);
+      await widget.manager.setScraperConfig(widget.scraper.uid, values);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (mounted) {
@@ -1345,6 +1378,15 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
   }
 
   Widget _buildField(NuvioSetting field) {
+    if (field.type == NuvioSettingType.info) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: field.label.isEmpty ? null : Text(field.label),
+          subtitle: field.description == null ? null : Text(field.description!),
+        ),
+      );
+    }
     final value = _values[field.key];
     void update(Object? value) => setState(() => _values[field.key] = value);
     final description = field.description;
@@ -1413,6 +1455,7 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final editable = _fields.any((field) => field.type != NuvioSettingType.info);
     return AlertDialog(
       title: Text(widget.scraper.name),
       content: SizedBox(
@@ -1422,7 +1465,13 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final field in widget.scraper.settings)
+              if (_loading)
+                const Center(child: CircularProgressIndicator())
+              else if (_loadFailed)
+                Text(l10n.error)
+              else if (_fields.isEmpty)
+                Text(l10n.noResults),
+              for (final field in _fields)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _buildField(field),
@@ -1433,12 +1482,17 @@ class _PluginSettingsDialogState extends State<_PluginSettingsDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : _reset, child: Text(l10n.resetToDefaults)),
+        if (editable)
+          TextButton(
+            onPressed: _saving ? null : _reset,
+            child: Text(l10n.resetToDefaults),
+          ),
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
+          child: Text(editable ? l10n.cancel : l10n.close),
         ),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(l10n.save)),
+        if (editable)
+          FilledButton(onPressed: _saving ? null : _save, child: Text(l10n.save)),
       ],
     );
   }

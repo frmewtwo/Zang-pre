@@ -3,6 +3,52 @@ import 'package:watch_app/core/nuvio/nuvio_models.dart';
 
 void main() {
   group('NuvioManifestParser', () {
+    test('retains hasSettings without an inline schema', () {
+      final parsed = NuvioManifestParser.parse(
+        '{"scrapers":[{"id":"sample","filename":"sample.js","hasSettings":true}]}',
+        manifestUrl: 'https://repo.test/manifest.json',
+      );
+      final scraper = parsed.scrapers.single;
+      expect(scraper.hasSettings, isTrue);
+      expect(scraper.settings, isEmpty);
+      expect(NuvioScraper.fromMap(scraper.toMap()), scraper);
+    });
+
+    test('parses keyless notes, select options, and toggle defaults', () {
+      final fields = NuvioSetting.parse([
+        {'type': 'info', 'label': 'First note'},
+        {'type': 'info', 'label': 'Second note', 'description': 'Details'},
+        {
+          'key': 'region',
+          'type': 'select',
+          'options': [{'value': 'gb', 'label': 'United Kingdom'}],
+          'defaultValue': 'gb',
+        },
+        {
+          'key': 'quality',
+          'type': 'select',
+          'options': {'hd': 'HD'},
+        },
+        {'key': 'enabled', 'type': 'toggle', 'defaultValue': true},
+        {'type': 'text', 'label': 'Invalid keyless input'},
+      ]);
+      expect(fields.map((field) => field.type), [
+        NuvioSettingType.info,
+        NuvioSettingType.info,
+        NuvioSettingType.select,
+        NuvioSettingType.select,
+        NuvioSettingType.toggle,
+      ]);
+      expect(fields.first.key, isEmpty);
+      expect(fields.first.normalize('ignored'), isNull);
+      expect(fields[1].description, 'Details');
+      expect(fields[2].options, {'gb': 'United Kingdom'});
+      expect(fields[2].defaultValue, 'gb');
+      expect(fields[3].options, {'hd': 'HD'});
+      expect(fields[4].defaultValue, isTrue);
+      expect(NuvioSetting.parse(fields.map((field) => field.toMap()).toList()), fields);
+    });
+
     test('parses object manifest with relative and absolute filename URLs', () {
       const manifestUrl =
           'https://raw.githubusercontent.com/yoruix/nuvio-providers/main/manifest.json';
