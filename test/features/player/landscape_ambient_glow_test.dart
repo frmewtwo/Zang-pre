@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_app/features/player/landscape_ambient_glow.dart';
+import 'package:watch_app/features/player/watch_page_info.dart';
 
 void main() {
   final samplePng = base64Decode(
@@ -50,7 +51,7 @@ void main() {
   });
 
   group('LandscapeAmbientGlow widget', () {
-    testWidgets('renders elliptical radial glow on live frame and hides when deactivated', (
+    testWidgets('renders full-bleed multi-zone glow on live frame and hides when deactivated', (
       tester,
     ) async {
       final frames = StreamController<Uint8List?>.broadcast();
@@ -85,30 +86,94 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
 
-      final boxFinder = find.byKey(const ValueKey('landscape-ambient-glow'));
-      expect(boxFinder, findsOneWidget);
-      final box = tester.widget<DecoratedBox>(boxFinder);
-      final gradient = (box.decoration as BoxDecoration).gradient! as RadialGradient;
-      expect(gradient.colors.first.a, closeTo(0.42, 0.02));
-      expect(gradient.colors.last, Colors.transparent);
+      final glowFinder = find.byKey(const ValueKey('landscape-ambient-glow'));
+      expect(glowFinder, findsOneWidget);
+      for (final edgeKey in const [
+        'landscape-ambient-left',
+        'landscape-ambient-right',
+        'landscape-ambient-top',
+        'landscape-ambient-bottom',
+      ]) {
+        final box = tester.widget<DecoratedBox>(find.byKey(ValueKey(edgeKey)));
+        final gradient = (box.decoration as BoxDecoration).gradient! as RadialGradient;
+        expect(gradient.colors.first.a, closeTo(0.63, 0.02));
+        expect(gradient.colors.last, Colors.transparent);
+      }
+
+      final wash = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('landscape-ambient-base-wash')),
+      );
+      final linear = (wash.decoration as BoxDecoration).gradient! as LinearGradient;
+      expect(linear.colors.first.a, closeTo(0.15, 0.02));
 
       final switcher = tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher));
-      expect(switcher.duration, const Duration(milliseconds: 1200));
+      expect(switcher.duration, const Duration(milliseconds: 1000));
 
       // Toggling active off (ambientPlayer=false / cover / PiP / background) hides immediately.
       hostSetState(() => active = false);
       await tester.pump();
-      expect(boxFinder, findsNothing);
+      expect(glowFinder, findsNothing);
       expect(frames.hasListener, isFalse);
 
       // Toggling active back on restores glow and re-subscribes.
       hostSetState(() => active = true);
       await tester.pump();
-      expect(boxFinder, findsOneWidget);
+      expect(glowFinder, findsOneWidget);
       expect(frames.hasListener, isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(frames.hasListener, isFalse);
+      await frames.close();
+    });
+
+    testWidgets('paints distinct edge-matched left/right/top/bottom colors', (
+      tester,
+    ) async {
+      final frames = StreamController<Uint8List?>.broadcast();
+      AmbientEdgeColors? reported;
+      const expectedEdges = (
+        left: Color(0xFFFF3333),
+        right: Color(0xFF3333FF),
+        top: Color(0xFF33FF33),
+        bottom: Color(0xFFFFFF33),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: LandscapeAmbientGlow(
+                  active: true,
+                  frameStream: frames.stream,
+                  decodeColors: (_) async => expectedEdges,
+                  onColorsChanged: (c) => reported = c,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      frames.add(Uint8List.fromList([1, 2, 3, 4]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(reported, expectedEdges);
+
+      Color edgeBaseColor(String key) {
+        final box = tester.widget<DecoratedBox>(find.byKey(ValueKey(key)));
+        final g = (box.decoration as BoxDecoration).gradient! as RadialGradient;
+        return g.colors.first.withValues(alpha: 1.0);
+      }
+
+      expect(edgeBaseColor('landscape-ambient-left'), expectedEdges.left);
+      expect(edgeBaseColor('landscape-ambient-right'), expectedEdges.right);
+      expect(edgeBaseColor('landscape-ambient-top'), expectedEdges.top);
+      expect(edgeBaseColor('landscape-ambient-bottom'), expectedEdges.bottom);
+
+      await tester.pumpWidget(const SizedBox.shrink());
       await frames.close();
     });
 
@@ -148,6 +213,8 @@ void main() {
                         active: active,
                         frameStream: frames.stream,
                         initialColors: const (
+                          left: Color(0xFFCC4422),
+                          right: Color(0xFF2244CC),
                           top: Color(0xFFCC4422),
                           bottom: Color(0xFF702512),
                         ),

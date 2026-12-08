@@ -1985,12 +1985,16 @@ class PhonePlayerActivity : Activity() {
     private var ambientAnimator: android.animation.ValueAnimator? = null
     private var ambientTopColor = android.graphics.Color.BLACK
     private var ambientBottomColor = android.graphics.Color.BLACK
+    private var ambientEdgeColors = AmbientEdgeColors()
     private var ambientReady = false
     private var isActivityResumed = false
     private var inPipMode = false
 
     private fun isPortraitWatchPage(): Boolean =
         resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT && watchPage
+
+    private fun ambientIntervalMs(): Long =
+        if (isLandscapeAmbientActive()) 3_000L else 6_000L
 
     internal fun isLandscapeAmbientActive(): Boolean =
         shouldRunLandscapeAmbient(
@@ -2011,6 +2015,7 @@ class PhonePlayerActivity : Activity() {
         if (!::playerView.isInitialized) return
         val root = findViewById<View>(R.id.watch_root) ?: return
         if (isPortraitWatchPage()) {
+            val switchedFromLandscape = root.background is LandscapeAmbientDrawable
             playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
             // Reattach the glow if a previous layout pass flattened it to black;
@@ -2028,20 +2033,23 @@ class PhonePlayerActivity : Activity() {
                 // last painted here, so clear it explicitly.
                 watchPanel?.header?.background = null
             }
+            if (switchedFromLandscape) stopAmbient()
             if (shouldRunAmbient()) startAmbient() else stopAmbient()
             return
         }
 
         if (isLandscapeAmbientActive()) {
+            val wasLandscape = root.background is LandscapeAmbientDrawable
             val drawable = landscapeAmbientDrawable ?: LandscapeAmbientDrawable().also {
                 landscapeAmbientDrawable = it
             }
             if (ambientReady) {
-                drawable.setColors(ambientTopColor, ambientBottomColor)
+                drawable.setEdgeColors(ambientEdgeColors)
             }
             root.background = drawable
             playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             playerView.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+            if (!wasLandscape) stopAmbient()
             if (shouldRunAmbient()) startAmbient() else stopAmbient()
         } else {
             root.setBackgroundColor(getColor(R.color.phone_player_background))
@@ -2054,10 +2062,11 @@ class PhonePlayerActivity : Activity() {
     private val ambientRunnable = object : Runnable {
         override fun run() {
             if (!shouldRunAmbient()) return
+            val intervalMs = ambientIntervalMs()
             // A paused picture never changes — resampling it only burns
             // battery for identical colors (mpv's sampler does the same).
             if (player?.isPlaying != true && ambientReady) {
-                ambientHandler?.postDelayed(this, 6_000L)
+                ambientHandler?.postDelayed(this, intervalMs)
                 return
             }
             // A tiny grab is enough to average a color from — no need for a
@@ -2081,21 +2090,27 @@ class PhonePlayerActivity : Activity() {
                 val cropped = if (r[0] != 0 || r[1] != 0 || r[2] != frame.width || r[3] != frame.height) {
                     runCatching { android.graphics.Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]) }.getOrNull()
                 } else null
-                val (top, bottom) = ambientGlowColor(cropped ?: frame)
-                cropped?.recycle()
-                frame.recycle()
-                val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
-                    ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
-                // A fully unreadable grab must not paint an existing glow away.
-                if (lum >= 28 || !ambientReady) {
-                    if (isPortraitWatchPage()) {
+                val sample = cropped ?: frame
+                if (isPortraitWatchPage()) {
+                    val (top, bottom) = ambientGlowColor(sample)
+                    val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
+                        ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
+                    // A fully unreadable grab must not paint an existing glow away.
+                    if (lum >= 28 || !ambientReady) {
+                        ambientEdgeColors = AmbientEdgeColors(top, top, top, bottom)
                         applyAmbientColors(top, bottom)
-                    } else if (isLandscapeAmbientActive()) {
-                        applyLandscapeAmbientColors(top, bottom)
+                    }
+                } else if (isLandscapeAmbientActive()) {
+                    val edges = ambientEdgeGlowColor(sample)
+                    val lum = ambientEdgeLuminance(edges)
+                    if (lum >= 28 || !ambientReady) {
+                        applyLandscapeAmbientColors(edges)
                     }
                 }
+                cropped?.recycle()
+                frame.recycle()
             }
-            ambientHandler?.postDelayed(this, 6_000L)
+            ambientHandler?.postDelayed(this, intervalMs)
         }
     }
 
@@ -2188,7 +2203,7 @@ class PhonePlayerActivity : Activity() {
         })
     }
 
-    private fun applyLandscapeAmbientColors(newTop: Int, newBottom: Int) {
+    private fun applyLandscapeAmbientColors(newColors: AmbientEdgeColors) {
         if (!isLandscapeAmbientActive()) return
         val root = findViewById<View>(R.id.watch_root) ?: return
         if (root.width <= 0 || root.height <= 0) return
@@ -2196,19 +2211,23 @@ class PhonePlayerActivity : Activity() {
             landscapeAmbientDrawable = it
         }
         root.background = drawable
-        val fromTop = ambientTopColor
-        val fromBottom = ambientBottomColor
+        val from = ambientEdgeColors
         val evaluator = android.animation.ArgbEvaluator()
         ambientAnimator?.cancel()
         ambientAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1_200L
+            duration = 1_000L
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
-                val t = evaluator.evaluate(f, fromTop, newTop) as Int
-                val b = evaluator.evaluate(f, fromBottom, newBottom) as Int
-                drawable.setColors(t, b)
-                ambientTopColor = t
-                ambientBottomColor = b
+                val interpolated = AmbientEdgeColors(
+                    left = evaluator.evaluate(f, from.left, newColors.left) as Int,
+                    right = evaluator.evaluate(f, from.right, newColors.right) as Int,
+                    top = evaluator.evaluate(f, from.top, newColors.top) as Int,
+                    bottom = evaluator.evaluate(f, from.bottom, newColors.bottom) as Int,
+                )
+                drawable.setEdgeColors(interpolated)
+                ambientEdgeColors = interpolated
+                ambientTopColor = interpolated.top
+                ambientBottomColor = interpolated.bottom
             }
             start()
         }

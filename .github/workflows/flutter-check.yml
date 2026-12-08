@@ -143,7 +143,7 @@ jobs:
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > local.properties
           gradle :app:testDebugUnitTest \
             --tests "com.spyou.watch_app.AmbientGlowTest" \
-            --tests "com.spyou.watch_app.PhonePlayerLayoutTest.landscape*"
+            --tests "com.spyou.watch_app.PhonePlayerLayoutTest.landscape ambient*"
 
       - name: Run Android unit tests
         working-directory: android

@@ -294,5 +294,44 @@ void main() {
       expect(c.top, const Color(0xFF000000));
       expect(c.bottom, const Color(0xFF000000));
     });
+
+    test('edge sampling captures independent left, right, top, and bottom zones', () {
+      // 4x4 RGBA: left col red-heavy, right col blue-heavy, top/bottom rows distinct.
+      final bytes = ByteData(4 * 4 * 4);
+      void setPx(int x, int y, int r, int g, int b) {
+        final o = (y * 4 + x) * 4;
+        bytes.setUint8(o, r);
+        bytes.setUint8(o + 1, g);
+        bytes.setUint8(o + 2, b);
+        bytes.setUint8(o + 3, 255);
+      }
+
+      for (var y = 0; y < 4; y++) {
+        for (var x = 0; x < 4; x++) {
+          if (x == 0) {
+            setPx(x, y, 220, 40, 40);
+          } else if (x == 3) {
+            setPx(x, y, 40, 40, 220);
+          } else if (y == 0) {
+            setPx(x, y, 40, 220, 40);
+          } else {
+            setPx(x, y, 200, 180, 40);
+          }
+        }
+      }
+
+      final edges = ambientEdgeGlowColor(bytes, 4, 4);
+      expect(edges.left.r, greaterThan(edges.left.b));
+      expect(edges.right.b, greaterThan(edges.right.r));
+      expect(edges.top.g, greaterThan(edges.bottom.g * 0.8));
+      expect(edges.bottom.r, greaterThan(edges.top.r));
+      expect(ambientEdgeLuminance(edges), greaterThanOrEqualTo(28));
+
+      final empty = ambientEdgeGlowColor(ByteData(0), 0, 0);
+      expect(empty.left, const Color(0xFF000000));
+      expect(empty.right, const Color(0xFF000000));
+      expect(empty.top, const Color(0xFF000000));
+      expect(empty.bottom, const Color(0xFF000000));
+    });
   });
 }
