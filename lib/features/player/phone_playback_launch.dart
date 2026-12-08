@@ -592,7 +592,7 @@ Future<bool> launchPhonePlayback({
 /// Resolution and persistence stay in Dart; the Activity is only a player.
 /// Only one player is on screen at a time, so plain statics hold the session.
 class PhoneNativePlayer {
-  String _glassEpisodeLabel(AppLocalizations l10n, Episode episode, int index) {
+  static String _glassEpisodeLabel(AppLocalizations l10n, Episode episode, int index) {
     final season = episode.season;
     final number = seasonEpisodeOf(_episodes, episode) ?? episodeNumberInt(episode);
     final ordinal = number == null
