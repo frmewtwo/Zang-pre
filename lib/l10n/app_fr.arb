@@ -2877,9 +2877,9 @@
 	"seekbarStyleNormal": "Normal",
 	"playerUiStyle": "Interface du lecteur",
 	"playerUiClassic": "Classique",
-	"playerUiGlassDock": "Barre vitrée",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "Flou du verre",
-	"playerGlassBlurHelp": "S’applique à la barre vitrée.",
+	"playerGlassBlurHelp": "S’applique à Nuvio Larp.",
 	"playerGlassLive": "En direct",
 	"playerGlassEndsAt": "Se termine à {time}",
 	"playerGlassEpisode": "É{episode}"

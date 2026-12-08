@@ -11,8 +11,6 @@ import android.os.Handler
 import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import kotlin.math.roundToInt
 
 /** Samples only the existing playback texture. Each effect view shows the
@@ -21,11 +19,11 @@ internal class GlassVideoBackdrop(
     private val handler: Handler,
     private val texture: () -> TextureView?,
     private val eligible: () -> Boolean,
-    private val surfaces: () -> List<FrameLayout>,
+    private val surfaces: () -> List<GlassHostLayout>,
 ) {
     private var bitmap: Bitmap? = null
     private var lastCapture = -250L
-    private val layers = mutableMapOf<FrameLayout, Layer>()
+    private val layers = mutableMapOf<GlassHostLayout, Layer>()
     private val videoLocation = IntArray(2)
     private val capture = Runnable { captureFrame() }
 
@@ -40,7 +38,7 @@ internal class GlassVideoBackdrop(
 
     fun stop() {
         handler.removeCallbacks(capture)
-        for ((host, layer) in layers) host.removeView(layer)
+        for (host in layers.keys) host.setBackdrop(null)
         layers.clear()
         bitmap?.recycle()
         bitmap = null
@@ -72,15 +70,16 @@ internal class GlassVideoBackdrop(
         view.getLocationOnScreen(videoLocation)
         val hosts = surfaces().filter { it.isShown }
         for (host in layers.keys.toList()) {
-            if (host !in hosts) layers.remove(host)?.let(host::removeView)
+            if (host !in hosts) {
+                layers.remove(host)
+                host.setBackdrop(null)
+            }
         }
         for (host in hosts) {
             val layer = layers.getOrPut(host) {
-                Layer(host).also {
-                    host.addView(it, 0, FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                    ))
-                    it.setRenderEffect(RenderEffect.createBlurEffect(12f, 12f, Shader.TileMode.CLAMP))
+                Layer(host) { bitmap }.also {
+                    it.setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
+                    host.setBackdrop(it)
                 }
             }
             layer.update(view, videoLocation)
@@ -88,10 +87,13 @@ internal class GlassVideoBackdrop(
         refresh()
     }
 
-    private inner class Layer(host: FrameLayout) : View(host.context) {
+    internal class Layer(host: GlassHostLayout, private val bitmap: () -> Bitmap?) : View(host.context) {
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val destination = RectF()
         private val location = IntArray(2)
+        private val origin = IntArray(2)
+        private var videoWidth = 0
+        private var videoHeight = 0
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -101,19 +103,23 @@ internal class GlassVideoBackdrop(
                 }
             }
             clipToOutline = true
-            alpha = 0.7f
+            alpha = 1f
         }
 
-        fun update(texture: TextureView, origin: IntArray) {
-            getLocationOnScreen(location)
-            val x = (origin[0] - location[0]).toFloat()
-            val y = (origin[1] - location[1]).toFloat()
-            destination.set(x, y, x + texture.width, y + texture.height)
+        fun update(texture: TextureView, videoLocation: IntArray) {
+            origin[0] = videoLocation[0]
+            origin[1] = videoLocation[1]
+            videoWidth = texture.width
+            videoHeight = texture.height
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
-            bitmap?.let { canvas.drawBitmap(it, null, destination, paint) }
+            getLocationOnScreen(location)
+            val x = (origin[0] - location[0]).toFloat()
+            val y = (origin[1] - location[1]).toFloat()
+            destination.set(x, y, x + videoWidth, y + videoHeight)
+            bitmap()?.let { canvas.drawBitmap(it, null, destination, paint) }
         }
     }
 }

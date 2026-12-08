@@ -6191,13 +6191,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get playerUiClassic => 'Klasik';
 
   @override
-  String get playerUiGlassDock => 'Panel kaca';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'Buram kaca';
 
   @override
-  String get playerGlassBlurHelp => 'Berlaku untuk panel kaca.';
+  String get playerGlassBlurHelp => 'Berlaku untuk Nuvio Larp.';
 
   @override
   String get playerGlassLive => 'Langsung';

@@ -6029,13 +6029,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerUiClassic => '经典';
 
   @override
-  String get playerUiGlassDock => '玻璃控制栏';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => '玻璃模糊';
 
   @override
-  String get playerGlassBlurHelp => '适用于玻璃控制栏。';
+  String get playerGlassBlurHelp => '适用于 Nuvio Larp。';
 
   @override
   String get playerGlassLive => '实时';
@@ -10850,13 +10850,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get playerUiClassic => '經典';
 
   @override
-  String get playerUiGlassDock => '玻璃控制列';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => '玻璃模糊';
 
   @override
-  String get playerGlassBlurHelp => '適用於玻璃控制列。';
+  String get playerGlassBlurHelp => '適用於 Nuvio Larp。';
 
   @override
   String get playerGlassLive => '即時';

@@ -2877,9 +2877,9 @@
 	"seekbarStyleNormal": "Normal",
 	"playerUiStyle": "Player-Oberfläche",
 	"playerUiClassic": "Klassisch",
-	"playerUiGlassDock": "Glas-Dock",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "Glasunschärfe",
-	"playerGlassBlurHelp": "Gilt für das Glas-Dock.",
+	"playerGlassBlurHelp": "Gilt für Nuvio Larp.",
 	"playerGlassLive": "Live",
 	"playerGlassEndsAt": "Endet um {time}",
 	"playerGlassEpisode": "F{episode}"

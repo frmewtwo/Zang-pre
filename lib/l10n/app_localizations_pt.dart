@@ -6218,13 +6218,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get playerUiClassic => 'Clássica';
 
   @override
-  String get playerUiGlassDock => 'Barra de vidro';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'Desfoque do vidro';
 
   @override
-  String get playerGlassBlurHelp => 'Aplica-se à barra de vidro.';
+  String get playerGlassBlurHelp => 'Aplica-se a Nuvio Larp.';
 
   @override
   String get playerGlassLive => 'Ao vivo';

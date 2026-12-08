@@ -163,7 +163,7 @@ class PhonePlayerActivity : Activity() {
         ) == "glass_dock"
     }
     private val glassDeviceSupported by lazy { PlayerGlassDevice.supportsLiveBlur(this) }
-    private val glassHosts = mutableListOf<FrameLayout>()
+    private val glassHosts = mutableListOf<GlassHostLayout>()
     private var glassResumed = false
     private var glassProtection: Boolean? = null
     private var glassDrmSource = false
@@ -1882,13 +1882,15 @@ class PhonePlayerActivity : Activity() {
         }
         // Mini-player back glyph reads smaller (18dp); fullscreen keeps 24dp.
         val backPad = dp(if (mini) 7 else 12)
-        controls.findViewById<View>(R.id.btn_back).apply {
-            layoutParams = layoutParams.apply { width = dp(if (mini) 32 else 48); height = width }
-            background = if (mini) android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x80000000.toInt())
-            } else getDrawable(R.drawable.phone_player_icon_ripple)
+        if (!glassStyle || glassEndsAt == null) {
+            controls.findViewById<View>(R.id.btn_back).apply {
+                layoutParams = layoutParams.apply { width = dp(if (mini) 32 else 48); height = width }
+                background = if (mini) android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x80000000.toInt())
+                } else getDrawable(R.drawable.phone_player_icon_ripple)
+            }
+            controls.findViewById<android.widget.ImageView>(R.id.btn_back)?.setPadding(backPad, backPad, backPad, backPad)
         }
-        controls.findViewById<android.widget.ImageView>(R.id.btn_back)?.setPadding(backPad, backPad, backPad, backPad)
         // The mini card stacks bar → transport → actions → time → seek with no
         // overlap; fullscreen centers the transport over the picture.
         val transport = controls.findViewById<View>(R.id.transport_row)
@@ -1912,13 +1914,15 @@ class PhonePlayerActivity : Activity() {
         loading.layoutParams = loadingParams
         transport.layoutParams = transportParams
         // Slightly smaller play disc in the mini card so the stack fits.
-        val playBox = btnPlay.parent as View
-        val playBoxParams = playBox.layoutParams
-        playBoxParams.width = dp(if (mini) 56 else 58)
-        playBoxParams.height = dp(if (mini) 56 else 58)
-        playBox.layoutParams = playBoxParams
-        val playPad = dp(12)
-        btnPlay.setPadding(playPad, playPad, playPad, playPad)
+        if (!glassStyle || glassEndsAt == null) {
+            val playBox = btnPlay.parent as View
+            val playBoxParams = playBox.layoutParams
+            playBoxParams.width = dp(if (mini) 56 else 58)
+            playBoxParams.height = dp(if (mini) 56 else 58)
+            playBox.layoutParams = playBoxParams
+            val playPad = dp(12)
+            btnPlay.setPadding(playPad, playPad, playPad, playPad)
+        }
         // Match the compact fullscreen seek row without changing the mini card.
         val bottomBar = controls.findViewById<View>(R.id.bottom_bar)
         bottomBar.setPadding(dp(4), 0, dp(4), 0)
@@ -2040,7 +2044,10 @@ class PhonePlayerActivity : Activity() {
         for (key in listOf("rotate", "cast", "more", "lock")) controlButton(key)?.let(dock::addView)
         top.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         top.addView(glassHost(dock))
-        top.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+        back.background = getDrawable(R.drawable.phone_player_icon_ripple)
+        back.setPadding(dp(12), dp(12), dp(12), dp(12))
+        back.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        top.addView(glassHost(back), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             marginStart = dp(8)
         })
 
@@ -2049,9 +2056,19 @@ class PhonePlayerActivity : Activity() {
         val next = transport.findViewById<View>(R.id.btn_next)
         previous.visibility = View.GONE
         next.visibility = View.GONE
-        val rewind = glassButton(R.drawable.phone_player_reverse,
+        val playBox = btnPlay.parent as ViewGroup
+        val playIndex = transport.indexOfChild(playBox)
+        playBox.removeView(btnPlay)
+        transport.removeView(playBox)
+        btnPlay.background = null
+        btnPlay.layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
+        transport.addView(glassHost(btnPlay), playIndex, LinearLayout.LayoutParams(dp(60), dp(60)).apply {
+            marginStart = dp(24)
+            marginEnd = dp(24)
+        })
+        val rewind = glassButton(R.drawable.phone_player_glass_rewind_10,
             glassStrings["rewind"] ?: getString(R.string.phone_player_glass_rewind)) { seekBy(-10_000) }
-        val forward = glassButton(R.drawable.phone_player_next,
+        val forward = glassButton(R.drawable.phone_player_glass_forward_10,
             glassStrings["forward"] ?: getString(R.string.phone_player_glass_forward)) { seekBy(10_000) }
         transport.addView(glassTransportHost(rewind), 0)
         transport.addView(glassTransportHost(forward))
@@ -2181,18 +2198,12 @@ class PhonePlayerActivity : Activity() {
     private fun glassRowParams(width: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
         LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-    private fun glassHost(view: View) = FrameLayout(this).apply {
+    private fun glassHost(view: View) = GlassHostLayout(this, view).apply {
         layoutParams = glassRowParams()
-        val childParams = view.layoutParams
-        addView(view, FrameLayout.LayoutParams(
-            childParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
-            childParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT,
-        ))
-        background = GlassPillDrawable()
         glassHosts.add(this)
     }
 
-    private fun glassTransportHost(button: View): FrameLayout {
+    private fun glassTransportHost(button: View): GlassHostLayout {
         val size = dp(52)
         button.layoutParams = LinearLayout.LayoutParams(size, size)
         return glassHost(button).apply {
@@ -2214,21 +2225,10 @@ class PhonePlayerActivity : Activity() {
 
     private fun styleGlassDock() {
         val mini = isPortraitCard()
-        val back = controls.findViewById<View>(R.id.btn_back)
-        back.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            marginStart = dp(8)
-        }
-        back.setPadding(dp(12), dp(12), dp(12), dp(12))
-        back.background = GlassPillDrawable()
         val transport = controls.findViewById<LinearLayout>(R.id.transport_row)
         transport.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
         )
-        (btnPlay.parent as View).layoutParams = LinearLayout.LayoutParams(dp(60), dp(60)).apply {
-            marginStart = dp(24)
-            marginEnd = dp(24)
-        }
-        btnPlay.background = GlassPillDrawable()
         timeText.background = null
         timeText.setPadding(dp(14), dp(10), dp(14), dp(10))
         quickActions.visibility = View.GONE

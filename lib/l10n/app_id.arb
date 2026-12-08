@@ -3029,9 +3029,9 @@
 	"seekbarStyleNormal": "Normal",
 	"playerUiStyle": "Antarmuka pemutar",
 	"playerUiClassic": "Klasik",
-	"playerUiGlassDock": "Panel kaca",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "Buram kaca",
-	"playerGlassBlurHelp": "Berlaku untuk panel kaca.",
+	"playerGlassBlurHelp": "Berlaku untuk Nuvio Larp.",
 	"playerGlassLive": "Langsung",
 	"playerGlassEndsAt": "Berakhir pukul {time}",
 	"playerGlassEpisode": "E{episode}"

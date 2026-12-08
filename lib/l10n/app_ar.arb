@@ -3029,9 +3029,9 @@
 	"seekbarStyleNormal": "عادي",
 	"playerUiStyle": "واجهة المشغل",
 	"playerUiClassic": "كلاسيكي",
-	"playerUiGlassDock": "شريط زجاجي",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "تمويه الزجاج",
-	"playerGlassBlurHelp": "ينطبق على الشريط الزجاجي.",
+	"playerGlassBlurHelp": "ينطبق على Nuvio Larp.",
 	"playerGlassLive": "مباشر",
 	"playerGlassEndsAt": "ينتهي عند {time}",
 	"playerGlassEpisode": "الحلقة {episode}"

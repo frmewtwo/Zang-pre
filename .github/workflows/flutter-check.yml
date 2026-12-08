@@ -38,5 +38,6 @@ jobs:
             test/core/playback/seekbar_style_pref_test.dart \
             test/features/player/phone_playback_launch_test.dart \
             test/features/settings/settings_search_index_test.dart \
+            test/features/settings/player_ui_style_picker_test.dart \
             test/features/settings/seekbar_style_picker_test.dart \
             test/l10n/player_glass_l10n_parity_test.dart

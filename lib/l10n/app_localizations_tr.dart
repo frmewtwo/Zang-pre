@@ -6186,13 +6186,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get playerUiClassic => 'Klasik';
 
   @override
-  String get playerUiGlassDock => 'Cam çubuk';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'Cam bulanıklığı';
 
   @override
-  String get playerGlassBlurHelp => 'Cam çubuğa uygulanır.';
+  String get playerGlassBlurHelp => 'Nuvio Larp için geçerlidir.';
 
   @override
   String get playerGlassLive => 'Canlı';

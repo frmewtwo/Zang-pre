@@ -3028,9 +3028,9 @@
 	"seekbarStyleNormal": "Normal",
 	"playerUiStyle": "Oynatıcı arayüzü",
 	"playerUiClassic": "Klasik",
-	"playerUiGlassDock": "Cam çubuk",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "Cam bulanıklığı",
-	"playerGlassBlurHelp": "Cam çubuğa uygulanır.",
+	"playerGlassBlurHelp": "Nuvio Larp için geçerlidir.",
 	"playerGlassLive": "Canlı",
 	"playerGlassEndsAt": "Bitiş saati {time}",
 	"playerGlassEpisode": "B{episode}"

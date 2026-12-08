@@ -6071,13 +6071,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerUiClassic => 'クラシック';
 
   @override
-  String get playerUiGlassDock => 'ガラスドック';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'ガラスのぼかし';
 
   @override
-  String get playerGlassBlurHelp => 'ガラスドックに適用されます。';
+  String get playerGlassBlurHelp => 'Nuvio Larp に適用されます。';
 
   @override
   String get playerGlassLive => 'ライブ';

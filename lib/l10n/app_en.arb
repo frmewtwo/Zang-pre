@@ -3419,9 +3419,9 @@
 	"seekbarStyleNormal": "Normal",
 	"playerUiStyle": "Player UI",
 	"playerUiClassic": "Classic",
-	"playerUiGlassDock": "Glass Dock",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "Glass blur",
-	"playerGlassBlurHelp": "Applies to Glass Dock.",
+	"playerGlassBlurHelp": "Applies to Nuvio Larp.",
 	"playerGlassLive": "Live",
 	"playerGlassEndsAt": "Ends at {time}",
 	"@playerGlassEndsAt": {

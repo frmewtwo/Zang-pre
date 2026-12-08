@@ -246,7 +246,7 @@ final settingsLeaves = <SettingsLeaf>[
   SettingsLeaf(
     LeafParent.playback,
     (l) => l.playerUiStyle,
-    keywords: 'classic glass dock player UI',
+    keywords: 'classic nuvio larp glass dock player UI',
   ),
   SettingsLeaf(
     LeafParent.playback,

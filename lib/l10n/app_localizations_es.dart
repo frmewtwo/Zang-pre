@@ -6207,13 +6207,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerUiClassic => 'Clásica';
 
   @override
-  String get playerUiGlassDock => 'Barra de cristal';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'Desenfoque del cristal';
 
   @override
-  String get playerGlassBlurHelp => 'Se aplica a la barra de cristal.';
+  String get playerGlassBlurHelp => 'Se aplica a Nuvio Larp.';
 
   @override
   String get playerGlassLive => 'En vivo';

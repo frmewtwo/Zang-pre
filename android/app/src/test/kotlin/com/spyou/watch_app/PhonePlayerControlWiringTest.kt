@@ -2,6 +2,7 @@ package com.spyou.watch_app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
@@ -10,8 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34], qualifiers = "land")
@@ -103,10 +106,12 @@ class PhonePlayerControlWiringTest {
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
         assertEquals(View.GONE, activity.findViewById<View>(R.id.controls).visibility)
         activity.onBackPressed()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
         assertEquals(View.GONE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
         assertFalse(activity.isFinishing)
         activity.findViewById<View>(R.id.btn_controls_lock).performClick()
         activity.findViewById<View>(R.id.btn_controls_unlock).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
         assertEquals(View.GONE, activity.findViewById<View>(R.id.btn_controls_unlock).visibility)
         controller.pause().stop().destroy()
     }

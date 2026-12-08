@@ -6251,13 +6251,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get playerUiClassic => 'كلاسيكي';
 
   @override
-  String get playerUiGlassDock => 'شريط زجاجي';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'تمويه الزجاج';
 
   @override
-  String get playerGlassBlurHelp => 'ينطبق على الشريط الزجاجي.';
+  String get playerGlassBlurHelp => 'ينطبق على Nuvio Larp.';
 
   @override
   String get playerGlassLive => 'مباشر';

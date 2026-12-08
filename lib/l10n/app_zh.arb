@@ -2877,9 +2877,9 @@
 	"seekbarStyleNormal": "普通",
 	"playerUiStyle": "播放器界面",
 	"playerUiClassic": "经典",
-	"playerUiGlassDock": "玻璃控制栏",
+	"playerUiGlassDock": "Nuvio Larp",
 	"playerGlassBlur": "玻璃模糊",
-	"playerGlassBlurHelp": "适用于玻璃控制栏。",
+	"playerGlassBlurHelp": "适用于 Nuvio Larp。",
 	"playerGlassLive": "实时",
 	"playerGlassEndsAt": "预计 {time} 结束",
 	"playerGlassEpisode": "第{episode}集"

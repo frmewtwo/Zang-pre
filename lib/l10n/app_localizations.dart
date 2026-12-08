@@ -10735,7 +10735,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerUiGlassDock.
   ///
   /// In en, this message translates to:
-  /// **'Glass Dock'**
+  /// **'Nuvio Larp'**
   String get playerUiGlassDock;
 
   /// No description provided for @playerGlassBlur.
@@ -10747,7 +10747,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerGlassBlurHelp.
   ///
   /// In en, this message translates to:
-  /// **'Applies to Glass Dock.'**
+  /// **'Applies to Nuvio Larp.'**
   String get playerGlassBlurHelp;
 
   /// No description provided for @playerGlassLive.

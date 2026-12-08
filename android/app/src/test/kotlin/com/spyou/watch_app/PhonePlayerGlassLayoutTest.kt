@@ -57,7 +57,8 @@ class PhonePlayerGlassLayoutTest {
                 assertEquals(Gravity.END or Gravity.CENTER_VERTICAL, top.gravity)
                 assertEquals(wrap, top.getChildAt(0).layoutParams.width)
                 assertEquals(wrap, top.getChildAt(0).layoutParams.height)
-                assertEquals(R.id.btn_back, top.getChildAt(1).id)
+                assertTrue(top.getChildAt(1) is GlassHostLayout)
+                assertNotNull(top.getChildAt(1).findViewById<View>(R.id.btn_back))
                 assertEquals(dp(8), (top.getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart)
 
                 val params = transport.layoutParams as FrameLayout.LayoutParams
@@ -66,6 +67,8 @@ class PhonePlayerGlassLayoutTest {
                 assertEquals(Gravity.CENTER, params.gravity)
                 val discs = (0 until transport.childCount)
                     .map(transport::getChildAt).filter { it.visibility == View.VISIBLE }
+                assertTrue(discs.all { it is GlassHostLayout })
+                assertNotNull(discs[1].findViewById<View>(R.id.btn_play))
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.width })
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.height })
                 assertEquals(dp(14), timer.paddingStart)

@@ -6216,13 +6216,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerUiClassic => 'Classique';
 
   @override
-  String get playerUiGlassDock => 'Barre vitrée';
+  String get playerUiGlassDock => 'Nuvio Larp';
 
   @override
   String get playerGlassBlur => 'Flou du verre';
 
   @override
-  String get playerGlassBlurHelp => 'S’applique à la barre vitrée.';
+  String get playerGlassBlurHelp => 'S’applique à Nuvio Larp.';
 
   @override
   String get playerGlassLive => 'En direct';

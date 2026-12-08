@@ -1212,14 +1212,15 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                   },
                 ),
               if (!sl<AppMode>().isTv) ...[
-                _playerAppearancePicker(
+                PlayerUiStylePicker(
                   title: context.l10n.playerUiStyle,
-                  value: _prefs.playerUiStyle,
-                  options: {
-                    PlaybackPrefs.playerUiClassic: context.l10n.playerUiClassic,
-                    PlaybackPrefs.playerUiGlassDock: context.l10n.playerUiGlassDock,
+                  currentStyle: _prefs.playerUiStyle,
+                  classicLabel: context.l10n.playerUiClassic,
+                  glassLabel: context.l10n.playerUiGlassDock,
+                  onChanged: (value) async {
+                    await _prefs.setPlayerUiStyle(value);
+                    if (mounted) setState(() {});
                   },
-                  save: _prefs.setPlayerUiStyle,
                 ),
                 _playerAppearancePicker(
                   title: context.l10n.playerGlassBlur,
