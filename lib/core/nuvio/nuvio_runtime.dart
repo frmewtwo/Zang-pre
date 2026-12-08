@@ -1103,15 +1103,14 @@ Future<NuvioExecutionResult> _runDriverLoop({
             } else if (kind == 'timer') {
               final delayMs = (m['delayMs'] as num?)?.toInt() ?? 0;
               inFlightIds.add(id);
-              unawaited(
-                late final Timer timer;
-                timer = Timer(Duration(milliseconds: delayMs), () {
-                  timers.remove(timer);
-                  inFlightIds.remove(id);
-                  completedEvents.add(_DriverEvent.timer(id));
-                  wake();
-                });
-                timers.add(timer);
+              late final Timer timer;
+              timer = Timer(Duration(milliseconds: delayMs), () {
+                timers.remove(timer);
+                inFlightIds.remove(id);
+                completedEvents.add(_DriverEvent.timer(id));
+                wake();
+              });
+              timers.add(timer);
             }
           }
         }
