@@ -118,26 +118,36 @@ class _GlassDockState extends State<_GlassDock> {
                 lifecycle == AppLifecycleState.resumed &&
                 active != null &&
                 !active.isDrm;
-            Widget glass(Widget child) => _GlassSurface(live: live, child: child);
-            Widget dock(List<Widget> actions) => glass(Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-            ));
+            Widget glass(Widget child) => _GlassSurface(
+              live: live, shown: _readyToFade && widget.visible, child: child,
+            );
+            Widget dock(List<Widget> actions, {bool top = false}) => glass(
+              SizedBox(
+                height: top ? 48 : 46,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ),
+              ),
+            );
             Widget button(
-              IconData icon, String label, VoidCallback? action, {double size = 48}
-            ) =>
-                IconButton(
-                  color: Colors.white,
-                  constraints: BoxConstraints.tightFor(width: size, height: size),
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.center,
-                  tooltip: label,
-                  icon: Icon(icon),
-                  onPressed: action == null ? null : () {
-                    action();
-                    screen._bumpControls();
-                  },
-                );
+              IconData icon, String label, VoidCallback? action, {double size = 46}
+            ) => _GlassPressTarget(
+              enabled: action != null,
+              child: IconButton(
+                color: Colors.white,
+                iconSize: 22,
+                constraints: BoxConstraints.tightFor(width: size, height: size),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.center,
+                tooltip: label,
+                icon: Icon(icon),
+                onPressed: action == null ? null : () {
+                  action();
+                  screen._bumpControls();
+                },
+              ),
+            );
 
             return Stack(
               fit: StackFit.expand,
@@ -177,10 +187,11 @@ class _GlassDockState extends State<_GlassDock> {
                               else if (sl.isRegistered<CastController>() && sl<CastController>().castSupported)
                                 button(Icons.cast_rounded, l10n.cast, () => sl<CastController>().pickDevice()),
                               button(Icons.settings_rounded, l10n.settingsTitle, screen._openSettings),
-                              button(Icons.lock_outline_rounded, l10n.lockControls, screen._toggleLock),
-                            ]),
-                            const SizedBox(width: 8),
-                            glass(button(Icons.arrow_back_rounded, l10n.back, screen._handlePlayerBack)),
+                              button(Icons.lock_rounded, l10n.lockControls, screen._toggleLock),
+                            ], top: true),
+                            const SizedBox(width: 10),
+                            glass(button(Icons.arrow_back_rounded, l10n.back,
+                                screen._handlePlayerBack, size: 48)),
                           ],
                         ),
                       ),
@@ -231,6 +242,9 @@ class _GlassDockState extends State<_GlassDock> {
                               initialData: player.state.position,
                               builder: (context, snapshot) {
                                 final position = snapshot.data ?? Duration.zero;
+                                final skip = widget.visible && !screen._upNext
+                                    ? screen._skipButtonFor(position, controlsVisible: true)
+                                    : null;
                                 final rate = player.state.rate;
                                 final remaining = duration - position;
                                 final endsAt = remaining > Duration.zero && rate > 0
@@ -246,15 +260,29 @@ class _GlassDockState extends State<_GlassDock> {
                                       crossAxisAlignment: CrossAxisAlignment.end,
                                       children: [
                                         Expanded(child: _title(context, logoHeight: compact ? 32 : 44)),
-                                        if (endsAt != null) ...[
+                                        if (endsAt != null || skip != null) ...[
                                           const SizedBox(width: 12),
-                                          Text(
-                                            l10n.playerGlassEndsAt(
-                                              MaterialLocalizations.of(context).formatTimeOfDay(
-                                                endsAt, alwaysUse24HourFormat: true,
-                                              ),
-                                            ),
-                                            style: const TextStyle(color: Colors.white),
+                                          Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            children: [
+                                              if (skip != null)
+                                                KeyedSubtree(
+                                                  key: screen._glassSkipPlacementKey,
+                                                  child: skip,
+                                                ),
+                                              if (skip != null && endsAt != null)
+                                                const SizedBox(height: 10),
+                                              if (endsAt != null)
+                                                Text(
+                                                  l10n.playerGlassEndsAt(
+                                                    MaterialLocalizations.of(context).formatTimeOfDay(
+                                                      endsAt, alwaysUse24HourFormat: true,
+                                                    ),
+                                                  ),
+                                                  style: const TextStyle(color: Colors.white),
+                                                ),
+                                            ],
                                           ),
                                         ],
                                       ],
@@ -267,8 +295,11 @@ class _GlassDockState extends State<_GlassDock> {
                                         onInteract: screen._bumpControls,
                                         showTimestamp: false,
                                         trackRowHeight: 26,
+                                        trackInset: 0,
                                       ),
+                                    const SizedBox(height: 8),
                                     Row(
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Flexible(
@@ -276,8 +307,8 @@ class _GlassDockState extends State<_GlassDock> {
                                             scrollDirection: Axis.horizontal,
                                             child: dock([
                                               button(Icons.skip_next_rounded, l10n.nextEpisode2, screen._onNextTap),
-                                              button(Icons.aspect_ratio_rounded, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
-                                              button(Icons.closed_caption_outlined, l10n.audioSubs,
+                                              button(Icons.fit_screen_rounded, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
+                                              button(Icons.closed_caption_rounded, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.subtitles)),
                                               button(Icons.headphones_rounded, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.audio)),
@@ -288,8 +319,10 @@ class _GlassDockState extends State<_GlassDock> {
                                           ),
                                         ),
                                         const SizedBox(width: 12),
-                                        glass(Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        glass(Container(
+                                          height: 46,
+                                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                                          alignment: Alignment.center,
                                           child: Text(
                                             '${_PlayerScreenState._fmtDur(position)} / ${_PlayerScreenState._fmtDur(duration)}',
                                             textDirection: TextDirection.ltr,
@@ -386,55 +419,167 @@ class _GlassDockState extends State<_GlassDock> {
   }
 }
 
-class _GlassSurface extends StatelessWidget {
-  const _GlassSurface({required this.live, required this.child});
+class _GlassPressTarget extends StatefulWidget {
+  const _GlassPressTarget({required this.enabled, required this.child});
 
-  final bool live;
+  final bool enabled;
   final Widget child;
-  static const radius = BorderRadius.all(Radius.circular(100));
-  static const rim = BoxDecoration(
-    borderRadius: radius,
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0x66FFFFFF), Color(0x29FFFFFF), Color(0x47FFFFFF)],
+
+  @override
+  State<_GlassPressTarget> createState() => _GlassPressTargetState();
+}
+
+class _GlassPressTargetState extends State<_GlassPressTarget> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: widget.enabled ? (_) => _press(true) : null,
+    onPointerUp: (_) => _press(false),
+    onPointerCancel: (_) => _press(false),
+    child: AnimatedScale(
+      scale: _pressed && widget.enabled ? .93 : 1,
+      duration: const Duration(milliseconds: 90),
+      curve: Curves.easeOutCubic,
+      child: widget.child,
     ),
   );
-  static const tint = BoxDecoration(
-    borderRadius: radius,
-    color: Color(0x59212B39),
-  );
+}
+
+class _GlassSurface extends StatelessWidget {
+  const _GlassSurface({required this.live, required this.shown, required this.child});
+
+  final bool live;
+  final bool shown;
+  final Widget child;
+
+  static const _radius = BorderRadius.all(Radius.circular(100));
+  static final _blur = ImageFilter.blur(sigmaX: 9, sigmaY: 9);
 
   @override
   Widget build(BuildContext context) {
-    final surface = CustomPaint(
-      foregroundPainter: const _GlassRim(),
-      child: DecoratedBox(decoration: tint, child: child),
+    final finish = _GlassChrome(
+      live: live,
+      pixel: 1 / MediaQuery.devicePixelRatioOf(context),
+      child: child,
     );
-    return live
-        ? ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9), child: surface),
-          )
-        : surface;
+    return AnimatedScale(
+      scale: shown ? 1 : .97,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: _radius,
+          boxShadow: [BoxShadow(color: Color(0x45000000), blurRadius: 4, offset: Offset(0, 1))],
+        ),
+        child: live
+            ? ClipRRect(
+                borderRadius: _radius,
+                child: BackdropFilter(filter: _blur, child: finish),
+              )
+            : finish,
+      ),
+    );
   }
 }
 
-class _GlassRim extends CustomPainter {
-  const _GlassRim();
+class _GlassChrome extends SingleChildRenderObjectWidget {
+  const _GlassChrome({required this.live, required this.pixel, required super.child});
+
+  final bool live;
+  final double pixel;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(.5);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = _GlassSurface.rim.gradient!.createShader(rect),
-    );
+  _GlassRim createRenderObject(BuildContext context) => _GlassRim(live, pixel);
+
+  @override
+  void updateRenderObject(BuildContext context, _GlassRim renderObject) {
+    renderObject.updateFinish(live, pixel);
+  }
+}
+
+/// Caches geometry and paints at layout time. Moving and fading a pill reuses
+/// its shaders and its rounded rects.
+class _GlassRim extends RenderProxyBox {
+  _GlassRim(this._live, this._pixel);
+
+  static const _liveTint = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x88121215), Color(0xA40A0A0D)],
+  );
+  static const _liteTint = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xB517171B), Color(0xCC0C0C0F)],
+  );
+  static const _sheen = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x16FFFFFF), Color(0x00FFFFFF)],
+    stops: [0, .30],
+  );
+  static const _bevel = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0x7AFFFFFF), Color(0x1EFFFFFF), Color(0x18FFFFFF), Color(0x52FFFFFF)],
+    stops: [0, .45, .65, 1],
+  );
+
+  bool _live;
+  double _pixel;
+  Size? _cachedSize;
+  RRect _outline = RRect.zero;
+  RRect _inset = RRect.zero;
+  final _livePaint = Paint();
+  final _litePaint = Paint();
+  final _sheenPaint = Paint();
+  final _rimPaint = Paint()..style = PaintingStyle.stroke;
+
+  void updateFinish(bool live, double pixel) {
+    if (_live != live) {
+      _live = live;
+      markNeedsPaint();
+    }
+    if (_pixel != pixel) {
+      _pixel = pixel;
+      _cachedSize = null;
+      markNeedsLayout();
+    }
   }
 
   @override
-  bool shouldRepaint(_GlassRim oldDelegate) => false;
+  void performLayout() {
+    super.performLayout();
+    if (size == _cachedSize) return;
+    _cachedSize = size;
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final bevel = bounds.deflate(_pixel / 2);
+    _outline = RRect.fromRectAndRadius(bounds, Radius.circular(bounds.height / 2));
+    _inset = RRect.fromRectAndRadius(bevel, Radius.circular(bevel.height / 2));
+    _livePaint.shader = _liveTint.createShader(bounds);
+    _litePaint.shader = _liteTint.createShader(bounds);
+    _sheenPaint.shader = _sheen.createShader(bounds);
+    _rimPaint
+      ..strokeWidth = _pixel
+      ..shader = _bevel.createShader(bevel);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (size.isEmpty) return;
+    final canvas = context.canvas;
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    canvas.drawRRect(_outline, _live ? _livePaint : _litePaint);
+    canvas.drawRRect(_outline, _sheenPaint);
+    canvas.drawRRect(_inset, _rimPaint);
+    canvas.restore();
+    super.paint(context, offset);
+  }
 }

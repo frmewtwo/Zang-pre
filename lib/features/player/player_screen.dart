@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:media_kit/media_kit.dart' show AudioTrack, SubtitleTrack, Track;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PaintingContext, RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -627,6 +628,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // which only ever meant the vertical brightness/volume swipes.
   final bool _swipeSeekEnabled = sl<PlaybackPrefs>().swipeSeek;
   final bool _holdSpeedEnabled = sl<PlaybackPrefs>().holdSpeed;
+  final _glassSkipPlacementKey = GlobalKey();
   bool _skipIntroEnabled = sl<PlaybackPrefs>().skipIntro;
   // Fields for the in-player info overlay (read once). Shown on demand via the
   // ⓘ button in the top bar, NOT auto with the controls.
@@ -2808,6 +2810,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => _fitIndex = (_fitIndex + 1) % _fits.length);
     _bumpControls(); // the top-bar zoom label reflects the new mode
   }
+
+  bool _usesGlassHud(BuildContext context) => useGlassDockForPresentation(
+    style: sl<PlaybackPrefs>().playerUiStyle,
+    orientation: MediaQuery.orientationOf(context),
+    presentation: _presentation,
+  );
 
   /// A manual skip action for the detected segment at [pos].
   Widget? _skipButtonFor(Duration pos, {required bool controlsVisible}) {
@@ -5148,11 +5156,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
                   // 6. Controls overlay (phone only — TV uses PlayerTvControls above).
                   if (!sl<AppMode>().isTv && !_locked &&
-                      useGlassDockForPresentation(
-                        style: sl<PlaybackPrefs>().playerUiStyle,
-                        orientation: MediaQuery.orientationOf(context),
-                        presentation: _presentation,
-                      ))
+                      _usesGlassHud(context))
                     _GlassDock(screen: this, visible: _controlsVisible && !_inPip)
                   else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(
@@ -5294,7 +5298,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
 
                   // 6c. Manual skip action for the current segment.
-                  if (!_locked && !_upNext && !sl<AppMode>().isTv)
+                  if (!_locked && !_upNext && !sl<AppMode>().isTv &&
+                      (!_usesGlassHud(context) || !_controlsVisible))
                     StreamBuilder<Duration>(
                       stream: _positionBySecond,
                       builder: (context, snap) {
@@ -5312,7 +5317,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             0.94,
                             _controlsVisible ? 0.4 : 0.74,
                           ),
-                          child: btn,
+                          child: _usesGlassHud(context)
+                              ? KeyedSubtree(key: _glassSkipPlacementKey, child: btn)
+                              : btn,
                         );
                       },
                     ),

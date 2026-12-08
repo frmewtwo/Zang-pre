@@ -11,6 +11,7 @@ class PlayerSeekBar extends StatefulWidget {
     this.trailing,
     this.showTimestamp = true,
     this.trackRowHeight,
+    this.trackInset,
   });
 
   final PlayerCubit controller;
@@ -19,6 +20,7 @@ class PlayerSeekBar extends StatefulWidget {
   final bool hudVisible;
   final bool showTimestamp;
   final double? trackRowHeight;
+  final double? trackInset;
 
   /// Sits at the far end of the timestamp's line (the MegaSkip pill). Riding
   /// the same row costs no extra height — it used to own a line to itself,
@@ -298,6 +300,7 @@ class _SeekRowState extends State<PlayerSeekBar> {
                                       hudVisible: widget.hudVisible,
                                       isScrubbing: _dragMs != null,
                                       marks: marks,
+                                      horizontalPadding: widget.trackInset ?? 10,
                                       onChangeStart: totalMs <= 0
                                           ? null
                                           : _onSeekStart,
@@ -346,8 +349,8 @@ class _SeekRowState extends State<PlayerSeekBar> {
                                   // exactly: the thumb centres on the track's end,
                                   // so anything less and half the dot hangs past
                                   // the line the chips above and below sit on.
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: widget.trackInset ?? 7,
                                     vertical: 6,
                                   ),
                                   onChangeStart: totalMs <= 0

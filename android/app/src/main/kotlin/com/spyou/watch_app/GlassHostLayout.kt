@@ -12,6 +12,16 @@ internal class GlassHostLayout(context: Context, private val content: View) : Fr
     private var backdrop: View? = null
 
     init {
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                glass.getOutline(outline)
+            }
+        }
+        elevation = 4f * resources.displayMetrics.density
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            outlineAmbientShadowColor = 0x45000000
+            outlineSpotShadowColor = 0x45000000
+        }
         val params = content.layoutParams
         addView(content, LayoutParams(
             params?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -23,6 +33,8 @@ internal class GlassHostLayout(context: Context, private val content: View) : Fr
         if (backdrop === layer) return
         backdrop?.let(::removeView)
         backdrop = layer
+        glass.live = layer != null
+        invalidate()
         if (layer != null) {
             addView(layer, 0, LayoutParams(0, 0))
         }
@@ -49,6 +61,7 @@ internal class GlassHostLayout(context: Context, private val content: View) : Fr
         val y = (height - content.measuredHeight) / 2
         content.layout(x, y, x + content.measuredWidth, y + content.measuredHeight)
         glass.setBounds(0, 0, width, height)
+        if (changed) invalidateOutline()
     }
 
     override fun dispatchDraw(canvas: Canvas) {

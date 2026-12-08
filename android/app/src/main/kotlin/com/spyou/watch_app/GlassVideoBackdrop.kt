@@ -22,6 +22,9 @@ internal class GlassVideoBackdrop(
     private val surfaces: () -> List<GlassHostLayout>,
 ) {
     private var bitmap: Bitmap? = null
+    private var frozen = false
+    private val staleHosts = mutableListOf<GlassHostLayout>()
+    private val effect by lazy { RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP) }
     private var lastCapture = -250L
     private val layers = mutableMapOf<GlassHostLayout, Layer>()
     private val videoLocation = IntArray(2)
@@ -33,10 +36,22 @@ internal class GlassVideoBackdrop(
             stop()
             return
         }
+        if (frozen) return
         handler.postDelayed(capture, (250L - (SystemClock.uptimeMillis() - lastCapture)).coerceAtLeast(0L))
     }
 
+    fun freeze() {
+        frozen = true
+        handler.removeCallbacks(capture)
+    }
+
+    fun resume() {
+        frozen = false
+        refresh()
+    }
+
     fun stop() {
+        frozen = false
         handler.removeCallbacks(capture)
         for (host in layers.keys) host.setBackdrop(null)
         layers.clear()
@@ -49,6 +64,7 @@ internal class GlassVideoBackdrop(
             stop()
             return
         }
+        if (frozen) return
         val view = texture()?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }
         if (view == null) {
             stop()
@@ -68,17 +84,20 @@ internal class GlassVideoBackdrop(
             return
         }
         view.getLocationOnScreen(videoLocation)
-        val hosts = surfaces().filter { it.isShown }
-        for (host in layers.keys.toList()) {
-            if (host !in hosts) {
-                layers.remove(host)
-                host.setBackdrop(null)
-            }
+        staleHosts.clear()
+        for (host in layers.keys) {
+            if (!host.isShown) staleHosts.add(host)
         }
-        for (host in hosts) {
+        for (host in staleHosts) {
+            layers.remove(host)
+            host.setBackdrop(null)
+        }
+        staleHosts.clear()
+        for (host in surfaces()) {
+            if (!host.isShown) continue
             val layer = layers.getOrPut(host) {
                 Layer(host) { bitmap }.also {
-                    it.setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
+                    it.setRenderEffect(effect)
                     host.setBackdrop(it)
                 }
             }
@@ -119,7 +138,8 @@ internal class GlassVideoBackdrop(
             val x = (origin[0] - location[0]).toFloat()
             val y = (origin[1] - location[1]).toFloat()
             destination.set(x, y, x + videoWidth, y + videoHeight)
-            bitmap()?.let { canvas.drawBitmap(it, null, destination, paint) }
+            val frame = bitmap() ?: return
+            canvas.drawBitmap(frame, null, destination, paint)
         }
     }
 }

@@ -59,7 +59,13 @@ class PhonePlayerGlassLayoutTest {
                 assertEquals(wrap, top.getChildAt(0).layoutParams.height)
                 assertTrue(top.getChildAt(1) is GlassHostLayout)
                 assertNotNull(top.getChildAt(1).findViewById<View>(R.id.btn_back))
-                assertEquals(dp(8), (top.getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart)
+                assertEquals(dp(10), (top.getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart)
+                top.measure(
+                    View.MeasureSpec.makeMeasureSpec(dp(600), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                )
+                assertEquals(dp(48), top.getChildAt(0).measuredHeight)
+                assertEquals(dp(48), top.getChildAt(1).measuredHeight)
 
                 val params = transport.layoutParams as FrameLayout.LayoutParams
                 assertEquals(wrap, params.width)
@@ -74,8 +80,8 @@ class PhonePlayerGlassLayoutTest {
                 val playParams = discs[1].layoutParams as LinearLayout.LayoutParams
                 assertEquals(dp(48), playParams.marginStart)
                 assertEquals(dp(48), playParams.marginEnd)
-                assertEquals(dp(14), timer.paddingStart)
-                assertEquals(dp(10), timer.paddingTop)
+                assertEquals(dp(16), timer.paddingStart)
+                assertEquals(0, timer.paddingTop)
                 assertEquals(View.GONE, activity.findViewById<View>(R.id.quick_actions).visibility)
                 val bottom = activity.findViewById<LinearLayout>(R.id.bottom_bar)
                 val header = bottom.getChildAt(bottom.indexOfChild(activity.findViewById(R.id.seek)) - 1) as LinearLayout
@@ -94,6 +100,10 @@ class PhonePlayerGlassLayoutTest {
                 )
                 row.layout(0, 0, width, row.measuredHeight)
                 assertEquals(width, pill.right)
+                assertEquals(dp(46), row.getChildAt(0).measuredHeight)
+                assertEquals(dp(46), pill.measuredHeight)
+                val seekParams = activity.findViewById<View>(R.id.seek).layoutParams as LinearLayout.LayoutParams
+                assertEquals(dp(8), seekParams.bottomMargin)
 
                 val insets = WindowInsetsCompat.Builder()
                     .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(dp(32), dp(4), dp(5), dp(6)))
