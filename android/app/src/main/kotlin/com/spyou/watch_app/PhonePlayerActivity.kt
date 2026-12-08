@@ -28,6 +28,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -2011,7 +2014,10 @@ class PhonePlayerActivity : Activity() {
             syncGuidePlacement(animate = false)
         }
         if (::nextUpCard.isInitialized) updateNextUpPlacement(animate = false)
-        if (glassStyle && glassEndsAt != null) styleGlassDock()
+        if (glassStyle && glassEndsAt != null) {
+            styleGlassDock()
+            applyGlassInsets(ViewCompat.getRootWindowInsets(controls))
+        }
     }
 
     private fun bindGlassDock() {
@@ -2137,6 +2143,33 @@ class PhonePlayerActivity : Activity() {
         row.addView(timePill)
         bar.addView(row)
         styleGlassDock()
+        ViewCompat.setOnApplyWindowInsetsListener(controls) { _, insets ->
+            applyGlassInsets(insets)
+            insets
+        }
+        applyGlassInsets(ViewCompat.getRootWindowInsets(controls))
+        ViewCompat.requestApplyInsets(controls)
+    }
+
+    private fun applyGlassInsets(windowInsets: WindowInsetsCompat?) {
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return
+        val insets = windowInsets?.getInsets(
+            WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars(),
+        ) ?: Insets.NONE
+        val side = maxOf(insets.left, insets.right) + dp(20)
+        val top = controls.findViewById<View>(R.id.top_bar)
+        val bottom = controls.findViewById<View>(R.id.bottom_bar)
+        top.layoutParams = (top.layoutParams as FrameLayout.LayoutParams).apply {
+            marginStart = side
+            marginEnd = side
+            topMargin = insets.top + dp(14)
+        }
+        bottom.layoutParams = (bottom.layoutParams as FrameLayout.LayoutParams).apply {
+            marginStart = side
+            marginEnd = side
+            bottomMargin = insets.bottom + dp(16)
+        }
+        bottom.setPaddingRelative(0, bottom.paddingTop, 0, bottom.paddingBottom)
     }
 
     private fun glassLabel() = TextView(this).apply {

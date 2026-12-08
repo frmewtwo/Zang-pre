@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' show ImageFilter;
 
@@ -3579,11 +3580,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (mounted) setState(() {});
   }
 
-  void _openWatchMorePanel() {
+  void _openWatchMorePanel({bool fromGlass = false}) {
     _ControlsOverlay.showPlayerMorePanel(
       context: context,
-      animatePortraitEntrance: true,
-      onFullscreen: () => _enterFullscreen(portrait: true),
+      animatePortraitEntrance: !fromGlass,
+      onFullscreen: fromGlass ? null : () => _enterFullscreen(portrait: true),
       onInteract: _bumpControls,
       decoderLabel: _shortDecoder(_c.decoderMode),
       enhanceActive: sl<PlaybackPrefs>().videoShaderStyle != 'off',
@@ -5138,10 +5139,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   // 6. Controls overlay (phone only — TV uses PlayerTvControls above).
                   if (!sl<AppMode>().isTv && !_locked &&
                       sl<PlaybackPrefs>().playerUiStyle == PlaybackPrefs.playerUiGlassDock)
-                    if (_controlsVisible && !_inPip)
-                      _GlassDock(screen: this)
-                    else
-                      const SizedBox.shrink()
+                    _GlassDock(screen: this, visible: _controlsVisible && !_inPip)
                   else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,

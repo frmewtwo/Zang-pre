@@ -1,9 +1,10 @@
 part of 'player_screen.dart';
 
 class _GlassDock extends StatefulWidget {
-  const _GlassDock({required this.screen});
+  const _GlassDock({required this.screen, required this.visible});
 
   final _PlayerScreenState screen;
+  final bool visible;
 
   @override
   State<_GlassDock> createState() => _GlassDockState();
@@ -16,6 +17,8 @@ class _GlassDockState extends State<_GlassDock> {
   late final AppLifecycleListener _listener;
   String? _requestedLogo;
   Future<Uint8List?>? _logoBytes;
+  bool _readyToFade = false;
+  bool _paintControls = false;
 
   Future<Uint8List?> _loadLogo(String url, Map<String, String> headers) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
@@ -42,9 +45,23 @@ class _GlassDockState extends State<_GlassDock> {
   @override
   void initState() {
     super.initState();
+    _paintControls = widget.visible;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _readyToFade = true);
+    });
     _listener = AppLifecycleListener(
       onStateChange: (state) => _lifecycle.value = state,
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant _GlassDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible) {
+      _paintControls = true;
+    } else if (!_readyToFade) {
+      _paintControls = false;
+    }
   }
 
   @override
@@ -55,7 +72,27 @@ class _GlassDockState extends State<_GlassDock> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _readyToFade && widget.visible ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOutCubic,
+    onEnd: () {
+      if (!widget.visible && _paintControls) {
+        setState(() => _paintControls = false);
+      }
+    },
+    child: _paintControls
+        ? IgnorePointer(
+            ignoring: !widget.visible,
+            child: ExcludeSemantics(
+              excluding: !widget.visible,
+              child: _buildControls(context),
+            ),
+          )
+        : const SizedBox.shrink(),
+  );
+
+  Widget _buildControls(BuildContext context) {
     final screen = widget.screen;
     final controller = screen._c;
     final player = controller.player;
@@ -72,6 +109,9 @@ class _GlassDockState extends State<_GlassDock> {
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 280;
             final wide = constraints.maxWidth >= 560;
+            final mediaPadding = MediaQuery.paddingOf(context);
+            final side = math.max(mediaPadding.left, mediaPadding.right) +
+                (wide ? 20.0 : 12.0);
             final active = controller.state.active;
             final live = prefs.playerGlassBlur != PlaybackPrefs.playerGlassOff &&
                 device.data == true &&
@@ -82,6 +122,9 @@ class _GlassDockState extends State<_GlassDock> {
             Widget button(IconData icon, String label, VoidCallback? action) =>
                 IconButton(
                   color: Colors.white,
+                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.center,
                   tooltip: label,
                   icon: Icon(icon),
                   onPressed: action == null ? null : () {
@@ -107,8 +150,12 @@ class _GlassDockState extends State<_GlassDock> {
                   ),
                 ),
                 SafeArea(
+                  left: false,
+                  right: false,
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 8),
+                    padding: EdgeInsets.fromLTRB(
+                      side, wide ? 14 : 10, side, wide ? 16 : 10,
+                    ),
                     child: Stack(children: [
                       Align(
                         alignment: AlignmentDirectional.topEnd,
@@ -207,6 +254,7 @@ class _GlassDockState extends State<_GlassDock> {
                                         showTimestamp: false,
                                       ),
                                     Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Flexible(
                                           child: SingleChildScrollView(
@@ -219,31 +267,12 @@ class _GlassDockState extends State<_GlassDock> {
                                               button(Icons.audiotrack, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.audio)),
                                               button(Icons.swap_horiz, l10n.moreSources, screen._openSourceSheet),
-                                              button(Icons.chevron_right, l10n.more, () => showModalBottomSheet<void>(
-                                                context: context,
-                                                builder: (sheet) => SafeArea(child: Wrap(children: [
-                                                  ListTile(title: Text(l10n.moreSources), onTap: () {
-                                                    Navigator.pop(sheet);
-                                                    screen._openSourceSheet();
-                                                  }),
-                                                  ListTile(title: Text(l10n.audioSubs), onTap: () {
-                                                    Navigator.pop(sheet);
-                                                    screen._openAudioSubsSheet();
-                                                  }),
-                                                  ListTile(title: Text(l10n.quality), onTap: () {
-                                                    Navigator.pop(sheet);
-                                                    screen._openQualitySheet();
-                                                  }),
-                                                  ListTile(title: Text(l10n.more), onTap: () {
-                                                    Navigator.pop(sheet);
-                                                    screen._openWatchMorePanel();
-                                                  }),
-                                                ])),
-                                              )),
+                                              button(Icons.chevron_right, l10n.more,
+                                                  () => screen._openWatchMorePanel(fromGlass: true)),
                                             ])),
                                           ),
                                         ),
-                                        const SizedBox(width: 8),
+                                        const SizedBox(width: 12),
                                         glass(Padding(
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                           child: Text(
@@ -254,7 +283,6 @@ class _GlassDockState extends State<_GlassDock> {
                                         )),
                                       ],
                                     ),
-                                    const SizedBox(height: 8),
                                   ],
                                 );
                               },

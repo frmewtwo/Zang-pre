@@ -10,6 +10,9 @@ import android.view.ViewStub
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -68,6 +71,32 @@ class PhonePlayerGlassLayoutTest {
                 assertEquals(dp(14), timer.paddingStart)
                 assertEquals(dp(10), timer.paddingTop)
                 assertEquals(View.GONE, activity.findViewById<View>(R.id.quick_actions).visibility)
+                val bottom = activity.findViewById<LinearLayout>(R.id.bottom_bar)
+                val pill = timer.parent as View
+                val row = pill.parent as LinearLayout
+                assertEquals(pill, row.getChildAt(row.childCount - 1))
+                assertEquals(1f, (row.getChildAt(1).layoutParams as LinearLayout.LayoutParams).weight, 0f)
+                row.layoutDirection = View.LAYOUT_DIRECTION_LTR
+                val width = dp(600)
+                row.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                )
+                row.layout(0, 0, width, row.measuredHeight)
+                assertEquals(width, pill.right)
+
+                val insets = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(dp(32), dp(4), dp(5), dp(6)))
+                    .build()
+                ViewCompat.dispatchApplyWindowInsets(activity.findViewById(R.id.controls), insets)
+                val topParams = top.layoutParams as FrameLayout.LayoutParams
+                val bottomParams = bottom.layoutParams as FrameLayout.LayoutParams
+                for (bar in listOf(topParams, bottomParams)) {
+                    assertEquals(dp(32) + dp(20), bar.marginStart)
+                    assertEquals(bar.marginStart, bar.marginEnd)
+                }
+                assertEquals(dp(4) + dp(14), topParams.topMargin)
+                assertEquals(dp(6) + dp(16), bottomParams.bottomMargin)
             }
 
             verify()
