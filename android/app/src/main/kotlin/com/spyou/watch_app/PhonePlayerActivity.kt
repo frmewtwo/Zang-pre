@@ -2494,7 +2494,7 @@ class PhonePlayerActivity : Activity() {
     private var ambientSampleBitmap: android.graphics.Bitmap? = null
     private val ambientPixelBuffer = IntArray(LANDSCAPE_SAMPLE_WIDTH * LANDSCAPE_SAMPLE_HEIGHT)
     private val isLowRamDevice: Boolean by lazy {
-        (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
     }
 
     private fun isPortraitWatchPage(): Boolean =
