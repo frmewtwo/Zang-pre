@@ -165,8 +165,6 @@ class PhonePlayerActivity : Activity() {
     private var glassProtection: Boolean? = null
     private var glassDrmSource = false
     private var glassEndsAt: TextView? = null
-    private var glassBadges: LinearLayout? = null
-    private var glassBadgeValues = emptyList<String>()
     private var glassEpisode: TextView? = null
     private val glassStrings by lazy {
         PhonePlayerIntent.headersFromArray(intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_GLASS_STRINGS))
@@ -1867,14 +1865,18 @@ class PhonePlayerActivity : Activity() {
         topBar.layoutParams = topBarParams
         val topPadding = 0
         topBar.setPadding(topPadding, topPadding, topPadding, topPadding)
-        controls.findViewById<View>(R.id.title)?.visibility =
-            if (mini) View.GONE else View.VISIBLE
+        if (!glassStyle || glassEndsAt == null) {
+            controls.findViewById<View>(R.id.title)?.visibility =
+                if (mini) View.GONE else View.VISIBLE
+        }
         controls.findViewById<View>(R.id.episode_label)?.visibility =
             if (mini || isMovie) View.GONE else View.VISIBLE
-        controls.findViewById<View>(R.id.fullscreen_top_actions)?.visibility =
-            if (mini) View.GONE else View.VISIBLE
-        controls.findViewById<View>(R.id.btn_more)?.visibility =
-            if (mini) View.GONE else View.VISIBLE
+        if (!glassStyle) {
+            controls.findViewById<View>(R.id.fullscreen_top_actions)?.visibility =
+                if (mini) View.GONE else View.VISIBLE
+            controls.findViewById<View>(R.id.btn_more)?.visibility =
+                if (mini) View.GONE else View.VISIBLE
+        }
         // Mini-player back glyph reads smaller (18dp); fullscreen keeps 24dp.
         val backPad = dp(if (mini) 7 else 12)
         controls.findViewById<View>(R.id.btn_back).apply {
@@ -1974,7 +1976,7 @@ class PhonePlayerActivity : Activity() {
             background = if (mini) null else getDrawable(R.drawable.phone_player_time_chip)
             setPadding(dp(if (mini) 0 else 8), dp(if (mini) 0 else 2), dp(if (mini) 0 else 8), dp(if (mini) 0 else 2))
         }
-        quickActions.visibility = if (mini) View.GONE else View.VISIBLE
+        quickActions.visibility = if (glassStyle || mini) View.GONE else View.VISIBLE
         var expand = timeRow.findViewById<View>(R.id.watch_expand)
         if (expand == null && mini && (!glassStyle || glassEndsAt == null)) {
             expand = android.widget.ImageButton(this).apply {
@@ -2016,11 +2018,13 @@ class PhonePlayerActivity : Activity() {
         val top = controls.findViewById<LinearLayout>(R.id.top_bar)
         val back = top.findViewById<View>(R.id.btn_back)
         val titleGroup = titleText.parent as ViewGroup
-        top.removeView(titleGroup)
-        top.findViewById<View>(R.id.btn_more).visibility = View.GONE
-        top.removeView(back)
+        top.removeAllViews()
 
-        val dock = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val dock = LinearLayout(this).apply {
+            layoutParams = glassRowParams()
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(6), dp(2), dp(6), dp(2))
+        }
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             dock.addView(glassButton(android.R.drawable.ic_menu_view, "Picture-in-picture") {
                 glassBackdrop.stop()
@@ -2030,21 +2034,32 @@ class PhonePlayerActivity : Activity() {
         for (key in listOf("rotate", "cast", "more", "lock")) controlButton(key)?.let(dock::addView)
         top.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         top.addView(glassHost(dock))
-        top.addView(back)
-        (back.layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
+        top.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            marginStart = dp(8)
+        })
 
         val transport = controls.findViewById<LinearLayout>(R.id.transport_row)
         val previous = transport.findViewById<View>(R.id.btn_previous)
         val next = transport.findViewById<View>(R.id.btn_next)
         previous.visibility = View.GONE
         next.visibility = View.GONE
-        transport.addView(glassHost(glassButton(R.drawable.phone_player_reverse,
-            glassStrings["rewind"] ?: getString(R.string.phone_player_glass_rewind)) { seekBy(-10_000) }), 0)
-        transport.addView(glassHost(glassButton(R.drawable.phone_player_next,
-            glassStrings["forward"] ?: getString(R.string.phone_player_glass_forward)) { seekBy(10_000) }))
+        val rewind = glassButton(R.drawable.phone_player_reverse,
+            glassStrings["rewind"] ?: getString(R.string.phone_player_glass_rewind)) { seekBy(-10_000) }
+        val forward = glassButton(R.drawable.phone_player_next,
+            glassStrings["forward"] ?: getString(R.string.phone_player_glass_forward)) { seekBy(10_000) }
+        transport.addView(glassTransportHost(rewind), 0)
+        transport.addView(glassTransportHost(forward))
 
         val bar = controls.findViewById<LinearLayout>(R.id.bottom_bar)
-        val titleArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val titleArea = LinearLayout(this).apply {
+            layoutParams = glassRowParams(ViewGroup.LayoutParams.MATCH_PARENT)
+            orientation = LinearLayout.VERTICAL
+        }
+        titleText.visibility = View.VISIBLE
+        titleGroup.setPaddingRelative(0, 0, 0, 0)
+        episodeText.layoutParams = (episodeText.layoutParams as LinearLayout.LayoutParams).apply {
+            topMargin = dp(6)
+        }
         if (intent.getBooleanExtra(PhonePlayerIntent.EXTRA_GLASS_TITLE_LOGO, false)) {
             val logo = android.widget.ImageView(this).apply {
                 visibility = View.GONE
@@ -2065,15 +2080,20 @@ class PhonePlayerActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
         glassEpisode = episodeText
-        glassBadges = LinearLayout(this).also { titleArea.addView(it) }
         bar.addView(titleArea, 0)
         glassEndsAt = glassLabel().also {
-            it.gravity = Gravity.END
+            it.layoutParams = glassRowParams().apply { gravity = Gravity.END }
             bar.addView(it, bar.indexOfChild(seek))
         }
 
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val actions = LinearLayout(this)
+        val row = LinearLayout(this).apply {
+            layoutParams = glassRowParams(ViewGroup.LayoutParams.MATCH_PARENT)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val actions = LinearLayout(this).apply {
+            layoutParams = glassRowParams()
+            setPaddingRelative(dp(6), dp(2), dp(6), dp(2))
+        }
         actions.addView(glassButton(R.drawable.phone_player_next, getString(R.string.phone_player_desc_next)) {
             onNextTapped()
         })
@@ -2082,15 +2102,39 @@ class PhonePlayerActivity : Activity() {
             showSubtitleMenu()
         })
         for (key in listOf("tracks", "sources", "more")) controlButton(key)?.let(actions::addView)
-        val scroll = android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(glassHost(actions))
-        }
-        row.addView(scroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val timeRow = timeText.parent as ViewGroup
         timeRow.removeView(timeText)
         timeRow.visibility = View.GONE
-        row.addView(glassHost(timeText))
+        timeText.layoutParams = glassRowParams()
+        timeText.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val timePill = glassHost(timeText)
+        val scroll = object : android.widget.HorizontalScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val mode = View.MeasureSpec.getMode(widthMeasureSpec)
+                if (mode == View.MeasureSpec.UNSPECIFIED) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                    return
+                }
+                val available = View.MeasureSpec.getSize(widthMeasureSpec)
+                timePill.measure(
+                    View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST),
+                    heightMeasureSpec,
+                )
+                val dockWidth = (available - timePill.measuredWidth - dp(8)).coerceAtLeast(0)
+                super.onMeasure(
+                    View.MeasureSpec.makeMeasureSpec(dockWidth, View.MeasureSpec.AT_MOST),
+                    heightMeasureSpec,
+                )
+            }
+        }.apply {
+            isHorizontalScrollBarEnabled = false
+            addView(glassHost(actions), FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        row.addView(scroll, glassRowParams())
+        row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        row.addView(timePill)
         bar.addView(row)
         styleGlassDock()
     }
@@ -2101,15 +2145,26 @@ class PhonePlayerActivity : Activity() {
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
 
+    private fun glassRowParams(width: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
+        LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+
     private fun glassHost(view: View) = FrameLayout(this).apply {
-        if (view.layoutParams == null) {
-            view.layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        addView(view)
+        layoutParams = glassRowParams()
+        val childParams = view.layoutParams
+        addView(view, FrameLayout.LayoutParams(
+            childParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+            childParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
         background = GlassPillDrawable()
         glassHosts.add(this)
+    }
+
+    private fun glassTransportHost(button: View): FrameLayout {
+        val size = dp(52)
+        button.layoutParams = LinearLayout.LayoutParams(size, size)
+        return glassHost(button).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+        }
     }
 
     private fun glassButton(icon: Int, label: String, action: () -> Unit) =
@@ -2127,57 +2182,34 @@ class PhonePlayerActivity : Activity() {
     private fun styleGlassDock() {
         val mini = isPortraitCard()
         val back = controls.findViewById<View>(R.id.btn_back)
+        back.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            marginStart = dp(8)
+        }
+        back.setPadding(dp(12), dp(12), dp(12), dp(12))
         back.background = GlassPillDrawable()
+        val transport = controls.findViewById<LinearLayout>(R.id.transport_row)
+        transport.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        )
+        (btnPlay.parent as View).layoutParams = LinearLayout.LayoutParams(dp(60), dp(60)).apply {
+            marginStart = dp(24)
+            marginEnd = dp(24)
+        }
         btnPlay.background = GlassPillDrawable()
         timeText.background = null
-        timeText.setPadding(dp(10), dp(8), dp(10), dp(8))
+        timeText.setPadding(dp(14), dp(10), dp(14), dp(10))
         quickActions.visibility = View.GONE
         controls.findViewById<View>(R.id.btn_previous).visibility = View.GONE
         controls.findViewById<View>(R.id.btn_next).visibility = View.GONE
-        controls.findViewById<View>(R.id.btn_more).visibility = View.GONE
         ((titleText.parent as View).parent as View).visibility = if (mini) View.GONE else View.VISIBLE
         glassEndsAt?.visibility = if (mini) View.GONE else View.VISIBLE
         glassBackdrop.refresh()
-    }
-
-    private fun updateGlassBadges(values: List<String>) {
-        val row = glassBadges ?: return
-        if (glassBadgeValues == values) return
-        glassBadgeValues = values
-        row.removeAllViews()
-        for (value in values) {
-            row.addView(glassLabel().apply {
-                text = value
-                textSize = 11f
-                setTextColor(android.graphics.Color.BLACK)
-                setPadding(dp(6), dp(2), dp(6), dp(2))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.WHITE)
-                    cornerRadius = dp(5).toFloat()
-                }
-            }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(4) })
-        }
     }
 
     private fun updateGlassMetadata(p: ExoPlayer) {
         val episode = intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_GLASS_EPISODE_LABELS)
             ?.getOrNull(currentIndex)
         if (!episode.isNullOrBlank()) glassEpisode?.text = episode
-        val video = p.videoFormat
-        val audio = p.audioFormat
-        val subtitle = p.currentTracks.groups
-            .filter { it.type == C.TRACK_TYPE_TEXT }
-            .flatMap { group ->
-                (0 until group.length).filter(group::isTrackSelected).map(group::getTrackFormat)
-            }.singleOrNull()
-        updateGlassBadges(if (glassProtection == null) emptyList() else listOfNotNull(
-            video?.height?.takeIf { it > 0 }?.let { "${it}p" },
-            video?.codecs?.takeIf(String::isNotBlank),
-            audio?.channelCount?.takeIf { it > 0 }?.let { "$it ch" },
-            subtitle?.language?.takeUnless { it.isBlank() || it == "und" },
-        ))
         val endsAt = glassEndsAt ?: return
         val rate = p.playbackParameters.speed
         if (p.isCurrentMediaItemLive || p.duration <= 0 || rate <= 0 || isPortraitCard()) {
@@ -2556,7 +2588,6 @@ class PhonePlayerActivity : Activity() {
             glassDrmSource = !drmKid.isNullOrBlank() || !drmKey.isNullOrBlank()
             glassProtection = null
             glassBackdrop.stop()
-            updateGlassBadges(emptyList())
         }
         if (loadedEpisodeIndex != currentIndex) {
             autoSkipped.clear()
@@ -2668,7 +2699,6 @@ class PhonePlayerActivity : Activity() {
         if (glassStyle) {
             glassProtection = null
             glassBackdrop.stop()
-            updateGlassBadges(emptyList())
         }
         attemptedUrls.clear()
         refreshedForbiddenLinks = false

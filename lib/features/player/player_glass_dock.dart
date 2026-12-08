@@ -325,42 +325,15 @@ class _GlassDockState extends State<_GlassDock> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         artwork,
-        if (!screen.widget.isMovie && caption.isNotEmpty)
-          Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white)),
-        if (controller.state.active != null)
-          StreamBuilder(
-            stream: controller.player.stream.track,
-            initialData: controller.player.state.track,
-            builder: (context, snapshot) {
-              final tracks = snapshot.data;
-              final audio = tracks?.audio;
-              final subtitle = tracks?.subtitle.language?.trim();
-              final height = controller.player.state.height;
-              final badges = [
-                if (height != null && height > 0) '${height}p',
-                if (audio?.codec case final codec? when codec.isNotEmpty)
-                  codec.toUpperCase(),
-                if (audio?.channelscount case final count? when count > 0)
-                  '$count ch',
-                if (subtitle != null && subtitle.isNotEmpty && subtitle != 'und')
-                  subtitle.toUpperCase(),
-              ];
-              return Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  for (final badge in badges)
-                    DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.white,
-                          borderRadius: BorderRadius.circular(6)),
-                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        child: Text(badge, style: const TextStyle(color: Colors.black, fontSize: 11))),
-                    ),
-                ],
-              );
-            },
+        if (!screen.widget.isMovie && caption.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white),
           ),
+        ],
       ],
     );
   }
