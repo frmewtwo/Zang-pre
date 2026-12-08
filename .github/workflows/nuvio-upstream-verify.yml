@@ -1,0 +1,28 @@
+name: Nuvio upstream verification
+on:
+  push:
+    branches: ['verify/nuvio-upstream-*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ZANGETSU_NO_DISCORD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Run Nuvio regressions
+        run: |
+          QJS_SO=$(find "${PUB_CACHE:-$HOME/.pub-cache}" -name "libquickjs_c_bridge_plugin.so" -print -quit)
+          if [ -n "$QJS_SO" ]; then
+            export LD_LIBRARY_PATH="$(dirname "$QJS_SO"):${LD_LIBRARY_PATH:-}"
+          fi
+          flutter test --reporter expanded test/core/nuvio test/core/stremio/stremio_nuvio_integration_test.dart test/core/zmode/nuvio_pipeline_test.dart test/core/zmode/source_matcher_test.dart test/features/sources/nuvio_sources_screen_test.dart

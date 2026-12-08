@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:watch_app/core/di/injector.dart' show sl;
 import 'package:watch_app/core/models/media_item.dart';
 import 'package:watch_app/core/models/provider_info.dart';
 import 'package:watch_app/core/repository/source_repository.dart';
 import 'package:watch_app/core/zmode/match_store.dart';
 import 'package:watch_app/core/zmode/zmode_source_prefs.dart';
 import 'package:watch_app/core/zmode/source_matcher.dart';
+import 'package:watch_app/core/zmode/source_order_prefs.dart';
 import 'package:watch_app/core/zmode/zmode_ids.dart';
 
 MediaItem _hit(String src, String title, {int? malId, String? englishTitle}) =>
@@ -520,6 +522,98 @@ void main() {
       expect(m.sourceForTitle(fma), 'hianime');
       // ...and every OTHER title is untouched, so Auto Resolve still runs.
       expect(prefs.get(fma.kind), isNull);
+    });
+  });
+
+  group('Nuvio Auto Resolve', () {
+    const plugin = (id: 'nuvio:repo:plugin', name: 'Nuvio plugin');
+    const group = (id: 'nuvio_repo:repo', name: 'Nuvio repo');
+    const cloudstream = (id: 'cs:anime', name: 'CloudStream');
+    const stremio = (id: 'stremio', name: 'Stremio');
+    const title = 'Fullmetal Alchemist Brotherhood';
+
+    SourceMatcher matcher(
+      _FakeSources repo,
+      List<({String id, String name})> candidates, {
+      SourceOrderPrefs? order,
+    }) => SourceMatcher(
+      sources: repo,
+      store: store,
+      prefs: prefs,
+      candidates: (kind) => applySourceOrder(
+        candidates,
+        order?.get(kind) ?? const [],
+      ),
+    );
+
+    Future<SourceOrderPrefs> registerOrder() async {
+      final order = await SourceOrderPrefs.open();
+      sl.registerSingleton<SourceOrderPrefs>(order);
+      addTearDown(() async {
+        await sl.unregister<SourceOrderPrefs>();
+      });
+      return order;
+    }
+
+    for (final source in [cloudstream, stremio]) {
+      test('unranked Nuvio yields to ${source.name} with a title match', () async {
+        final repo = _FakeSources({
+          source.id: [_hit(source.id, title)],
+        }, candidates: {group.id});
+        final match = await matcher(repo, [group, source]).resolve(fma, title: title);
+        expect(match?.sourceId, source.id);
+        expect(match?.showUrl, 'https://${source.id}/$title');
+        expect(repo.searched, [source.id]);
+      });
+    }
+
+    test('all catalogue misses leave unselected Nuvio unused', () async {
+      final repo = _FakeSources(
+        {cloudstream.id: [], stremio.id: []},
+        candidates: {group.id, plugin.id},
+      );
+      final resolver = matcher(repo, [group, cloudstream, plugin, stremio]);
+      expect(await resolver.resolve(fma, title: title), isNull);
+      expect(repo.searched, [cloudstream.id, stremio.id]);
+      expect(store.get(fma, group.id), isNull);
+    });
+
+    test('only Nuvio installed still needs a manual selection', () async {
+      final repo = _FakeSources({}, candidates: {plugin.id});
+      final resolver = matcher(repo, [plugin]);
+      expect(await resolver.resolve(fma, title: title), isNull);
+
+      await resolver.pinTitleToSource(fma, plugin.id, title: title);
+      final match = await resolver.resolve(fma, title: title);
+      expect(match?.sourceId, plugin.id);
+      expect(match?.pinned, isTrue);
+      expect(repo.searched, isEmpty);
+    });
+
+    test('saved priority ignores Nuvio, but a kind default still selects it', () async {
+      final order = await registerOrder();
+      await order.set(fma.kind, [group.id, cloudstream.id]);
+      final repo = _FakeSources({
+        cloudstream.id: [_hit(cloudstream.id, title)],
+      }, candidates: {group.id});
+      final resolver = matcher(repo, [cloudstream, group], order: order);
+      expect((await resolver.resolve(fma, title: title))?.sourceId, cloudstream.id);
+
+      await resolver.selectSource(fma.kind, group.id);
+      final match = await resolver.resolve(fma, title: title);
+      expect(match?.sourceId, group.id);
+      expect(match?.pinned, isFalse);
+      expect(repo.searched, [cloudstream.id]);
+    });
+
+    test('disabled or uninstalled Nuvio cannot win priority or fallback', () async {
+      final order = await registerOrder();
+      await order.set(fma.kind, [group.id]);
+      final repo = _FakeSources({}, installed: {});
+      final resolver = matcher(repo, [group, plugin], order: order);
+      expect(await resolver.matchOn(fma, group.id, title: title), isNull);
+      expect(await resolver.resolve(fma, title: title), isNull);
+      expect(repo.searched, isEmpty);
     });
   });
 
