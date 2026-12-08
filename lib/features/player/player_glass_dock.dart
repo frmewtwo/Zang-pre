@@ -14,6 +14,30 @@ class _GlassDockState extends State<_GlassDock> {
     WidgetsBinding.instance.lifecycleState,
   );
   late final AppLifecycleListener _listener;
+  String? _requestedLogo;
+  Future<Uint8List?>? _logoBytes;
+
+  Future<Uint8List?> _loadLogo(String url, Map<String, String> headers) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.followRedirects = false;
+      headers.forEach((name, value) => request.headers.set(name, value));
+      final response = await request.close().timeout(const Duration(seconds: 5));
+      if (response.statusCode != HttpStatus.ok) return null;
+      final data = BytesBuilder(copy: false);
+      await for (final bytes in response.timeout(const Duration(seconds: 5))) {
+        if (data.length + bytes.length > 4 * 1024 * 1024) return null;
+        data.add(bytes);
+      }
+      return data.takeBytes();
+    } on Exception {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
 
   @override
   void initState() {
@@ -96,7 +120,9 @@ class _GlassDockState extends State<_GlassDock> {
                                 button(Icons.picture_in_picture_alt, l10n.pictureInPicture, screen._enterPip),
                               button(Icons.screen_rotation, l10n.orientationLock, screen._toggleOrientation),
                               if (screen._room.room != null)
-                                button(Icons.groups, l10n.cast, () => screen.setState(() => screen._chatOpen = !screen._chatOpen)),
+                                button(Icons.groups, l10n.cast, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
+                              else if (sl.isRegistered<CastController>() && sl<CastController>().castSupported)
+                                button(Icons.cast, l10n.cast, () => sl<CastController>().pickDevice()),
                               button(Icons.settings, l10n.settingsTitle, screen._openSettings),
                               button(Icons.lock, l10n.lockControls, screen._toggleLock),
                             ])),
@@ -243,7 +269,7 @@ class _GlassDockState extends State<_GlassDock> {
     final screen = widget.screen;
     final controller = screen._c;
     final logo = screen._loadingLogo;
-    final fallback = Text(screen.widget.showTitle, maxLines: 1,
+    final fallback = Text(screen.widget.showTitle ?? '', maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold));
     final index = controller.state.currentIndex;
@@ -258,16 +284,39 @@ class _GlassDockState extends State<_GlassDock> {
       if (episode != null)
         cleanNextEpisodeTitleText(episode: episode, index: index, showTitle: screen.widget.showTitle),
     ].where((part) => part.isNotEmpty).join(' • ');
+    final logoHeaders = playbackArtworkHeaders(
+      logo, screen.widget.cover, screen.widget.coverHeaders,
+    );
+    Widget artwork = fallback;
+    if (logo != null) {
+      if (logoHeaders == null || logoHeaders.isEmpty) {
+        artwork = Image.network(logo, height: 44, width: 180, fit: BoxFit.contain,
+          alignment: AlignmentDirectional.centerStart,
+          errorBuilder: (_, _, _) => fallback,
+          loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
+        );
+      } else {
+        if (_requestedLogo != logo) {
+          _requestedLogo = logo;
+          _logoBytes = _loadLogo(logo, logoHeaders);
+        }
+        artwork = FutureBuilder<Uint8List?>(
+          future: _logoBytes,
+          builder: (context, snapshot) {
+            final bytes = snapshot.data;
+            if (bytes == null || bytes.isEmpty) return fallback;
+            return Image.memory(bytes, height: 44, width: 180, cacheWidth: 540,
+              fit: BoxFit.contain, alignment: AlignmentDirectional.centerStart,
+              errorBuilder: (_, _, _) => fallback,
+            );
+          },
+        );
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (logo == null)
-          fallback
-        else
-          Image.network(logo, height: 44, width: 180, fit: BoxFit.contain,
-              alignment: AlignmentDirectional.centerStart,
-              errorBuilder: (_, _, _) => fallback,
-              loadingBuilder: (_, child, progress) => progress == null ? child : fallback),
+        artwork,
         if (!screen.widget.isMovie && caption.isNotEmpty)
           Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white)),
@@ -279,7 +328,9 @@ class _GlassDockState extends State<_GlassDock> {
               final tracks = snapshot.data;
               final audio = tracks?.audio;
               final subtitle = tracks?.subtitle.language?.trim();
+              final height = controller.player.state.height;
               final badges = [
+                if (height != null && height > 0) '${height}p',
                 if (audio?.codec case final codec? when codec.isNotEmpty)
                   codec.toUpperCase(),
                 if (audio?.channelscount case final count? when count > 0)

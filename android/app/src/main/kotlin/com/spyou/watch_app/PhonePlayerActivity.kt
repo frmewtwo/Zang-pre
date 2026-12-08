@@ -165,7 +165,8 @@ class PhonePlayerActivity : Activity() {
     private var glassProtection: Boolean? = null
     private var glassDrmSource = false
     private var glassEndsAt: TextView? = null
-    private var glassBadges: TextView? = null
+    private var glassBadges: LinearLayout? = null
+    private var glassBadgeValues = emptyList<String>()
     private var glassEpisode: TextView? = null
     private val glassStrings by lazy {
         PhonePlayerIntent.headersFromArray(intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_GLASS_STRINGS))
@@ -2064,7 +2065,7 @@ class PhonePlayerActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
         glassEpisode = episodeText
-        glassBadges = glassLabel().also { titleArea.addView(it) }
+        glassBadges = LinearLayout(this).also { titleArea.addView(it) }
         bar.addView(titleArea, 0)
         glassEndsAt = glassLabel().also {
             it.gravity = Gravity.END
@@ -2138,6 +2139,27 @@ class PhonePlayerActivity : Activity() {
         glassBackdrop.refresh()
     }
 
+    private fun updateGlassBadges(values: List<String>) {
+        val row = glassBadges ?: return
+        if (glassBadgeValues == values) return
+        glassBadgeValues = values
+        row.removeAllViews()
+        for (value in values) {
+            row.addView(glassLabel().apply {
+                text = value
+                textSize = 11f
+                setTextColor(android.graphics.Color.BLACK)
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.WHITE)
+                    cornerRadius = dp(5).toFloat()
+                }
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = dp(4) })
+        }
+    }
+
     private fun updateGlassMetadata(p: ExoPlayer) {
         val episode = intent.getStringArrayExtra(PhonePlayerIntent.EXTRA_GLASS_EPISODE_LABELS)
             ?.getOrNull(currentIndex)
@@ -2149,11 +2171,12 @@ class PhonePlayerActivity : Activity() {
             .flatMap { group ->
                 (0 until group.length).filter(group::isTrackSelected).map(group::getTrackFormat)
             }.singleOrNull()
-        glassBadges?.text = listOfNotNull(
+        updateGlassBadges(if (glassProtection == null) emptyList() else listOfNotNull(
             video?.height?.takeIf { it > 0 }?.let { "${it}p" },
+            video?.codecs?.takeIf(String::isNotBlank),
             audio?.channelCount?.takeIf { it > 0 }?.let { "$it ch" },
             subtitle?.language?.takeUnless { it.isBlank() || it == "und" },
-        ).joinToString("  •  ")
+        ))
         val endsAt = glassEndsAt ?: return
         val rate = p.playbackParameters.speed
         if (p.isCurrentMediaItemLive || p.duration <= 0 || rate <= 0 || isPortraitCard()) {
@@ -2532,7 +2555,7 @@ class PhonePlayerActivity : Activity() {
             glassDrmSource = !drmKid.isNullOrBlank() || !drmKey.isNullOrBlank()
             glassProtection = null
             glassBackdrop.stop()
-            glassBadges?.text = ""
+            updateGlassBadges(emptyList())
         }
         if (loadedEpisodeIndex != currentIndex) {
             autoSkipped.clear()
@@ -2641,6 +2664,11 @@ class PhonePlayerActivity : Activity() {
         hideNextUpCard()
         resetZoom()
         val generation = ++mediaGeneration
+        if (glassStyle) {
+            glassProtection = null
+            glassBackdrop.stop()
+            updateGlassBadges(emptyList())
+        }
         attemptedUrls.clear()
         refreshedForbiddenLinks = false
         val ch = PhonePlayerBridge.channel ?: return
@@ -4974,7 +5002,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun syncProgress() {
         val p = player ?: return
-        if (glassStyle) updateGlassMetadata(p)
+        if (glassStyle && controls.visibility == View.VISIBLE && !controlsHiding) updateGlassMetadata(p)
         (seek as? WavySeekBar)?.setPlayingState(p.isPlaying)
         val live = p.isCurrentMediaItemLive
         if (live != liveStream) {
