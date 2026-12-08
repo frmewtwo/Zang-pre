@@ -71,10 +71,17 @@ class PhonePlayerGlassLayoutTest {
                 assertNotNull(discs[1].findViewById<View>(R.id.btn_play))
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.width })
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.height })
+                val playParams = discs[1].layoutParams as LinearLayout.LayoutParams
+                assertEquals(dp(48), playParams.marginStart)
+                assertEquals(dp(48), playParams.marginEnd)
                 assertEquals(dp(14), timer.paddingStart)
                 assertEquals(dp(10), timer.paddingTop)
                 assertEquals(View.GONE, activity.findViewById<View>(R.id.quick_actions).visibility)
                 val bottom = activity.findViewById<LinearLayout>(R.id.bottom_bar)
+                val header = bottom.getChildAt(bottom.indexOfChild(activity.findViewById(R.id.seek)) - 1) as LinearLayout
+                assertEquals(Gravity.BOTTOM, header.gravity and Gravity.VERTICAL_GRAVITY_MASK)
+                assertEquals(1f, (header.getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight, 0f)
+                assertEquals(dp(4), (header.layoutParams as LinearLayout.LayoutParams).bottomMargin)
                 val pill = timer.parent as View
                 val row = pill.parent as LinearLayout
                 assertEquals(pill, row.getChildAt(row.childCount - 1))
@@ -100,11 +107,38 @@ class PhonePlayerGlassLayoutTest {
                 }
                 assertEquals(dp(4) + dp(14), topParams.topMargin)
                 assertEquals(dp(6) + dp(16), bottomParams.bottomMargin)
+                val segment = PhonePlayerActivity::class.java.getDeclaredField("segmentButton")
+                    .apply { isAccessible = true }.get(activity) as FrameLayout
+                val segmentParams = segment.layoutParams as FrameLayout.LayoutParams
+                assertEquals(bottomParams.marginEnd, segmentParams.marginEnd)
+                assertEquals(View.GONE, segment.getChildAt(1).visibility)
             }
 
             verify()
-            activity.onConfigurationChanged(Configuration(activity.resources.configuration))
-            verify()
+            val video = activity.findViewById<View>(R.id.player_view)
+            val back = activity.findViewById<View>(R.id.btn_back)
+            fun rotate(orientation: Int) {
+                val config = Configuration(activity.resources.configuration).apply {
+                    this.orientation = orientation
+                }
+                @Suppress("DEPRECATION")
+                activity.resources.updateConfiguration(config, activity.resources.displayMetrics)
+                activity.onConfigurationChanged(config)
+            }
+
+            repeat(2) {
+                rotate(Configuration.ORIENTATION_PORTRAIT)
+                assertTrue((0 until top.childCount).none { top.getChildAt(it) is GlassHostLayout })
+                assertEquals(top, back.parent)
+                assertNotNull(activity.findViewById<View>(R.id.btn_more))
+                assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.watch_info).visibility)
+                assertEquals(video, activity.findViewById<View>(R.id.player_view))
+
+                rotate(Configuration.ORIENTATION_LANDSCAPE)
+                assertEquals(View.GONE, activity.findViewById<View>(R.id.watch_info).visibility)
+                assertEquals(video, activity.findViewById<View>(R.id.player_view))
+                verify()
+            }
         } finally {
             controller.destroy()
         }

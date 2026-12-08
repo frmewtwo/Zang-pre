@@ -136,6 +136,16 @@ bool headerGatedButPlayerCant(Map<String, String>? headers, String pkg) {
   return !kHeaderForwardingPlayers.any(pkg.startsWith);
 }
 
+@visibleForTesting
+bool useGlassDockForPresentation({
+  required String style,
+  required Orientation orientation,
+  required PlayerPresentation presentation,
+}) =>
+    style == PlaybackPrefs.playerUiGlassDock &&
+    orientation == Orientation.landscape &&
+    presentation == PlayerPresentation.fullscreen;
+
 /// Physical turns switch between the portrait page and landscape fullscreen.
 /// Returns null when nothing should change.
 @visibleForTesting
@@ -5138,7 +5148,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
                   // 6. Controls overlay (phone only — TV uses PlayerTvControls above).
                   if (!sl<AppMode>().isTv && !_locked &&
-                      sl<PlaybackPrefs>().playerUiStyle == PlaybackPrefs.playerUiGlassDock)
+                      useGlassDockForPresentation(
+                        style: sl<PlaybackPrefs>().playerUiStyle,
+                        orientation: MediaQuery.orientationOf(context),
+                        presentation: _presentation,
+                      ))
                     _GlassDock(screen: this, visible: _controlsVisible && !_inPip)
                   else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(

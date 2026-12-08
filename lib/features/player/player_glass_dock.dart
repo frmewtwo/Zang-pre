@@ -119,10 +119,16 @@ class _GlassDockState extends State<_GlassDock> {
                 active != null &&
                 !active.isDrm;
             Widget glass(Widget child) => _GlassSurface(live: live, child: child);
-            Widget button(IconData icon, String label, VoidCallback? action) =>
+            Widget dock(List<Widget> actions) => glass(Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ));
+            Widget button(
+              IconData icon, String label, VoidCallback? action, {double size = 48}
+            ) =>
                 IconButton(
                   color: Colors.white,
-                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                  constraints: BoxConstraints.tightFor(width: size, height: size),
                   padding: EdgeInsets.zero,
                   alignment: Alignment.center,
                   tooltip: label,
@@ -162,46 +168,46 @@ class _GlassDockState extends State<_GlassDock> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            glass(Row(mainAxisSize: MainAxisSize.min, children: [
+                            dock([
                               if (screen._pipSupported)
-                                button(Icons.picture_in_picture_alt, l10n.pictureInPicture, screen._enterPip),
-                              button(Icons.screen_rotation, l10n.orientationLock, screen._toggleOrientation),
+                                button(Icons.picture_in_picture_alt_rounded, l10n.pictureInPicture, screen._enterPip),
+                              button(Icons.screen_rotation_rounded, l10n.orientationLock, screen._toggleOrientation),
                               if (screen._room.room != null)
-                                button(Icons.groups, l10n.cast, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
+                                button(Icons.groups_rounded, l10n.watchTogether, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
                               else if (sl.isRegistered<CastController>() && sl<CastController>().castSupported)
-                                button(Icons.cast, l10n.cast, () => sl<CastController>().pickDevice()),
-                              button(Icons.settings, l10n.settingsTitle, screen._openSettings),
-                              button(Icons.lock, l10n.lockControls, screen._toggleLock),
-                            ])),
+                                button(Icons.cast_rounded, l10n.cast, () => sl<CastController>().pickDevice()),
+                              button(Icons.settings_rounded, l10n.settingsTitle, screen._openSettings),
+                              button(Icons.lock_outline_rounded, l10n.lockControls, screen._toggleLock),
+                            ]),
                             const SizedBox(width: 8),
-                            glass(button(Icons.arrow_back, l10n.back, screen._handlePlayerBack)),
+                            glass(button(Icons.arrow_back_rounded, l10n.back, screen._handlePlayerBack)),
                           ],
                         ),
                       ),
                       Align(
-                        alignment: const Alignment(0, -.1),
+                        alignment: Alignment.center,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             glass(button(Icons.replay_10, l10n.rewind10Seconds,
-                                () => controller.seekBy(const Duration(seconds: -10)))),
-                            SizedBox(width: wide ? 56 : 22),
+                                () => controller.seekBy(const Duration(seconds: -10)), size: 52)),
+                            SizedBox(width: wide ? 48 : 22),
                             StreamBuilder<bool>(
                               stream: player.stream.playing,
                               initialData: player.state.playing,
                               builder: (context, snapshot) {
                                 final playing = snapshot.data == true;
-                                return glass(SizedBox(
-                                  width: compact ? 54 : 64,
-                                  height: compact ? 54 : 64,
-                                  child: button(playing ? Icons.pause : Icons.play_arrow,
-                                      playing ? l10n.pause : l10n.play, controller.togglePlay),
+                                return glass(button(
+                                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  playing ? l10n.pause : l10n.play,
+                                  controller.togglePlay,
+                                  size: 60,
                                 ));
                               },
                             ),
-                            SizedBox(width: wide ? 56 : 22),
+                            SizedBox(width: wide ? 48 : 22),
                             glass(button(Icons.forward_10, l10n.forward10Seconds,
-                                () => controller.seekBy(const Duration(seconds: 10)))),
+                                () => controller.seekBy(const Duration(seconds: 10)), size: 52)),
                           ],
                         ),
                       ),
@@ -236,22 +242,31 @@ class _GlassDockState extends State<_GlassDock> {
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    if (!compact) _title(context),
-                                    if (endsAt != null && !compact)
-                                      Align(
-                                        alignment: AlignmentDirectional.centerEnd,
-                                        child: Text(l10n.playerGlassEndsAt(
-                                          MaterialLocalizations.of(context).formatTimeOfDay(
-                                            endsAt, alwaysUse24HourFormat: true,
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Expanded(child: _title(context, logoHeight: compact ? 32 : 44)),
+                                        if (endsAt != null) ...[
+                                          const SizedBox(width: 12),
+                                          Text(
+                                            l10n.playerGlassEndsAt(
+                                              MaterialLocalizations.of(context).formatTimeOfDay(
+                                                endsAt, alwaysUse24HourFormat: true,
+                                              ),
+                                            ),
+                                            style: const TextStyle(color: Colors.white),
                                           ),
-                                        ), style: const TextStyle(color: Colors.white)),
-                                      ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
                                     if (duration > Duration.zero)
                                       PlayerSeekBar(
                                         controller: controller,
                                         duration: duration,
                                         onInteract: screen._bumpControls,
                                         showTimestamp: false,
+                                        trackRowHeight: 26,
                                       ),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -259,26 +274,30 @@ class _GlassDockState extends State<_GlassDock> {
                                         Flexible(
                                           child: SingleChildScrollView(
                                             scrollDirection: Axis.horizontal,
-                                            child: glass(Row(mainAxisSize: MainAxisSize.min, children: [
-                                              button(Icons.skip_next, l10n.nextEpisode2, screen._onNextTap),
-                                              button(Icons.aspect_ratio, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
-                                              button(Icons.closed_caption, l10n.audioSubs,
+                                            child: dock([
+                                              button(Icons.skip_next_rounded, l10n.nextEpisode2, screen._onNextTap),
+                                              button(Icons.aspect_ratio_rounded, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
+                                              button(Icons.closed_caption_outlined, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.subtitles)),
-                                              button(Icons.audiotrack, l10n.audioSubs,
+                                              button(Icons.headphones_rounded, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.audio)),
-                                              button(Icons.swap_horiz, l10n.moreSources, screen._openSourceSheet),
-                                              button(Icons.chevron_right, l10n.more,
+                                              button(Icons.layers_rounded, l10n.moreSources, screen._openSourceSheet),
+                                              button(Icons.more_vert_rounded, l10n.more,
                                                   () => screen._openWatchMorePanel(fromGlass: true)),
-                                            ])),
+                                            ]),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
                                         glass(Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                           child: Text(
                                             '${_PlayerScreenState._fmtDur(position)} / ${_PlayerScreenState._fmtDur(duration)}',
                                             textDirection: TextDirection.ltr,
-                                            style: const TextStyle(color: Colors.white, fontFeatures: [FontFeature.tabularFigures()]),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 14,
+                                              fontFeatures: [FontFeature.tabularFigures()],
+                                            ),
                                           ),
                                         )),
                                       ],
@@ -301,7 +320,7 @@ class _GlassDockState extends State<_GlassDock> {
     );
   }
 
-  Widget _title(BuildContext context) {
+  Widget _title(BuildContext context, {required double logoHeight}) {
     final screen = widget.screen;
     final controller = screen._c;
     final logo = screen._loadingLogo;
@@ -326,7 +345,7 @@ class _GlassDockState extends State<_GlassDock> {
     Widget artwork = fallback;
     if (logo != null) {
       if (logoHeaders == null || logoHeaders.isEmpty) {
-        artwork = Image.network(logo, height: 44, width: 180, fit: BoxFit.contain,
+        artwork = Image.network(logo, height: logoHeight, width: 180, fit: BoxFit.contain,
           alignment: AlignmentDirectional.centerStart,
           errorBuilder: (_, _, _) => fallback,
           loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
@@ -341,7 +360,7 @@ class _GlassDockState extends State<_GlassDock> {
           builder: (context, snapshot) {
             final bytes = snapshot.data;
             if (bytes == null || bytes.isEmpty) return fallback;
-            return Image.memory(bytes, height: 44, width: 180, cacheWidth: 540,
+            return Image.memory(bytes, height: logoHeight, width: 180, cacheWidth: 540,
               fit: BoxFit.contain, alignment: AlignmentDirectional.centerStart,
               errorBuilder: (_, _, _) => fallback,
             );
@@ -354,7 +373,7 @@ class _GlassDockState extends State<_GlassDock> {
       children: [
         artwork,
         if (!screen.widget.isMovie && caption.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             caption,
             maxLines: 1,

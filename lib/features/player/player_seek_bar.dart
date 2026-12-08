@@ -10,6 +10,7 @@ class PlayerSeekBar extends StatefulWidget {
     this.hudVisible = true,
     this.trailing,
     this.showTimestamp = true,
+    this.trackRowHeight,
   });
 
   final PlayerCubit controller;
@@ -17,6 +18,7 @@ class PlayerSeekBar extends StatefulWidget {
   final VoidCallback onInteract;
   final bool hudVisible;
   final bool showTimestamp;
+  final double? trackRowHeight;
 
   /// Sits at the far end of the timestamp's line (the MegaSkip pill). Riding
   /// the same row costs no extra height — it used to own a line to itself,
@@ -251,6 +253,7 @@ class _SeekRowState extends State<PlayerSeekBar> {
                       children: [
                         SizedBox(
                           width: w,
+                          height: widget.trackRowHeight,
                           child: StreamBuilder<Duration>(
                             stream: widget.controller.player.stream.buffer,
                             builder: (context, bufSnap) {

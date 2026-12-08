@@ -36,6 +36,7 @@ jobs:
           fi
           flutter test test/core/playback/player_glass_prefs_test.dart \
             test/core/playback/seekbar_style_pref_test.dart \
+            test/features/player/rotation_presentation_test.dart \
             test/features/player/phone_playback_launch_test.dart \
             test/features/settings/settings_search_index_test.dart \
             test/features/settings/player_ui_style_picker_test.dart \
