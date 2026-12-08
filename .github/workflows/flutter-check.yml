@@ -137,8 +137,14 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Run Android unit tests
+      - name: Run landscape ambient Android unit tests
         working-directory: android
         run: |
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > local.properties
-          gradle :app:testDebugUnitTest
+          gradle :app:testDebugUnitTest \
+            --tests "com.spyou.watch_app.AmbientGlowTest" \
+            --tests "com.spyou.watch_app.PhonePlayerLayoutTest.landscape*"
+
+      - name: Run Android unit tests
+        working-directory: android
+        run: gradle :app:testDebugUnitTest

@@ -451,27 +451,21 @@ class PhonePlayerLayoutTest {
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, playerView.resizeMode)
         assertTrue(activity.isLandscapeAmbientActive())
 
-        // Switch to Fill (index 1) via Display menu.
+        // Landscape quick_display cycles FIT -> FILL -> ZOOM -> FIT directly.
         activity.findViewById<View>(R.id.quick_display).performClick()
-        val fillDialog = ShadowDialog.getLatestDialog() as android.app.AlertDialog
-        fillDialog.listView.performItemClick(null, 1, 1)
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FILL, playerView.resizeMode)
         assertFalse(activity.isLandscapeAmbientActive())
         assertFalse(root.background is LandscapeAmbientDrawable)
         assertNull(handlerField.get(activity))
 
-        // Switch to Zoom (index 2) -> stays off.
+        // Cycle to Zoom -> stays off.
         activity.findViewById<View>(R.id.quick_display).performClick()
-        val zoomDialog = ShadowDialog.getLatestDialog() as android.app.AlertDialog
-        zoomDialog.listView.performItemClick(null, 2, 2)
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, playerView.resizeMode)
         assertFalse(activity.isLandscapeAmbientActive())
         assertNull(handlerField.get(activity))
 
-        // Back to Fit (index 0) -> re-activates.
+        // Cycle back to Fit -> re-activates.
         activity.findViewById<View>(R.id.quick_display).performClick()
-        val fitDialog = ShadowDialog.getLatestDialog() as android.app.AlertDialog
-        fitDialog.listView.performItemClick(null, 0, 0)
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, playerView.resizeMode)
         assertTrue(activity.isLandscapeAmbientActive())
         assertTrue(root.background is LandscapeAmbientDrawable)
