@@ -428,7 +428,7 @@ class _GlassDockState extends State<_GlassDock>
 // Optical bounds of the rounded glyphs in Flutter's MaterialIcons font.
 // Scale each longest edge to 20/24 of its icon box without changing the
 // glyph's proportions or the button's hit area.
-const _glassIconOptics = <IconData, (double, Offset)>{
+final _glassIconOptics = <IconData, (double, Offset)>{
   Icons.picture_in_picture_alt_rounded: (0.907801, Offset(0.0, 0.0)),
   Icons.screen_rotation_rounded: (0.833158, Offset(0.0, 0.0)),
   Icons.groups_rounded: (0.833333, Offset(0.0, 0.0)),
