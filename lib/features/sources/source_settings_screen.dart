@@ -1,3 +1,7 @@
+import '../settings/settings_provider_search.dart';
+import '../settings/settings_page_sections.dart';
+import '../../core/ui/settings_search_target.dart';
+import '../settings/settings_scaffold.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -102,6 +106,16 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
     final raw = await provider.getSettingsSchema();
     if (raw == null) return null;
     final parsed = ProviderSettingSchema.parseAll(raw);
+    if (!_isTv && mounted) {
+      SettingsProviderSearch.remember((
+        sourceId: widget.sourceId,
+        repoUrl: widget.repoUrl,
+        title: widget.displayName ?? widget.sourceId,
+        fields: [
+          for (final field in parsed) (id: field.key, title: field.label),
+        ],
+      ));
+    }
     // Seed: saved row blended on top of schema defaults so newly-added
     // fields show their default.
     final saved = _repo.getFor(_key);
@@ -185,7 +199,10 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 80,
+            vertical: 48,
+          ),
           child: SizedBox(
             width: 460,
             child: Column(
@@ -383,9 +400,7 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
 
   Future<void> _pickMultiEnum(ProviderSettingSchema schema) async {
     final raw = _values[schema.key];
-    final chosen = raw is List
-        ? raw.whereType<String>().toSet()
-        : <String>{};
+    final chosen = raw is List ? raw.whereType<String>().toSet() : <String>{};
     if (_isTv) {
       final saved = await showDialog<bool>(
         context: context,
@@ -395,7 +410,10 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 80,
+            vertical: 48,
+          ),
           child: SizedBox(
             width: 460,
             child: Column(
@@ -442,7 +460,9 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
                                           style: AppText.headline,
                                         ),
                                       ),
-                                      if (chosen.contains(schema.options[j].value))
+                                      if (chosen.contains(
+                                        schema.options[j].value,
+                                      ))
                                         Icon(
                                           Icons.check,
                                           color: AppColors.accent,
@@ -490,16 +510,16 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
     }
   }
 
-  List<Widget> _buildSchemaList(List<ProviderSettingSchema> schema, bool hasNative) {
+  List<Widget> _buildSchemaList(
+    List<ProviderSettingSchema> schema,
+    bool hasNative,
+  ) {
     if (_isTv) {
       return [
         SettingsCard(
           children: [
             for (var i = 0; i < schema.length; i++)
-              _buildEntry(
-                schema[i],
-                autofocus: !hasNative && i == 0,
-              ),
+              _buildEntry(schema[i], autofocus: !hasNative && i == 0),
           ],
         ),
         const SizedBox(height: 16),
@@ -532,7 +552,16 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
       ];
     }
     return [
-      for (final entry in schema) _buildEntry(entry),
+      SettingsSectionLabel(context.l10n.providerSettings, first: true),
+      SettingsCard(
+        children: [
+          for (final entry in schema)
+            SettingsAnchoredRow(
+              id: SettingsProviderSearch.anchor(entry.key),
+              child: _buildEntry(entry),
+            ),
+        ],
+      ),
       const SizedBox(height: 16),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -545,9 +574,7 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
           ),
           label: Text(
             context.l10n.resetToDefaults,
-            style: AppText.body.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: AppText.body.copyWith(color: AppColors.textSecondary),
           ),
         ),
       ),
@@ -556,9 +583,9 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(widget.displayName ?? widget.sourceId),
+      title: widget.displayName ?? widget.sourceId,
       body: FutureBuilder<List<ProviderSettingSchema>?>(
         future: _schemaFuture,
         builder: (context, snapshot) {
@@ -585,7 +612,7 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
                   message: context.l10n.thisSourceHasNoSettings,
                 );
               }
-              return ListView(
+              return SettingsSearchList(
                 clipBehavior: _isTv ? Clip.none : Clip.hardEdge,
                 padding: EdgeInsets.fromLTRB(
                   _isTv ? 0 : 12,
@@ -812,9 +839,7 @@ class _SourceSettingsScreenState extends State<SourceSettingsScreen> {
         return SettingsTile(
           icon: Icons.checklist_rounded,
           title: schema.label,
-          subtitle: selected.isEmpty
-              ? null
-              : '${selected.length} selected',
+          subtitle: selected.isEmpty ? null : '${selected.length} selected',
           autofocus: autofocus,
           onTap: () => _pickMultiEnum(schema),
         );

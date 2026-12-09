@@ -8,6 +8,33 @@ import '../tv/tv_back_button.dart';
 import '../tv/tv_list_focusable.dart';
 import 'settings_search_target.dart';
 
+/// Opts a Settings subtree into the mobile surfaces and control theme.
+class SettingsPresentation extends InheritedWidget {
+  const SettingsPresentation({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SettingsPresentation>() !=
+      null;
+
+  static Color accent(BuildContext context, Color surface) {
+    final foreground = Theme.of(context).colorScheme.onSurface;
+    var color = AppColors.accent;
+    final backgroundLuminance = surface.computeLuminance() + .05;
+    for (var step = 0; step < 10; step++) {
+      final luminance = color.computeLuminance() + .05;
+      final contrast = luminance > backgroundLuminance
+          ? luminance / backgroundLuminance
+          : backgroundLuminance / luminance;
+      if (contrast >= 4.5) return color;
+      color = Color.lerp(AppColors.accent, foreground, (step + 1) / 10)!;
+    }
+    return foreground;
+  }
+
+  @override
+  bool updateShouldNotify(SettingsPresentation oldWidget) => false;
+}
+
 /// Compact, flat app bar for pushed settings screens — an 18px title with a
 /// bottom hairline, matching the in-tab section header so drilling deeper keeps
 /// the same header. Inherits the transparent/flat [AppBarTheme].
@@ -83,6 +110,8 @@ class SettingsTile extends StatelessWidget {
     this.iconHeroTag,
     this.autofocus = false,
     this.leading,
+    this.searchId,
+    this.valueText,
   });
 
   final IconData icon;
@@ -115,28 +144,52 @@ class SettingsTile extends StatelessWidget {
 
   /// Custom leading widget. When null, the standard [icon] box is drawn.
   final Widget? leading;
+  final String? searchId;
+  final String? valueText;
 
   @override
   Widget build(BuildContext context) {
     final isTv = _isTvDevice();
     final tap = onTap;
 
-    return SettingsSearchTarget.reveal(context, title, (focusNode) {
-      if (isTv && tap != null) {
-        return TvListFocusable(
-          autofocus: autofocus,
-          focusNode: focusNode,
-          semanticLabel: semanticLabel ?? title,
-          onTap: tap,
-          child: ExcludeSemantics(child: _row(onTap: null, wrapTrailing: true)),
-        );
-      }
-      return _row(onTap: tap, wrapTrailing: false);
-    }, focus: isTv && tap != null);
+    return SettingsSearchTarget.reveal(
+      context,
+      title,
+      (focusNode) {
+        if (isTv && tap != null) {
+          return TvListFocusable(
+            autofocus: autofocus,
+            focusNode: focusNode,
+            semanticLabel: semanticLabel ?? title,
+            onTap: tap,
+            child: ExcludeSemantics(
+              child: _row(context, onTap: null, wrapTrailing: true),
+            ),
+          );
+        }
+        return _row(context, onTap: tap, wrapTrailing: false);
+      },
+      id: searchId,
+      focus: isTv && tap != null,
+    );
   }
 
-  Widget _row({required VoidCallback? onTap, required bool wrapTrailing}) {
-    final fg = destructive ? AppColors.accent : null;
+  Widget _row(
+    BuildContext context, {
+    required VoidCallback? onTap,
+    required bool wrapTrailing,
+  }) {
+    final mobile = SettingsPresentation.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final accent = mobile
+        ? SettingsPresentation.accent(context, scheme.surfaceContainerLow)
+        : AppColors.accent;
+    final primary = mobile ? scheme.onSurface : AppColors.textPrimary;
+    final secondary = mobile
+        ? scheme.onSurfaceVariant
+        : AppColors.textSecondary;
+    final tertiary = mobile ? scheme.onSurfaceVariant : AppColors.textTertiary;
+    final fg = destructive ? (mobile ? scheme.error : accent) : null;
     final accented = destructive || iconAccent;
 
     Widget? trailingWidget;
@@ -144,9 +197,11 @@ class SettingsTile extends StatelessWidget {
       // Switches / custom trailings must not steal D-pad traversal on TV.
       trailingWidget = wrapTrailing ? ExcludeFocus(child: trailing!) : trailing;
     } else if (this.onTap != null) {
-      trailingWidget = const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textTertiary,
+      trailingWidget = Icon(
+        Directionality.of(context) == TextDirection.rtl && mobile
+            ? Icons.chevron_left_rounded
+            : Icons.chevron_right_rounded,
+        color: tertiary,
         size: 20,
       );
     }
@@ -159,15 +214,13 @@ class SettingsTile extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: accented
-                ? AppColors.accent.withValues(alpha: 0.14)
+                ? accent.withValues(alpha: 0.14)
+                : mobile
+                ? scheme.surfaceContainerHighest
                 : Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            icon,
-            color: accented ? AppColors.accent : AppColors.textSecondary,
-            size: 19,
-          ),
+          child: Icon(icon, color: accented ? accent : secondary, size: 19),
         );
     if (iconHeroTag != null) {
       leading = Hero(tag: iconHeroTag!, child: leading);
@@ -187,11 +240,11 @@ class SettingsTile extends StatelessWidget {
                 Text(
                   title,
                   style: AppText.headline.copyWith(
-                    color: fg ?? AppColors.textPrimary,
+                    color: fg ?? primary,
                     fontWeight: FontWeight.w600,
                     fontSize: 15.5,
                   ),
-                  maxLines: 1,
+                  maxLines: mobile ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) ...[
@@ -199,13 +252,20 @@ class SettingsTile extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: AppText.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: secondary,
                       fontSize: 12.8,
                     ),
                     maxLines: subtitleMaxLines,
                     overflow: subtitleMaxLines == null
                         ? TextOverflow.clip
                         : TextOverflow.ellipsis,
+                  ),
+                ],
+                if (mobile && valueText != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    valueText!,
+                    style: AppText.caption.copyWith(color: secondary),
                   ),
                 ],
               ],
@@ -223,8 +283,8 @@ class SettingsTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      splashColor: AppColors.accent.withValues(alpha: 0.12),
-      highlightColor: AppColors.accent.withValues(alpha: 0.10),
+      splashColor: accent.withValues(alpha: 0.12),
+      highlightColor: accent.withValues(alpha: 0.10),
       child: body,
     );
   }
@@ -252,14 +312,20 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isTv = _isTvDevice();
+    final mobile = SettingsPresentation.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
         rows.add(
-          const Padding(
+          Padding(
             // Inset past the 34px icon tile so the divider starts at the text.
-            padding: EdgeInsetsDirectional.only(start: 63),
-            child: Divider(height: 1, thickness: 1, color: AppColors.hairline),
+            padding: const EdgeInsetsDirectional.only(start: 63),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: mobile ? scheme.outlineVariant : AppColors.hairline,
+            ),
           ),
         );
       }
@@ -272,9 +338,9 @@ class SettingsCard extends StatelessWidget {
               ? const EdgeInsets.fromLTRB(28, 0, 20, 0)
               : const EdgeInsets.fromLTRB(16, 0, 16, 0)),
       child: Material(
-        color: AppColors.settingsCard,
+        color: mobile ? scheme.surfaceContainerLow : AppColors.settingsCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(mobile ? 24 : radius),
         ),
         // Paint row ink on this surface and leave TV focus outlines unclipped.
         clipBehavior: isTv ? Clip.none : Clip.antiAlias,
@@ -297,6 +363,7 @@ class SettingsSectionLabel extends StatelessWidget {
     super.key,
     this.first = false,
     this.muted = false,
+    this.searchId,
   });
   final String label;
 
@@ -306,22 +373,37 @@ class SettingsSectionLabel extends StatelessWidget {
   /// Render in a quiet grey instead of the accent — for showcase screens (the
   /// About page) where accent-on-everything reads busy.
   final bool muted;
+  final String? searchId;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(28, first ? 4 : 22, 22, 9),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          fontFamily: AppText.fontFamily,
-          fontFamilyFallback: AppText.fontFamilyFallback,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-          color: muted ? AppColors.textTertiary : AppColors.accent,
+    final mobile = SettingsPresentation.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return SettingsSearchTarget.reveal(
+      context,
+      label,
+      (_) => Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(28, first ? 4 : 22, 22, 9),
+        child: Semantics(
+          header: true,
+          child: Text(
+            mobile ? label : label.toUpperCase(),
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              fontFamilyFallback: AppText.fontFamilyFallback,
+              fontSize: mobile ? 14 : 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: mobile
+                  ? scheme.onSurfaceVariant
+                  : muted
+                  ? AppColors.textTertiary
+                  : AppColors.accent,
+            ),
+          ),
         ),
       ),
+      id: searchId,
     );
   }
 }

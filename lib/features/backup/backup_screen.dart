@@ -1,3 +1,6 @@
+import '../settings/settings_scaffold.dart';
+import '../../core/ui/settings_search_target.dart';
+import '../settings/settings_page_sections.dart';
 import 'dart:io';
 
 import '../../core/stremio/stremio_backup_cipher.dart';
@@ -371,18 +374,26 @@ class _BackupScreenState extends State<BackupScreen> {
     // Transparent Material so the tile's ink/splash paints above the
     // SettingsCard's DecoratedBox background (Flutter asserts otherwise — the
     // card colour would hide the splash).
-    return Material(
-      type: MaterialType.transparency,
-      child: CheckboxListTile(
-        value: selected,
-        onChanged: _busy ? null : (v) => toggle(),
-        title: Text(
-          label,
-          style: AppText.body.copyWith(color: AppColors.textPrimary),
+    return SettingsAnchoredRow(
+      id: switch (bundle) {
+        BackupBundle.sources => 'sourcesAndRepos',
+        BackupBundle.library => 'libraryBundle',
+        BackupBundle.settings => 'appSettingsBundle',
+        BackupBundle.notifications => 'notificationsBundle',
+      },
+      child: Material(
+        type: MaterialType.transparency,
+        child: CheckboxListTile(
+          value: selected,
+          onChanged: _busy ? null : (v) => toggle(),
+          title: Text(
+            label,
+            style: AppText.body.copyWith(color: AppColors.textPrimary),
+          ),
+          subtitle: Text(subtitle, style: AppText.caption),
+          activeColor: AppColors.accent,
+          controlAffinity: ListTileControlAffinity.leading,
         ),
-        subtitle: Text(subtitle, style: AppText.caption),
-        activeColor: AppColors.accent,
-        controlAffinity: ListTileControlAffinity.leading,
       ),
     );
   }
@@ -400,12 +411,12 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     final uid = context.watch<AuthCubit>().state.user?.id;
 
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.backupAndRestore),
+      title: context.l10n.backupAndRestore,
       body: Stack(
         children: [
-          ListView(
+          SettingsSearchList(
             padding: const EdgeInsets.only(top: 8, bottom: 28),
             children: [
               Padding(
@@ -442,35 +453,43 @@ class _BackupScreenState extends State<BackupScreen> {
                   ),
                 ],
               ),
-              const SettingsSectionLabel('Create a backup'),
+              SettingsSectionLabel(
+                _isTv ? 'Create a backup' : context.l10n.settingsCreateBackup,
+              ),
               SettingsCard(
                 children: [
                   SettingsTile(
                     autofocus: true,
                     icon: Icons.save_alt_outlined,
+                    searchId: 'saveToAFile',
                     title: context.l10n.saveToAFile,
                     subtitle: context.l10n.saveABackupFileToYourDownloadsFolder,
                     onTap: _busy ? null : _saveToFile,
                   ),
                   SettingsTile(
                     icon: Icons.cloud_upload_outlined,
+                    searchId: 'backUpToCloud',
                     title: context.l10n.backUpToCloud,
                     subtitle: context.l10n.saveACopyToYourAccountNeedsSignIn,
                     onTap: _busy ? null : _backupToCloud,
                   ),
                 ],
               ),
-              const SettingsSectionLabel('Restore a backup'),
+              SettingsSectionLabel(
+                _isTv ? 'Restore a backup' : context.l10n.settingsRestoreBackup,
+              ),
               SettingsCard(
                 children: [
                   SettingsTile(
                     icon: Icons.folder_open_outlined,
+                    searchId: 'restoreFromAFile',
                     title: context.l10n.restoreFromAFile,
                     subtitle: context.l10n.pickABackupFileYouSavedEarlier,
                     onTap: _busy ? null : _restoreFromFile,
                   ),
                   SettingsTile(
                     icon: Icons.cloud_download_outlined,
+                    searchId: 'restoreFromCloud',
                     title: context.l10n.restoreFromCloud,
                     subtitle: context.l10n.bringBackYourLatestCloudBackup,
                     onTap: _busy ? null : _restoreFromCloud,

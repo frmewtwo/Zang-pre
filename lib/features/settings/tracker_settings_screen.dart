@@ -1,3 +1,4 @@
+import 'settings_scaffold.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -53,12 +54,9 @@ class _TrackerSettingsScreenState extends State<TrackerSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.bg,
-        title: Text(_t.displayName),
-      ),
+      title: _t.displayName,
       body: AnimatedBuilder(
         animation: _t,
         builder: (context, _) {
@@ -72,8 +70,12 @@ class _TrackerSettingsScreenState extends State<TrackerSettingsScreen> {
                   children: [
                     SettingsTile(
                       icon: Icons.link_rounded,
-                      title: _busy ? context.l10n.connectingEllipsis : context.l10n.connectTracker(_t.displayName),
-                      subtitle: _busy ? null : context.l10n.signInToLinkYourAccount,
+                      title: _busy
+                          ? context.l10n.connectingEllipsis
+                          : context.l10n.connectTracker(_t.displayName),
+                      subtitle: _busy
+                          ? null
+                          : context.l10n.signInToLinkYourAccount,
                       onTap: _busy ? null : _connect,
                       trailing: _busy
                           ? const SizedBox(
@@ -91,7 +93,9 @@ class _TrackerSettingsScreenState extends State<TrackerSettingsScreen> {
                     SettingsTile(
                       icon: Icons.sync_rounded,
                       title: context.l10n.autoSync,
-                      subtitle: context.l10n.updateTrackerAsYouWatch(_t.displayName),
+                      subtitle: context.l10n.updateTrackerAsYouWatch(
+                        _t.displayName,
+                      ),
                       trailing: Switch.adaptive(
                         value: _t.autoSync,
                         activeThumbColor: AppColors.accent,
@@ -155,14 +159,18 @@ class _TrackerSettingsScreenState extends State<TrackerSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  connected ? (_t.viewerName ?? _t.displayName) : _t.displayName,
+                  connected
+                      ? (_t.viewerName ?? _t.displayName)
+                      : _t.displayName,
                   style: AppText.headline.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   connected ? 'Connected' : 'Not connected',
                   style: AppText.caption.copyWith(
-                    color: connected ? AppColors.accent : AppColors.textTertiary,
+                    color: connected
+                        ? AppColors.accent
+                        : AppColors.textTertiary,
                   ),
                 ),
               ],

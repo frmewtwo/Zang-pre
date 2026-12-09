@@ -1,3 +1,5 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../onboarding/bankai_splash.dart';
@@ -35,16 +37,18 @@ class _AppFaceScreenState extends State<AppFaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar('Icon, splash & banner'),
-      body: ListView(
+      title: useMobileSettings
+          ? context.l10n.settingsAppFace
+          : 'Icon, splash & banner',
+      body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 32),
         children: [
           // ── App icon ──────────────────────────────────────────────────────
           // Android-only: iOS has an unrelated API and TV has no icon picker.
           if (_icons.supported) ...[
-            SettingsSectionLabel(context.l10n.appIcon),
+            SettingsSectionLabel(context.l10n.appIcon, searchId: 'appIcon'),
             _blurb(context.l10n.appIconBlurb),
             const SizedBox(height: 10),
             _iconPicker(),
@@ -52,7 +56,10 @@ class _AppFaceScreenState extends State<AppFaceScreen> {
 
           // ── Splash ────────────────────────────────────────────────────────
           // Every platform: this one is drawn by us, with no OS involvement.
-          SettingsSectionLabel(context.l10n.splashStyle),
+          SettingsSectionLabel(
+            context.l10n.splashStyle,
+            searchId: 'splashStyle',
+          ),
           _blurb(context.l10n.splashStyleBlurb),
           const SizedBox(height: 10),
           _splashPicker(),
@@ -60,7 +67,12 @@ class _AppFaceScreenState extends State<AppFaceScreen> {
           // ── Home banner ───────────────────────────────────────────────────
           // Phone only: the TV home draws its own banner and doesn't read this.
           if (!sl<AppMode>().isTv) ...[
-            SettingsSectionLabel('Home banner'),
+            SettingsSectionLabel(
+              useMobileSettings
+                  ? context.l10n.settingsHomeBanner
+                  : 'Home banner',
+              searchId: 'settingsHomeBanner',
+            ),
             _blurb('How the featured title shows on Home.'),
             const SizedBox(height: 10),
             _bannerPicker(),

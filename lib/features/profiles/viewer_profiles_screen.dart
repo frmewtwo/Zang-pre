@@ -1,3 +1,5 @@
+import '../settings/settings_scaffold.dart';
+import '../../core/ui/settings_search_target.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -603,26 +605,28 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
             ],
           )
         : await showDialog<_RecoveryAction>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: const Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Later'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, _RecoveryAction.dismiss),
-            child: const Text('Don’t ask again'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, _RecoveryAction.restore),
-            child: const Text('Restore to cloud'),
-          ),
-        ],
-      ),
-    );
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(title),
+              content: const Text(body),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Later'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      Navigator.pop(context, _RecoveryAction.dismiss),
+                  child: const Text('Don’t ask again'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      Navigator.pop(context, _RecoveryAction.restore),
+                  child: const Text('Restore to cloud'),
+                ),
+              ],
+            ),
+          );
     if (!mounted || _profiles.ownerKey != owner || action == null) return;
     if (action == _RecoveryAction.dismiss) {
       await _profiles.dismissRecovery(profile.id, owner: owner);
@@ -774,9 +778,9 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
     );
   }
 
-  Widget _buildSettingsManager(VoidCallback onSwitch) => Scaffold(
+  Widget _buildSettingsManager(VoidCallback onSwitch) => SettingsScaffold(
     backgroundColor: AppColors.bg,
-    appBar: settingsAppBar('Profiles'),
+    title: useMobileSettings ? context.l10n.settingsProfiles : 'Profiles',
     body: ValueListenableBuilder<int>(
       valueListenable: _profiles.revision,
       builder: (context, _, _) {
@@ -786,7 +790,7 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
         );
         final count = _profiles.profiles.length;
         final canAdd = count < ViewerProfileStore.maxProfiles;
-        return ListView(
+        return SettingsSearchList(
           padding: const EdgeInsets.only(top: 12, bottom: 36),
           children: [
             _settingsProfileHeader(active, onSwitch),
@@ -821,7 +825,10 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
                   ),
                 SettingsTile(
                   icon: Icons.person_add_alt_1_outlined,
-                  title: 'Add profile',
+                  searchId: 'profileAdd',
+                  title: useMobileSettings
+                      ? context.l10n.settingsAddProfile
+                      : 'Add profile',
                   subtitle: canAdd ? null : 'Maximum profiles reached',
                   onTap: canAdd
                       ? () => _edit(null, defaultAvatarForNewProfile(count))
@@ -834,7 +841,10 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SettingsTile(
                 icon: Icons.power_settings_new_rounded,
-                title: 'Ask on launch',
+                searchId: 'profileAskOnLaunch',
+                title: useMobileSettings
+                    ? context.l10n.settingsProfileAskOnLaunch
+                    : 'Ask on launch',
                 subtitle: 'Show the profile picker when the app opens.',
                 subtitleMaxLines: 2,
                 trailing: Switch.adaptive(
@@ -897,7 +907,17 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
                 OutlinedButton.icon(
                   onPressed: () => _edit(profile),
                   icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Edit profile'),
+                  label: SettingsSearchTarget.reveal(
+                    context,
+                    '',
+                    (_) => Text(
+                      useMobileSettings
+                          ? context.l10n.settingsEditProfile
+                          : 'Edit profile',
+                    ),
+                    id: 'profileEdit',
+                    onlyById: true,
+                  ),
                 ),
               ],
             ),

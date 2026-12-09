@@ -1,3 +1,5 @@
+import '../settings/settings_scaffold.dart';
+import '../../core/ui/settings_search_target.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -29,12 +31,12 @@ class AccountScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(title),
+      title: _isTv ? title : context.l10n.settingsAccountName,
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: sl<AuthCubit>(),
-        builder: (context, auth) => ListView(
+        builder: (context, auth) => SettingsSearchList(
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 36),
           children: [
             _Header(auth: auth),
@@ -53,6 +55,7 @@ class AccountScreen extends StatelessWidget {
             SettingsTile(
               icon: Icons.login_rounded,
               iconAccent: true,
+              searchId: 'signIn',
               title: context.l10n.signIn,
               subtitle: context.l10n.signInSubtitle,
               autofocus: _isTv,
@@ -66,6 +69,7 @@ class AccountScreen extends StatelessWidget {
           if (signedIn)
             SettingsTile(
               icon: Icons.cloud_upload_outlined,
+              searchId: 'syncLibraryToCloud',
               title: context.l10n.syncLibraryToCloud,
               subtitle: context.l10n.syncLibraryToCloudSubtitle,
               subtitleMaxLines: 2,
@@ -85,13 +89,17 @@ class AccountScreen extends StatelessWidget {
           if (signedIn && !_isTv)
             SettingsTile(
               icon: Icons.tv_rounded,
+              searchId: 'pairATV',
               title: context.l10n.pairATV,
-              subtitle: 'Sign a TV into this account with a code',
+              subtitle: (_isTv
+                  ? 'Sign a TV into this account with a code'
+                  : null),
               onTap: () => Navigator.of(context).push(PairTvScreen.route()),
             ),
           if (signedIn)
             SettingsTile(
               icon: Icons.logout_rounded,
+              searchId: 'logOut',
               title: context.l10n.logOut,
               destructive: true,
               trailing: const SizedBox.shrink(),

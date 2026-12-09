@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:cue/cue.dart' show Cue;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,8 +29,6 @@ import 'package:watch_app/core/tracker/simkl_service.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
 import 'package:watch_app/features/auth/auth_cubit.dart';
 import 'package:watch_app/features/profiles/viewer_profile_home_screen.dart';
-import 'package:watch_app/features/settings/connected_services_screen.dart';
-import 'package:watch_app/features/settings/discord_settings_screen.dart';
 import 'package:watch_app/features/settings/settings_route.dart';
 import 'package:watch_app/features/settings/settings_screen.dart';
 import 'package:watch_app/l10n/app_localizations.dart';
@@ -134,9 +131,7 @@ double _foregroundFadeOpacity(WidgetTester tester, {Finder? scope}) {
       )
       .first;
   final fade = tester.widget<FadeTransition>(
-    find
-        .descendant(of: backdrop, matching: find.byType(FadeTransition))
-        .first,
+    find.descendant(of: backdrop, matching: find.byType(FadeTransition)).first,
   );
   return fade.opacity.value;
 }
@@ -290,7 +285,10 @@ void main() {
           _foregroundFadeOpacity(tester),
           allOf(greaterThan(0.0), lessThan(1.0)),
         );
-        expect(_backgroundScale(tester), allOf(greaterThan(0.96), lessThan(1.0)));
+        expect(
+          _backgroundScale(tester),
+          allOf(greaterThan(0.96), lessThan(1.0)),
+        );
         expect(
           _backgroundScrimOpacity(tester),
           allOf(greaterThan(0.0), lessThan(0.35)),
@@ -379,7 +377,10 @@ void main() {
           _foregroundFadeOpacity(tester),
           allOf(greaterThan(0.0), lessThan(1.0)),
         );
-        expect(_backgroundScale(tester), allOf(greaterThan(0.96), lessThan(1.0)));
+        expect(
+          _backgroundScale(tester),
+          allOf(greaterThan(0.96), lessThan(1.0)),
+        );
 
         // Past ~72% reverse: both content and backdrop are faded out so no
         // empty black box slices across neighboring rows before settle.
@@ -453,7 +454,10 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 60));
-        expect(find.byType(SettingsContainerForegroundTransition), findsOneWidget);
+        expect(
+          find.byType(SettingsContainerForegroundTransition),
+          findsOneWidget,
+        );
 
         await tester.pumpAndSettle();
         expect(builtCount, 1);
@@ -518,7 +522,10 @@ void main() {
           fgTransform.transform.storage[0],
           allOf(greaterThan(0.92), lessThan(1.0)),
         );
-        expect(_backgroundScale(tester), allOf(greaterThan(0.96), lessThan(1.0)));
+        expect(
+          _backgroundScale(tester),
+          allOf(greaterThan(0.96), lessThan(1.0)),
+        );
 
         await tester.pumpAndSettle();
         expect(find.text('Centered'), findsOneWidget);
@@ -750,7 +757,7 @@ void main() {
     });
 
     testWidgets(
-      'expands from tapped row, keeps header fixed (no 56px jump), and collapses back cleanly',
+      'opens from the tapped row and returns to the mobile Settings hub',
       (tester) async {
         _mockPathProvider(tester);
         await tester.binding.setSurfaceSize(const Size(1000, 2200));
@@ -789,10 +796,9 @@ void main() {
           matching: find.byType(IconButton),
         );
         final overlayBox =
-            Navigator.of(tester.element(gearFinder))
-                    .overlay!
-                    .context
-                    .findRenderObject()!
+            Navigator.of(
+                  tester.element(gearFinder),
+                ).overlay!.context.findRenderObject()!
                 as RenderBox;
         final gearBox = tester.renderObject<RenderBox>(gearFinder);
         final expectedGearRect =
@@ -806,7 +812,10 @@ void main() {
             ModalRoute.of(tester.element(find.byType(SettingsScreen)))
                 as SettingsContainerExpandRoute<void>;
         expect(settingsRoute.originRect, expectedGearRect);
-        expect(find.byType(SettingsContainerForegroundTransition), findsNothing);
+        expect(
+          find.byType(SettingsContainerForegroundTransition),
+          findsNothing,
+        );
 
         await tester.pump(const Duration(milliseconds: 70));
         final entryScale = tester.widget<ScaleTransition>(
@@ -828,196 +837,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SettingsScreen), findsOneWidget);
 
-        final expectedBarHeight = tester.getSize(find.byType(AppBar)).height;
-        expect(expectedBarHeight, 24.0 + kToolbarHeight + 1.0);
-        expect(tester.getTopLeft(find.byType(AppBar)).dy, 0.0);
-        expect(
-          tester.getTopLeft(find.byType(CustomScrollView)).dy,
-          expectedBarHeight,
-        );
+        final rootBar = find.byType(AppBar);
+        final expandedHeight = tester.getSize(rootBar).height;
+        expect(expandedHeight, greaterThan(24 + kToolbarHeight));
+        expect(tester.getTopLeft(rootBar).dy, 0);
 
-        void assertZeroHeaderJump() {
-          final appBarBoxes = tester.renderObjectList<RenderBox>(
-            find.descendant(
-              of: find.byType(SettingsContainerExpandSwitcher),
-              matching: find.byType(AppBar),
-            ),
-          );
-          expect(appBarBoxes, isNotEmpty);
-          for (final barBox in appBarBoxes) {
-            expect(barBox.size.height, expectedBarHeight);
-          }
-          final scrollFinder = find.descendant(
-            of: find.byType(SettingsContainerExpandSwitcher),
-            matching: find.byType(CustomScrollView),
-          );
-          for (final scrollWidget in tester.widgetList<CustomScrollView>(
-            scrollFinder,
-          )) {
-            final widgetFinder = find.byWidget(scrollWidget);
-            final colRender = tester.renderObject<RenderBox>(
-              find
-                  .ancestor(
-                    of: widgetFinder,
-                    matching: find.byWidgetPredicate(
-                      (w) => w is Column && w.key != null,
-                    ),
-                  )
-                  .first,
-            );
-            final scrollRender = tester.renderObject<RenderBox>(widgetFinder);
-            expect(
-              scrollRender.localToGlobal(Offset.zero, ancestor: colRender).dy,
-              expectedBarHeight,
-            );
-          }
-        }
-
-        // Capture Sources row rect in switcher coordinates and tap it.
-        final switcherTopLeft = tester.getTopLeft(
-          find.byType(SettingsContainerExpandSwitcher),
-        );
-        final sourcesTileRect = tester
-            .getRect(
-              find.ancestor(
-                of: find.text('Sources'),
-                matching: find.byType(SettingsTile),
-              ),
-            )
-            .shift(-switcherTopLeft);
-
-        final switcherFinder = find.byType(SettingsContainerExpandSwitcher);
-        expect(
-          find.descendant(
-            of: switcherFinder,
-            matching: find.byWidgetPredicate((w) => w is Cue),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Sources'));
-        await tester.pump();
-        assertZeroHeaderJump();
-        expect(
-          find.descendant(
-            of: find.descendant(
-              of: switcherFinder,
-              matching: find.byType(SettingsContainerForegroundTransition),
-            ),
-            matching: find.byType(Positioned),
-          ),
-          findsNothing,
-        );
-        expect(_foregroundRect(tester, scope: switcherFinder), sourcesTileRect);
-        expect(_foregroundCornerRadius(tester, scope: switcherFinder), 20.0);
-        expect(
-          _foregroundBackdropOpacity(tester, scope: switcherFinder),
-          0.0,
-        );
-
-        await tester.pump(const Duration(milliseconds: 70));
-        assertZeroHeaderJump();
-        expect(
-          _foregroundBackdropOpacity(tester, scope: switcherFinder),
-          1.0,
-        );
-        expect(
-          _foregroundRect(tester, scope: switcherFinder).height,
-          greaterThan(sourcesTileRect.height),
-        );
-        expect(
-          _foregroundCornerRadius(tester, scope: switcherFinder),
-          allOf(greaterThan(0.0), lessThan(20.0)),
-        );
-        expect(
-          _backgroundScale(tester, scope: switcherFinder),
-          allOf(greaterThan(0.96), lessThan(1.0)),
-        );
-
+        final sourcesTile = find.widgetWithText(SettingsTile, 'Sources');
+        final sourcesBox = tester.renderObject<RenderBox>(sourcesTile);
+        final expectedSourceRect =
+            sourcesBox.localToGlobal(Offset.zero, ancestor: overlayBox) &
+            sourcesBox.size;
+        await tester.tap(sourcesTile);
         await tester.pumpAndSettle();
-        expect(find.text('Providers'), findsOneWidget);
-        expect(find.text('Settings'), findsNothing);
-        expect(tester.getTopLeft(find.byType(AppBar)).dy, 0.0);
-        expect(
-          tester.getTopLeft(find.byType(CustomScrollView)).dy,
-          expectedBarHeight,
-        );
+        expect(find.text('Manage sources'), findsOneWidget);
 
-        // Collapse back into Sources row via AppBar back button, then rapidly
-        // tap Playback mid-collapse to verify clean cue spring retargeting.
-        await tester.tap(find.byIcon(Icons.arrow_back));
-        await tester.pump();
-        assertZeroHeaderJump();
-
-        await tester.pump(const Duration(milliseconds: 70));
-        assertZeroHeaderJump();
-        expect(
-          _foregroundCornerRadius(tester, scope: switcherFinder),
-          allOf(greaterThan(0.0), lessThan(20.0)),
-        );
-
-        await tester.pump(const Duration(milliseconds: 70));
-        expect(_foregroundFadeOpacity(tester, scope: switcherFinder), 0.0);
-        expect(
-          _foregroundBackdropOpacity(tester, scope: switcherFinder),
-          0.0,
-        );
-
-        await tester.pumpAndSettle();
-        expect(find.text('Settings'), findsOneWidget);
-        expect(find.text('Providers'), findsNothing);
-
-        // Rapid section -> Back mid-flight -> another section retargeting.
-        await tester.tap(find.text('Sources'));
-        await tester.pump(const Duration(milliseconds: 60));
-        await tester.binding.handlePopRoute();
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.tap(find.text('Interface'));
-        await tester.pumpAndSettle();
-        expect(find.text('Theme & colour'), findsOneWidget);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('Connected services'), findsOneWidget);
-
-        // Navigate into ConnectedServicesScreen -> DiscordSettingsScreen and
-        // verify originRect is captured on every pushed Settings sub-page.
-        await tester.tap(find.text('Connected services'));
-        await tester.pump();
-        await tester.pump();
-        final connectedRoute =
-            ModalRoute.of(tester.element(find.byType(ConnectedServicesScreen)))
+        final sourcesRoute =
+            ModalRoute.of(tester.element(find.text('Manage sources')))
                 as SettingsContainerExpandRoute<void>;
-        expect(connectedRoute.originRect, isNotNull);
-        await tester.pumpAndSettle();
+        expect(sourcesRoute.originRect, expectedSourceRect);
+        expect(tester.getSize(find.byType(AppBar)).height, expandedHeight);
 
-        await tester.tap(find.text('Discord'));
-        await tester.pump();
-        await tester.pump();
-        final discordRoute =
-            ModalRoute.of(tester.element(find.byType(DiscordSettingsScreen)))
-                as SettingsContainerExpandRoute<void>;
-        expect(discordRoute.originRect, isNotNull);
+        await tester.pageBack();
         await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.descendant(
-            of: find.byType(DiscordSettingsScreen),
-            matching: find.byIcon(Icons.arrow_back),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(DiscordSettingsScreen), findsNothing);
-        expect(find.byType(ConnectedServicesScreen), findsOneWidget);
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(ConnectedServicesScreen), findsNothing);
-        expect(find.byType(SettingsScreen), findsOneWidget);
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(SettingsScreen), findsNothing);
-        expect(find.byType(ViewerProfileHomeScreen), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        expect(find.text('Settings'), findsWidgets);
+        expect(find.text('Manage sources'), findsNothing);
+        expect(tester.getRect(sourcesTile), expectedSourceRect);
       },
     );
   });

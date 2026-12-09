@@ -1,3 +1,6 @@
+import 'settings_page_sections.dart';
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -76,17 +79,19 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
     bool value,
     Future<void> Function(bool) save, {
     bool enabled = true,
+    String? searchId,
   }) {
     void flip(bool selected) => _change(save(selected));
     return SettingsTile(
       icon: icon,
       title: title,
+      searchId: searchId,
       subtitle: subtitle,
       subtitleMaxLines: 2,
       onTap: enabled ? () => flip(!value) : null,
       trailing: Switch.adaptive(
         value: value,
-        activeThumbColor: AppColors.accent,
+        activeThumbColor: useMobileSettings ? null : AppColors.accent,
         onChanged: enabled ? flip : null,
       ),
     );
@@ -95,13 +100,20 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = prefs.posterCardLayout == PosterCardLayout.wide;
-    return Scaffold(
+    final l = context.l10n;
+    final mobile = useMobileSettings;
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar('Poster cards'),
-      body: ListView(
+      title: useMobileSettings
+          ? context.l10n.settingsPosterAppearance
+          : 'Poster cards',
+      body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 32),
         children: [
-          const SettingsSectionLabel('Preview', first: true),
+          SettingsSectionLabel(
+            mobile ? l.settingsPreview : 'Preview',
+            first: true,
+          ),
           LayoutBuilder(
             builder: (context, constraints) {
               final gridColumns = posterGridColumns(context);
@@ -163,7 +175,10 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
               );
             },
           ),
-          const SettingsSectionLabel('Shape'),
+          SettingsSectionLabel(
+            mobile ? l.settingsPosterShape : 'Shape',
+            searchId: 'settingsPosterShape',
+          ),
           SettingsCard(
             children: [
               Padding(
@@ -198,18 +213,24 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
               style: AppText.caption,
             ),
           ),
-          const SettingsSectionLabel('Size'),
+          SettingsSectionLabel(mobile ? l.subtitleSize : 'Size'),
           SettingsCard(
             children: [
-              _sizeControl(
-                'Portrait card size',
-                prefs.posterPortraitSize,
-                prefs.setPosterPortraitSize,
+              SettingsAnchoredRow(
+                id: 'settingsPortraitSize',
+                child: _sizeControl(
+                  mobile ? l.settingsPortraitSize : 'Portrait card size',
+                  prefs.posterPortraitSize,
+                  prefs.setPosterPortraitSize,
+                ),
               ),
-              _sizeControl(
-                'Landscape card size',
-                prefs.posterLandscapeSize,
-                prefs.setPosterLandscapeSize,
+              SettingsAnchoredRow(
+                id: 'settingsLandscapeSize',
+                child: _sizeControl(
+                  mobile ? l.settingsLandscapeSize : 'Landscape card size',
+                  prefs.posterLandscapeSize,
+                  prefs.setPosterLandscapeSize,
+                ),
               ),
             ],
           ),
@@ -220,7 +241,10 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
               style: AppText.caption,
             ),
           ),
-          const SettingsSectionLabel('Title'),
+          SettingsSectionLabel(
+            mobile ? l.settingsTitlePlacement : 'Title',
+            searchId: 'settingsTitlePlacement',
+          ),
           SettingsCard(
             children: [
               Padding(
@@ -228,25 +252,30 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
-                      child: Text('Title placement'),
-                    ),
+                    if (!mobile)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
+                        child: Text('Title placement'),
+                      ),
                     SizedBox(
                       width: double.infinity,
                       child: SegmentedButton<PosterTitlePlacement>(
-                        segments: const [
+                        segments: [
                           ButtonSegment(
                             value: PosterTitlePlacement.adaptive,
-                            label: Text('Automatic'),
+                            label: Text(mobile ? l.auto : 'Automatic'),
                           ),
                           ButtonSegment(
                             value: PosterTitlePlacement.inside,
-                            label: Text('Inside image'),
+                            label: Text(
+                              mobile ? l.settingsInsideImage : 'Inside image',
+                            ),
                           ),
                           ButtonSegment(
                             value: PosterTitlePlacement.below,
-                            label: Text('Below image'),
+                            label: Text(
+                              mobile ? l.settingsBelowImage : 'Below image',
+                            ),
                           ),
                         ],
                         selected: {prefs.posterTitlePlacement},
@@ -259,62 +288,69 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
               ),
               _switch(
                 Icons.title_rounded,
-                'Title artwork',
+                mobile ? l.settingsTitleArtwork : 'Title artwork',
                 'Use the real logo when available; otherwise show text',
                 prefs.posterTitleStyle == PosterTitleStyle.artwork,
                 (enabled) => prefs.setPosterTitleStyle(
                   enabled ? PosterTitleStyle.artwork : PosterTitleStyle.text,
                 ),
+                searchId: 'settingsTitleArtwork',
               ),
             ],
           ),
-          const SettingsSectionLabel('Labels'),
+          SettingsSectionLabel(mobile ? l.settingsPosterLabels : 'Labels'),
           SettingsCard(
             children: [
               _switch(
                 Icons.hd_outlined,
-                'Quality',
+                mobile ? l.quality : 'Quality',
                 'Shown when the source reports it',
                 prefs.posterQualityBadge,
                 prefs.setPosterQualityBadge,
+                searchId: 'quality',
               ),
               _switch(
                 Icons.subtitles_outlined,
-                'Sub / dub',
+                mobile ? l.settingsPosterAudioLabel : 'Sub / dub',
                 'Shown when the source reports it',
                 prefs.posterAudioBadge,
                 prefs.setPosterAudioBadge,
+                searchId: 'settingsPosterAudioLabel',
               ),
               _switch(
                 Icons.star_outline_rounded,
-                'Score',
+                mobile ? l.score : 'Score',
                 'Catalogue rating when available',
                 prefs.posterScoreBadge,
                 prefs.setPosterScoreBadge,
+                searchId: 'score',
               ),
               _switch(
                 Icons.category_outlined,
-                'Genre',
+                mobile ? l.genres : 'Genre',
                 wide
                     ? 'First available genre'
                     : 'Only available on landscape cards',
                 prefs.posterGenreBadge,
                 prefs.setPosterGenreBadge,
+                searchId: 'genres',
                 enabled: wide,
               ),
               _switch(
                 Icons.eighteen_up_rating_outlined,
-                '18+ rating',
+                mobile ? l.settingsPosterAdultLabel : '18+ rating',
                 'Only for titles explicitly marked adult',
                 prefs.posterAdultBadge,
                 prefs.setPosterAdultBadge,
+                searchId: 'settingsPosterAdultLabel',
               ),
               _switch(
                 Icons.timelapse_rounded,
-                'Watch progress',
+                mobile ? l.settingsPosterProgress : 'Watch progress',
                 'Only where your tracker supplies a watched count',
                 prefs.posterProgressBadge,
                 prefs.setPosterProgressBadge,
+                searchId: 'settingsPosterProgress',
               ),
             ],
           ),
@@ -427,6 +463,7 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
               builder: (context, _, _) {
                 return SettingsTile(
                   icon: Icons.image_outlined,
+                  searchId: 'customPosterUse',
                   title: l10n.customPosterUse,
                   subtitle: l10n.customPosterUseSub,
                   subtitleMaxLines: 2,
@@ -434,7 +471,9 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                       CustomPosterPrefs.setEnabled(!CustomPosterPrefs.enabled),
                   trailing: Switch.adaptive(
                     value: CustomPosterPrefs.enabled,
-                    activeThumbColor: AppColors.accent,
+                    activeThumbColor: useMobileSettings
+                        ? null
+                        : AppColors.accent,
                     onChanged: (v) => CustomPosterPrefs.setEnabled(v),
                   ),
                 );
@@ -445,6 +484,7 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
               builder: (context, _, _) {
                 return SettingsTile(
                   icon: Icons.label_off_outlined,
+                  searchId: 'customPosterHideLabels',
                   title: l10n.customPosterHideLabels,
                   subtitle: l10n.customPosterHideLabelsSub,
                   subtitleMaxLines: 2,
@@ -453,7 +493,9 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                   ),
                   trailing: Switch.adaptive(
                     value: CustomPosterPrefs.hideLabelsOnCustom,
-                    activeThumbColor: AppColors.accent,
+                    activeThumbColor: useMobileSettings
+                        ? null
+                        : AppColors.accent,
                     onChanged: CustomPosterPrefs.setHideLabelsOnCustom,
                   ),
                 );
@@ -468,22 +510,25 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                 style: AppText.caption.copyWith(color: AppColors.textSecondary),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: TextField(
-                controller: _controller,
-                onChanged: _onPatternChanged,
-                maxLines: 2,
-                style: AppText.body.copyWith(fontFamily: 'monospace'),
-                decoration: InputDecoration(
-                  labelText: l10n.customPosterUrlLabel,
-                  hintText:
-                      'https://example.com/poster?id={imdb_id}&type={type}',
-                  errorText: _validationError,
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+            SettingsAnchoredRow(
+              id: 'customPosterUrlLabel',
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: TextField(
+                  controller: _controller,
+                  onChanged: _onPatternChanged,
+                  maxLines: 2,
+                  style: AppText.body.copyWith(fontFamily: 'monospace'),
+                  decoration: InputDecoration(
+                    labelText: l10n.customPosterUrlLabel,
+                    hintText:
+                        'https://example.com/poster?id={imdb_id}&type={type}',
+                    errorText: _validationError,
+                    border: const OutlineInputBorder(),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                 ),
               ),
@@ -597,14 +642,21 @@ class _SurfaceToggleRow extends StatelessWidget {
     return SettingsTile(
       icon: Icons.check_circle_outline,
       title: _label(context, surface),
-      subtitle: '',
+      searchId: switch (surface) {
+        CustomPosterSurface.home => 'customPosterSurfaceHome',
+        CustomPosterSurface.continueWatching => 'customPosterSurfaceContinue',
+        CustomPosterSurface.collections => 'customPosterSurfaceCollections',
+        CustomPosterSurface.library => 'customPosterSurfaceLibrary',
+        CustomPosterSurface.search => 'customPosterSurfaceSearch',
+        CustomPosterSurface.details => 'customPosterSurfaceDetails',
+      },
       subtitleMaxLines: 1,
       onTap: () {
         CustomPosterPrefs.setSurfaceEnabled(surface, !enabled);
       },
       trailing: Switch.adaptive(
         value: enabled,
-        activeThumbColor: AppColors.accent,
+        activeThumbColor: useMobileSettings ? null : AppColors.accent,
         onChanged: (v) => CustomPosterPrefs.setSurfaceEnabled(surface, v),
       ),
     );

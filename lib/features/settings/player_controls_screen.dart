@@ -1,3 +1,5 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
@@ -87,22 +89,19 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.bg,
-        title: Text(context.l10n.playerControls),
-        actions: [
-          TextButton(
-            onPressed: _reset,
-            child: Text(
-              context.l10n.reset,
-              style: AppText.body.copyWith(color: AppColors.accent),
-            ),
+      title: context.l10n.playerControls,
+      actions: [
+        TextButton(
+          onPressed: _reset,
+          child: Text(
+            context.l10n.reset,
+            style: AppText.body.copyWith(color: AppColors.accent),
           ),
-        ],
-      ),
-      body: ListView(
+        ),
+      ],
+      body: SettingsSearchList(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
           _preview(),
@@ -342,7 +341,9 @@ class _PlayerControlsScreenState extends State<PlayerControlsScreen> {
             height: 42,
             enabled: !(s == ControlSlot.top && topFull),
             child: Text(
-              s == ControlSlot.top && topFull ? context.l10n.topBarFull(s.label) : s.label,
+              s == ControlSlot.top && topFull
+                  ? context.l10n.topBarFull(s.label)
+                  : s.label,
               style: AppText.caption.copyWith(
                 color: s == ControlSlot.top && topFull
                     ? AppColors.textTertiary

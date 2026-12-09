@@ -1,3 +1,5 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
@@ -19,13 +21,16 @@ class TorrentSettingsScreen extends StatefulWidget {
 class _TorrentSettingsScreenState extends State<TorrentSettingsScreen> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.torrents),
-      body: ListView(
+      title: context.l10n.torrents,
+      body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
-          SettingsSectionLabel(context.l10n.dataSection),
+          SettingsSectionLabel(
+            context.l10n.dataSection,
+            searchId: 'useMobileDataForTorrents',
+          ),
           SettingsCard(
             children: [
               SwitchListTile.adaptive(

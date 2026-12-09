@@ -119,17 +119,20 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.privacy),
+      title: context.l10n.privacy,
       body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: [
+          if (useMobileSettings)
+            SettingsSectionLabel(context.l10n.privacy, first: true),
           SettingsCard(
             children: [
               SettingsTile(
                 autofocus: true,
                 icon: Icons.visibility_off_outlined,
+                searchId: 'incognitoMode',
                 title: context.l10n.incognitoMode,
                 subtitle: context.l10n.pauseHistoryTrackingDiscordPresence,
                 onTap: () => IncognitoMode.set(!IncognitoMode.on),
@@ -137,7 +140,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                   valueListenable: IncognitoMode.notifier,
                   builder: (_, on, _) => Switch.adaptive(
                     value: on,
-                    activeThumbColor: AppColors.accent,
+                    activeThumbColor: useMobileSettings
+                        ? null
+                        : AppColors.accent,
                     onChanged: (v) => IncognitoMode.set(v),
                   ),
                 ),
@@ -155,17 +160,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             children: [
               SettingsTile(
                 icon: Icons.shield_outlined,
+                searchId: 'enableNSFWSources2',
                 title: context.l10n.enableNSFWSources2,
                 subtitle: context.l10n.showSourcesMarked18,
                 onTap: () => _onNsfwChanged(!_nsfw),
                 trailing: Switch.adaptive(
                   value: _nsfw,
-                  activeThumbColor: AppColors.accent,
+                  activeThumbColor: useMobileSettings ? null : AppColors.accent,
                   onChanged: _onNsfwChanged,
                 ),
               ),
               SettingsTile(
                 icon: Icons.no_adult_content_outlined,
+                searchId: 'adultCatalogue',
                 title: context.l10n.adultCatalogue,
                 subtitle: context.l10n.adultCatalogueSubtitle,
                 onTap: () => _onAdultMetaChanged(!_adultMeta),
@@ -180,12 +187,13 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
               ),
               SettingsTile(
                 icon: Icons.extension_outlined,
+                searchId: 'showNSFWSources',
                 title: context.l10n.showNSFWSources,
                 subtitle: context.l10n.adultAniyomiExtensions,
                 onTap: () => _onNsfwAniChanged(!_nsfwAni),
                 trailing: Switch.adaptive(
                   value: _nsfwAni,
-                  activeThumbColor: AppColors.accent,
+                  activeThumbColor: useMobileSettings ? null : AppColors.accent,
                   onChanged: _onNsfwAniChanged,
                 ),
               ),

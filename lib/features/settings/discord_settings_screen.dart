@@ -1,3 +1,5 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
@@ -67,13 +69,13 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final connected = _rpc.loggedIn;
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.discord),
+      title: context.l10n.discord,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
+          child: SettingsSearchList(
             padding: const EdgeInsets.symmetric(vertical: 16),
             children: [
               if (!DiscordConfig.configured)
@@ -124,6 +126,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                       autofocus: true,
                       icon: Icons.link_rounded,
                       iconAccent: true,
+                      searchId: 'connectDiscord',
                       title: _busy
                           ? context.l10n.connectingEllipsis
                           : context.l10n.connectDiscord,
@@ -145,13 +148,16 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                       autofocus: true,
                       icon: Icons.gamepad_outlined,
                       iconAccent: true,
+                      searchId: 'richPresence',
                       title: context.l10n.richPresence,
                       subtitle: context.l10n.showWhatYouReWatchingOnYourProfile,
                       subtitleMaxLines: null,
                       onTap: () => _setEnabled(!_rpc.enabled),
                       trailing: Switch.adaptive(
                         value: _rpc.enabled,
-                        activeThumbColor: AppColors.accent,
+                        activeThumbColor: useMobileSettings
+                            ? null
+                            : AppColors.accent,
                         onChanged: _setEnabled,
                       ),
                     ),
@@ -164,12 +170,14 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                     _statusRow(),
                     _switchRow(
                       icon: Icons.pause_circle_outline_rounded,
+                      searchId: 'presenceShowWhenPaused',
                       title: context.l10n.presenceShowWhenPaused,
                       value: _rpc.showWhenPaused,
                       preference: 'showPaused',
                     ),
                     _switchRow(
                       icon: Icons.explore_outlined,
+                      searchId: 'presenceBrowsingTitle',
                       title: context.l10n.presenceBrowsingTitle,
                       value: _rpc.browsingShowsTitle,
                       preference: 'browsingTitle',
@@ -191,6 +199,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
                   children: [
                     SettingsTile(
                       icon: Icons.logout_rounded,
+                      searchId: 'disconnect',
                       title: context.l10n.disconnect,
                       destructive: true,
                       onTap: _disconnect,
@@ -237,6 +246,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
     );
     return SettingsTile(
       icon: option.$3,
+      searchId: 'discordOnlineStatus',
       title: context.l10n.discordOnlineStatus,
       subtitle: option.$2,
       onTap: _pickStatus,
@@ -330,6 +340,7 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
     required String title,
     required bool value,
     required String preference,
+    required String searchId,
   }) {
     Future<void> save(bool next) async {
       await _rpc.setPresencePref(preference, next);
@@ -339,10 +350,11 @@ class _DiscordSettingsScreenState extends State<DiscordSettingsScreen> {
     return SettingsTile(
       icon: icon,
       title: title,
+      searchId: searchId,
       onTap: () => save(!value),
       trailing: Switch.adaptive(
         value: value,
-        activeThumbColor: AppColors.accent,
+        activeThumbColor: useMobileSettings ? null : AppColors.accent,
         onChanged: save,
       ),
     );

@@ -1,3 +1,7 @@
+import 'settings_page_sections.dart';
+import '../../core/ui/settings_search_target.dart';
+import '../../l10n/l10n.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_mode.dart';
@@ -51,7 +55,6 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
   late List<({String id, String name})> _sources = _ordered(ZKind.anime);
   late int _cap = _prefs.cap(ZKind.anime);
 
-
   /// What Auto Resolve actually sweeps, in the order it walks them.
   ///
   /// This is [sweepCandidates] itself — the sweep's own function, uncapped —
@@ -70,13 +73,10 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
   /// auto-ranked. It only decides whether there is anything to undo.
   bool get _hasPins => _prefs.get(ZKind.anime).isNotEmpty;
 
-
-
   void _refresh(ZKind kind) => setState(() {
     _sources = _ordered(ZKind.anime);
     _cap = _prefs.cap(ZKind.anime);
   });
-
 
   /// A one-word verdict from the health store, when it has one worth showing.
   /// Silent for a healthy source: a row of green "ok" labels is noise, and the
@@ -97,13 +97,21 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
     // Best-effort: a missing tag must never stop the screen from working.
     try {
       final b = categorizedSources();
-      for (final r in [...b.anime, ...b.movies, ...b.nsfw, ...b.manga, ...b.novel]) {
+      for (final r in [
+        ...b.anime,
+        ...b.movies,
+        ...b.nsfw,
+        ...b.manga,
+        ...b.novel,
+      ]) {
         out[r.id] = (
           label: r.label,
           repo: (r.repo?.isNotEmpty ?? false) ? r.repo : null,
         );
       }
-    } catch (_) {/* tags are cosmetic */}
+    } catch (_) {
+      /* tags are cosmetic */
+    }
     return out;
   }
 
@@ -189,9 +197,7 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
     ZKind kind,
     List<({String id, String name})> list, {
     required int placedAt,
-  }) => _prefs.set(kind, [
-    for (final s in list.take(placedAt + 1)) s.id,
-  ]);
+  }) => _prefs.set(kind, [for (final s in list.take(placedAt + 1)) s.id]);
 
   void _reorder(ZKind kind, int oldIndex, int newIndex) {
     final list = _sources;
@@ -284,16 +290,21 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
         body: _tvBody(),
       );
     }
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar('Source Priority'),
+      title: context.l10n.settingsSourcePriority,
       // No horizontal padding here on purpose: SettingsCard carries its own
       // 16px margin, so anything given an inset by this ListView ends up 12px
       // further in than the cards and the whole screen looks ragged.
-      body: ListView(
+      body: SettingsSearchList(
         padding: const EdgeInsets.fromLTRB(0, 10, 0, 36),
         children: [
-          _capControl(ZKind.anime),
+          SettingsSectionLabel(context.l10n.settingsSourceLimit, first: true),
+          SettingsAnchoredRow(
+            id: 'settingsSourceLimit',
+            child: _capControl(ZKind.anime),
+          ),
+          SettingsSectionLabel(context.l10n.settingsSourcePriority),
           _section(ZKind.anime, _sources),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -309,7 +320,10 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
               padding: const EdgeInsets.fromLTRB(12, 6, 0, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: _resetButton(ZKind.anime),
+                child: SettingsAnchoredRow(
+                  id: 'settingsUnpinSources',
+                  child: _resetButton(ZKind.anime),
+                ),
               ),
             ),
         ],
@@ -442,7 +456,7 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
     }
     return TextButton(
       onPressed: () => _reset(kind),
-      child: const Text('Unpin all'),
+      child: Text(context.l10n.settingsUnpinSources),
     );
   }
 
@@ -473,24 +487,24 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
       );
     }
     return _listSurface([
-        if (_isTv)
-          Column(
-            children: [
-              for (var i = 0; i < list.length; i++)
-                _tvRow(kind, list[i], i, list.length),
-            ],
-          )
-        else
-          ReorderableListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            onReorderItem: (oldIndex, newIndex) =>
-                _reorder(kind, oldIndex, newIndex),
-            children: [
-              for (var i = 0; i < list.length; i++) _row(kind, list[i], i),
-            ],
-          ),
+      if (_isTv)
+        Column(
+          children: [
+            for (var i = 0; i < list.length; i++)
+              _tvRow(kind, list[i], i, list.length),
+          ],
+        )
+      else
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: (oldIndex, newIndex) =>
+              _reorder(kind, oldIndex, newIndex),
+          children: [
+            for (var i = 0; i < list.length; i++) _row(kind, list[i], i),
+          ],
+        ),
     ]);
   }
 
@@ -666,9 +680,6 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
     );
   }
 
-
-
-
   /// TV row: up/down arrows instead of a drag handle — dragging isn't
   /// D-pad-drivable, so this is the only way to reorder with a remote.
   Widget _tvRow(
@@ -687,47 +698,50 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 22,
-            child: Text(
-              '${index + 1}',
-              style: AppText.caption.copyWith(
-                color: tried
-                    ? AppColors.textSecondary
-                    : AppColors.textTertiary,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 22,
+                child: Text(
+                  '${index + 1}',
+                  style: AppText.caption.copyWith(
+                    color: tried
+                        ? AppColors.textSecondary
+                        : AppColors.textTertiary,
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Opacity(
-              opacity: tried ? 1 : 0.45,
-              child: _nameAndRepo(
-                s,
-                color: AppColors.textPrimary,
-                reason: _reasonFor(s.id),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Opacity(
+                  opacity: tried ? 1 : 0.45,
+                  child: _nameAndRepo(
+                    s,
+                    color: AppColors.textPrimary,
+                    reason: _reasonFor(s.id),
+                  ),
+                ),
               ),
-            ),
+              if (_health(s.id) case final h?) ...[
+                _healthChip(h),
+                const SizedBox(width: 4),
+              ],
+              _tvMoveButton(
+                icon: Icons.keyboard_arrow_up_rounded,
+                enabled: index > 0,
+                semanticLabel: 'Move ${_labelFor(s)} up',
+                onTap: () => _move(kind, index, -1),
+              ),
+              const SizedBox(width: 6),
+              _tvMoveButton(
+                icon: Icons.keyboard_arrow_down_rounded,
+                enabled: index < count - 1,
+                semanticLabel: 'Move ${_labelFor(s)} down',
+                onTap: () => _move(kind, index, 1),
+              ),
+            ],
           ),
-          if (_health(s.id) case final h?) ...[_healthChip(h), const SizedBox(width: 4)],
-          _tvMoveButton(
-            icon: Icons.keyboard_arrow_up_rounded,
-            enabled: index > 0,
-            semanticLabel: 'Move ${_labelFor(s)} up',
-            onTap: () => _move(kind, index, -1),
-          ),
-          const SizedBox(width: 6),
-          _tvMoveButton(
-            icon: Icons.keyboard_arrow_down_rounded,
-            enabled: index < count - 1,
-            semanticLabel: 'Move ${_labelFor(s)} down',
-            onTap: () => _move(kind, index, 1),
-          ),
-        ],
-      ),
         ),
         if (atCut) _cutLine(),
       ],

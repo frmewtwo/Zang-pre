@@ -1,0 +1,148 @@
+name: Settings validation
+
+on:
+  push:
+    branches:
+      - feat/settings-redesign
+
+permissions:
+  contents: read
+
+concurrency:
+  group: settings-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SETTINGS_BASE: 717a99f0e7c443a271289b6c13576755b5090958
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+      - name: Dependencies and localizations
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n
+      - name: Check formatting and analysis against upstream
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/zangetsu-base" "$SETTINGS_BASE"
+          (
+            cd "$RUNNER_TEMP/zangetsu-base"
+            flutter pub get
+            dart format --output=none --set-exit-if-changed . > "$RUNNER_TEMP/base-format.log" 2>&1 || true
+            flutter analyze --no-pub > "$RUNNER_TEMP/base-analyze.log" 2>&1 || true
+          )
+          dart format --output=none --set-exit-if-changed . > "$RUNNER_TEMP/branch-format.log" 2>&1 || true
+          flutter analyze --no-pub > "$RUNNER_TEMP/branch-analyze.log" 2>&1 || true
+          python3 - <<'PY'
+          import collections
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          logs = Path(os.environ["RUNNER_TEMP"])
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", os.environ["SETTINGS_BASE"]],
+              text=True,
+          ).splitlines())
+          def formatting(revision):
+              text = (logs / f"{revision}-format.log").read_text()
+              if not re.search(r"Formatted \d+ files", text):
+                  raise SystemExit(text)
+              return {line.removeprefix("Changed ") for line in text.splitlines()
+                      if line.startswith("Changed ")}
+          def diagnostics(revision):
+              text = (logs / f"{revision}-analyze.log").read_text()
+              if not re.search(r"(No issues found|\d+ issues? found)", text):
+                  raise SystemExit(text)
+              return collections.Counter(
+                  re.sub(r":\d+:\d+ •", " •", line.strip())
+                  for line in text.splitlines()
+                  if re.match(r"\s*(error|warning|info) •", line)
+              )
+          baseline_format = formatting("base")
+          branch_format = formatting("branch")
+          baseline_analysis = diagnostics("base")
+          branch_analysis = diagnostics("branch")
+          bad_format = branch_format - (baseline_format - changed)
+          new_analysis = branch_analysis - baseline_analysis
+          print(f"Upstream format findings: {len(baseline_format)}")
+          print(f"Upstream analysis diagnostics: {baseline_analysis.total()}")
+          print(f"Branch format findings: {len(branch_format)}")
+          print(f"Branch analysis diagnostics: {branch_analysis.total()}")
+          for path in sorted(bad_format):
+              print(f"Unformatted change: {path}")
+          for diagnostic in sorted(new_analysis):
+              print(diagnostic)
+          raise SystemExit(bool(bad_format or new_analysis))
+          PY
+      - name: Settings and platform regression tests
+        shell: bash
+        run: |
+          suites=(
+            test/features/settings
+            test/core/ui/settings_widgets_tv_test.dart
+            test/features/shell/root_shell_tv_test.dart
+            test/core/theme
+            test/core/backup
+            test/l10n
+            test/reading
+            test/playback
+          )
+          if flutter test --no-pub --reporter expanded "${suites[@]}" > "$RUNNER_TEMP/branch-tests.log" 2>&1; then
+            tail -10 "$RUNNER_TEMP/branch-tests.log"
+            exit 0
+          fi
+          (
+            cd "$RUNNER_TEMP/zangetsu-base"
+            flutter test --no-pub --reporter expanded "${suites[@]}" > "$RUNNER_TEMP/base-tests.log" 2>&1 || true
+          )
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          logs = Path(os.environ["RUNNER_TEMP"])
+          def failures(revision):
+              lines = (logs / f"{revision}-tests.log").read_text().splitlines()
+              failed = set()
+              for line in lines:
+                  if line.endswith("[E]") and "/test/" in line:
+                      failed.add("test/" + line.split("/test/", 1)[1].removesuffix(" [E]"))
+                  elif line.endswith("[E]"):
+                      failed.add(re.sub(r"^\S+ .*?: ", "", line).removesuffix(" [E]"))
+              return failed
+          branch = failures("branch")
+          known = branch & failures("base")
+          for failure in sorted(branch):
+              print(("Also fails at upstream: " if failure in known else "New failure: ") + failure)
+          if not branch:
+              print((logs / "branch-tests.log").read_text())
+          raise SystemExit(not branch or branch != known)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-validation-baseline
+          path: ${{ runner.temp }}/*-format.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-validation-analysis
+          path: ${{ runner.temp }}/*-analyze.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-validation-tests
+          path: ${{ runner.temp }}/*-tests.log

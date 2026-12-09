@@ -1,3 +1,5 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
@@ -103,24 +105,26 @@ class _TapZonesScreenState extends State<TapZonesScreen> {
   @override
   Widget build(BuildContext context) {
     final layout = _prefs.tapZones(_layoutId);
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(
-        context.l10n.tapZones,
-        actions: [
-          TextButton(
-            onPressed: _reset,
-            child: Text(
-              context.l10n.reset,
-              style: AppText.button.copyWith(color: AppColors.accent),
-            ),
+      title: context.l10n.tapZones,
+      actions: [
+        TextButton(
+          onPressed: _reset,
+          child: Text(
+            context.l10n.reset,
+            style: AppText.button.copyWith(color: AppColors.accent),
           ),
-        ],
-      ),
-      body: ListView(
+        ),
+      ],
+      body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
-          SettingsSectionLabel(context.l10n.modeLabel, first: true),
+          SettingsSectionLabel(
+            context.l10n.modeLabel,
+            first: true,
+            searchId: 'modeLabel',
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -138,7 +142,10 @@ class _TapZonesScreenState extends State<TapZonesScreen> {
               ],
             ),
           ),
-          SettingsSectionLabel(context.l10n.tapAZoneToChangeIt),
+          SettingsSectionLabel(
+            context.l10n.tapAZoneToChangeIt,
+            searchId: 'tapATap',
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: AspectRatio(

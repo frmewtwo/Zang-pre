@@ -1,3 +1,4 @@
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,9 +23,9 @@ class _ContributorsScreenState extends State<ContributorsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.contributors),
+      title: context.l10n.contributors,
       body: ListView(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [

@@ -1,5 +1,5 @@
+import 'settings_scaffold.dart';
 import 'package:flutter/material.dart';
-import '../../core/ui/settings_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_config.dart';
@@ -28,9 +28,9 @@ class DonateScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.supportTitle),
+      title: context.l10n.supportTitle,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
         children: [
@@ -120,7 +120,7 @@ class _DonateButton extends StatelessWidget {
               label,
               style: TextStyle(
                 fontFamily: AppText.fontFamily,
-          fontFamilyFallback: AppText.fontFamilyFallback,
+                fontFamilyFallback: AppText.fontFamilyFallback,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
                 letterSpacing: -0.2,

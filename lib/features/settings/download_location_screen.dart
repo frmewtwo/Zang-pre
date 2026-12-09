@@ -1,3 +1,4 @@
+import 'settings_scaffold.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/material.dart';
 
@@ -59,13 +60,16 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
   Widget build(BuildContext context) {
     final prefs = sl<DownloadPrefs>();
     final current = prefs.locationUri;
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.downloadLocation),
+      title: context.l10n.downloadLocation,
       body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
-          SettingsSectionLabel(context.l10n.currentLocation),
+          SettingsSectionLabel(
+            context.l10n.currentLocation,
+            searchId: 'currentLocation',
+          ),
           SettingsCard(
             children: [
               Padding(
@@ -134,6 +138,7 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
               children: [
                 SettingsTile(
                   icon: Icons.folder_open_outlined,
+                  searchId: 'chooseFolder',
                   title: context.l10n.chooseFolder,
                   onTap: () async {
                     final uri = await FileDownloader().uri.pickDirectory(
@@ -150,6 +155,7 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
                 if (prefs.locationUri != null)
                   SettingsTile(
                     icon: Icons.restore_rounded,
+                    searchId: 'resetToDefault',
                     title: context.l10n.resetToDefault,
                     onTap: () async {
                       await sl<DownloadPrefs>().setLocation(null, null);
@@ -166,6 +172,7 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
             children: [
               SettingsTile(
                 icon: Icons.lock_outline_rounded,
+                searchId: 'keepDownloadsPrivate',
                 title: context.l10n.keepDownloadsPrivate,
                 subtitle: context.l10n.keepDownloadsPrivateSubtitle,
                 subtitleMaxLines: null,
@@ -175,7 +182,7 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
                 },
                 trailing: Switch.adaptive(
                   value: prefs.keepPrivate,
-                  activeThumbColor: AppColors.accent,
+                  activeThumbColor: useMobileSettings ? null : AppColors.accent,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onChanged: (v) async {
                     await prefs.setKeepPrivate(v);

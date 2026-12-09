@@ -1,7 +1,6 @@
 // About: version, updates, support and the developer credits.
 part of 'settings_screen.dart';
 
-
 // ---------------------------------------------------------------------------
 // About
 // ---------------------------------------------------------------------------
@@ -49,10 +48,10 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.about),
-      body: ListView(
+      title: context.l10n.about,
+      body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 24, bottom: 30),
         children: [
           const _ProfileCard(),
@@ -64,6 +63,7 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                 builder: (rowContext) => SettingsTile(
                   autofocus: true,
                   icon: Icons.group_rounded,
+                  searchId: 'contributors',
                   title: context.l10n.contributors,
                   onTap: () =>
                       _push(const ContributorsScreen(), rowContext: rowContext),
@@ -76,24 +76,28 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
             children: [
               SettingsTile(
                 icon: Icons.language_rounded,
+                searchId: 'website',
                 title: context.l10n.website,
                 subtitle: 'zangetsu.online',
                 onTap: () => _open(_websiteUrl),
               ),
               SettingsTile(
                 icon: Icons.send_rounded,
+                searchId: 'telegram',
                 title: context.l10n.telegram,
                 subtitle: context.l10n.communityChat,
                 onTap: () => _open(_telegramUrl),
               ),
               SettingsTile(
                 icon: Icons.discord,
+                searchId: 'discord',
                 title: context.l10n.discord,
                 subtitle: context.l10n.joinTheServer,
                 onTap: () => _open(_discordUrl),
               ),
               SettingsTile(
                 icon: Icons.code_rounded,
+                searchId: 'github',
                 title: context.l10n.github,
                 subtitle: context.l10n.viewTheSourceCode,
                 onTap: () => _open(_githubUrl),
@@ -106,6 +110,7 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
               Builder(
                 builder: (rowContext) => SettingsTile(
                   icon: Icons.help_outline_rounded,
+                  searchId: 'howItWorks',
                   title: context.l10n.howItWorks,
                   subtitle: context.l10n.howItWorksSubtitle,
                   onTap: () =>
@@ -114,6 +119,7 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
               ),
               SettingsTile(
                 icon: Icons.system_update_rounded,
+                searchId: 'checkForUpdates',
                 title: context.l10n.checkForUpdates,
                 subtitle: context.l10n.checkForUpdatesSubtitle,
                 onTap: () {
@@ -125,12 +131,13 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
               ),
               SettingsTile(
                 icon: Icons.science_outlined,
+                searchId: 'betaUpdates',
                 title: context.l10n.betaUpdates,
                 subtitle: context.l10n.betaUpdatesSubtitle,
                 subtitleMaxLines: null,
                 trailing: Switch.adaptive(
                   value: _betaUpdates,
-                  activeThumbColor: AppColors.accent,
+                  activeThumbColor: useMobileSettings ? null : AppColors.accent,
                   onChanged: (v) async {
                     // Turning it on: confirm first so it's never a silent opt-in.
                     if (v && !await confirmJoinBeta(context)) return;
@@ -147,6 +154,7 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
               Builder(
                 builder: (rowContext) => SettingsTile(
                   icon: Icons.favorite_border_rounded,
+                  searchId: 'supportTheApp',
                   title: context.l10n.supportTheApp,
                   subtitle: context.l10n.buyMeACoffee,
                   onTap: () =>

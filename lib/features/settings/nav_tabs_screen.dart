@@ -1,3 +1,6 @@
+import '../../core/ui/settings_search_target.dart';
+import 'settings_scaffold.dart';
+import 'settings_page_sections.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -139,30 +142,32 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hidden = _hidden;
-    return Scaffold(
+    return SettingsScaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(
-        l10n.navigationBar,
-        actions: [
-          TextButton(
-            onPressed: _prefs.isDefault ? null : _reset,
-            child: Text(
-              l10n.reset,
-              style: AppText.button.copyWith(
-                color: _prefs.isDefault
-                    ? AppColors.textTertiary
-                    : AppColors.accent,
-              ),
+      title: l10n.navigationBar,
+      actions: [
+        TextButton(
+          onPressed: _prefs.isDefault ? null : _reset,
+          child: Text(
+            l10n.reset,
+            style: AppText.button.copyWith(
+              color: _prefs.isDefault
+                  ? AppColors.textTertiary
+                  : AppColors.accent,
             ),
           ),
-        ],
-      ),
-      body: ListView(
+        ),
+      ],
+      body: SettingsSearchList(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
         children: [
           _preview(),
           const SizedBox(height: 4),
-          SettingsSectionLabel('Navigation style', first: true),
+          SettingsSectionLabel(
+            l10n.settingsNavigationStyle,
+            first: true,
+            searchId: 'settingsNavigationStyle',
+          ),
           SettingsCard(
             children: [
               for (final style in NavBarStyle.values)
@@ -181,11 +186,18 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
                   ),
                   onTap: () => _setStyle(style),
                 ),
-              if (_style == NavBarStyle.liquid) _glassTintControl(),
+              if (_style == NavBarStyle.liquid)
+                SettingsAnchoredRow(
+                  id: 'settingsGlassTint',
+                  child: _glassTintControl(),
+                ),
             ],
           ),
           if (_style == NavBarStyle.liquid) ...[
-            const SettingsSectionLabel('Glass quality'),
+            SettingsSectionLabel(
+              l10n.settingsGlassQuality,
+              searchId: 'settingsGlassQuality',
+            ),
             SettingsCard(
               children: [
                 for (final quality in [
@@ -222,7 +234,8 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
                   ),
                 SettingsTile(
                   icon: Icons.blur_on_rounded,
-                  title: 'Blur background',
+                  searchId: 'settingsGlassBlur',
+                  title: l10n.settingsGlassBlur,
                   subtitle: 'Softens artwork behind the liquid navbar',
                   onTap: () => _setGlassBlurEnabled(!_glassBlurEnabled),
                   trailing: Switch.adaptive(
@@ -232,7 +245,10 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
                     onChanged: _setGlassBlurEnabled,
                   ),
                 ),
-                _glassVisibilityControl(),
+                SettingsAnchoredRow(
+                  id: 'settingsNavVisibility',
+                  child: _glassVisibilityControl(),
+                ),
               ],
             ),
           ],
@@ -267,6 +283,7 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
             children: [
               SettingsTile(
                 icon: Icons.unfold_more_rounded,
+                searchId: 'keepDockExpanded',
                 title: _style == NavBarStyle.liquid
                     ? 'Keep navigation expanded'
                     : l10n.keepDockExpanded,
@@ -283,7 +300,7 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
               ),
             ],
           ),
-          SettingsSectionLabel(l10n.navTabsOpensOn),
+          SettingsSectionLabel(l10n.navTabsOpensOn, searchId: 'navTabsOpensOn'),
           SettingsCard(children: [for (final t in _shown) _startRow(t)]),
           SettingsSectionLabel(l10n.navTabsNotShown),
           SettingsCard(
@@ -348,7 +365,7 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Navbar visibility',
+                  context.l10n.settingsNavVisibility,
                   style: AppText.body.copyWith(color: AppColors.textPrimary),
                 ),
               ),
@@ -498,7 +515,7 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Glass tint',
+                  context.l10n.settingsGlassTint,
                   style: AppText.body.copyWith(
                     color: AppColors.textPrimary,
                     fontSize: 14.5,

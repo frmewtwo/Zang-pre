@@ -14,6 +14,7 @@ import '../../core/profiles/viewer_profile.dart';
 import '../../l10n/l10n.dart';
 import '../../core/ui/animation_prefs.dart';
 import '../../core/ui/detail_prefs.dart';
+import 'settings_scaffold.dart';
 
 /// Theme and colour: accent as preview cards (+ a Custom colour picker), the
 /// pure-black AMOLED toggle, the adaptive poster tint, the app font and how
@@ -24,7 +25,9 @@ import '../../core/ui/detail_prefs.dart';
 /// which face the app wears — so they have their own page now
 /// ([AppFaceScreen]); nothing about what they do changed in the move.
 class AppearanceScreen extends StatefulWidget {
-  const AppearanceScreen({super.key});
+  const AppearanceScreen({super.key, this.interfaceOptions = false});
+
+  final bool interfaceOptions;
 
   @override
   State<AppearanceScreen> createState() => _AppearanceScreenState();
@@ -401,107 +404,115 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   @override
   Widget build(BuildContext context) {
     final presets = ThemeController.accentPresets;
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      // Matches the row that opens it in Interface → Look.
-      appBar: settingsAppBar('Theme & colour'),
-      body: SettingsSearchList(
-        padding: const EdgeInsets.only(top: 4, bottom: 32),
-        children: [
-          // ── Accent colour ─────────────────────────────────────────────────
-          // The swatch strip stays exactly as it was, and stays first.
-          SettingsSectionLabel(context.l10n.accentColour, first: true),
-          _blurb(context.l10n.accentColourBlurb),
-          Opacity(
-            // Dimmed while the wallpaper is choosing — the swatches still work,
-            // and tapping one takes you back to picking by hand.
-            opacity: ThemeController.materialYou ? 0.4 : 1,
-            child: SizedBox(
-              height: 100,
-              child: SettingsSearchList(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                clipBehavior: Clip.none,
-                children: [
-                  for (final (name, color) in presets) ...[
-                    _AccentCard(
-                      name: name,
-                      color: color,
-                      selected:
-                          !_accentIsCustom &&
-                          AppColors.accent.toARGB32() == color.toARGB32(),
-                      isDefault: ThemeController.isDefault(color),
-                      onTap: () async {
-                        if (_blockedByMaterialYou()) return;
-                        await _updateProfileTheme(
-                          accentColor: color.toARGB32(),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  SettingsSearchTarget.reveal(
-                    context,
-                    context.l10n.customColour,
-                    (_) => _CustomCard(
-                      selected: _accentIsCustom,
-                      currentColor: AppColors.accent,
-                      onTap: () {
-                        if (_blockedByMaterialYou()) return;
-                        _pickCustom();
-                      },
-                    ),
+    final mobile = useMobileSettings;
+    final options = <Widget>[
+      if (!widget.interfaceOptions) ...[
+        // ── Accent colour ─────────────────────────────────────────────────
+        // The swatch strip stays exactly as it was, and stays first.
+        SettingsSectionLabel(
+          context.l10n.accentColour,
+          first: true,
+          searchId: 'accentColour',
+        ),
+        _blurb(context.l10n.accentColourBlurb),
+        Opacity(
+          // Dimmed while the wallpaper is choosing — the swatches still work,
+          // and tapping one takes you back to picking by hand.
+          opacity: ThemeController.materialYou ? 0.4 : 1,
+          child: SizedBox(
+            height: 100,
+            child: SettingsSearchList(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              clipBehavior: Clip.none,
+              children: [
+                for (final (name, color) in presets) ...[
+                  _AccentCard(
+                    name: name,
+                    color: color,
+                    selected:
+                        !_accentIsCustom &&
+                        AppColors.accent.toARGB32() == color.toARGB32(),
+                    isDefault: ThemeController.isDefault(color),
+                    onTap: () async {
+                      if (_blockedByMaterialYou()) return;
+                      await _updateProfileTheme(accentColor: color.toARGB32());
+                    },
                   ),
+                  const SizedBox(width: 10),
                 ],
-              ),
+                SettingsSearchTarget.reveal(
+                  context,
+                  context.l10n.customColour,
+                  (_) => _CustomCard(
+                    selected: _accentIsCustom,
+                    currentColor: AppColors.accent,
+                    onTap: () {
+                      if (_blockedByMaterialYou()) return;
+                      _pickCustom();
+                    },
+                  ),
+                  id: 'customColour',
+                ),
+              ],
             ),
           ),
-          // ── Theme ─────────────────────────────────────────────────────────
-          SettingsSectionLabel(context.l10n.theme),
-          SettingsCard(
-            children: [
-              if (_wallpaperSupported)
-                _switchTile(
-                  icon: Icons.palette_outlined,
-                  title: context.l10n.materialYou,
-                  // Doubles as the hint that the strip above still works.
-                  subtitle: context.l10n.coloursFromYourWallpaper,
-                  value: ThemeController.materialYou,
-                  onChanged: (value) => _updateProfileTheme(materialYou: value),
-                ),
+        ),
+        // ── Theme ─────────────────────────────────────────────────────────
+        SettingsSectionLabel(context.l10n.theme),
+        SettingsCard(
+          children: [
+            if (_wallpaperSupported)
               _switchTile(
-                icon: Icons.dark_mode_outlined,
-                title: context.l10n.pureBlackBackground,
-                subtitle: context.l10n.trueBlackForOLED,
-                value: ThemeController.amoled,
-                onChanged: (value) => _updateProfileTheme(amoled: value),
+                icon: Icons.palette_outlined,
+                searchId: 'materialYou',
+                title: context.l10n.materialYou,
+                // Doubles as the hint that the strip above still works.
+                subtitle: context.l10n.coloursFromYourWallpaper,
+                value: ThemeController.materialYou,
+                onChanged: (value) => _updateProfileTheme(materialYou: value),
               ),
-              SettingsTile(
-                icon: Icons.format_color_fill_rounded,
-                title: 'Background colour',
-                subtitle:
-                    'Behind every screen; Home and Detail use the adaptive tint while it is on. Kept dark for readable text',
-                subtitleMaxLines: null,
-                trailing: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: AppColors.bg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.hairline),
-                  ),
+            _switchTile(
+              icon: Icons.dark_mode_outlined,
+              searchId: 'pureBlackBackground',
+              title: context.l10n.pureBlackBackground,
+              subtitle: context.l10n.trueBlackForOLED,
+              value: ThemeController.amoled,
+              onChanged: (value) => _updateProfileTheme(amoled: value),
+            ),
+            SettingsTile(
+              icon: Icons.format_color_fill_rounded,
+              searchId: 'settingsBackgroundColour',
+              title: mobile
+                  ? context.l10n.settingsBackgroundColour
+                  : 'Background colour',
+              subtitle:
+                  'Behind every screen; Home and Detail use the adaptive tint while it is on. Kept dark for readable text',
+              subtitleMaxLines: null,
+              trailing: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.hairline),
                 ),
-                onTap: _pickBackground,
               ),
-              _switchTile(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Adaptive colour',
-                subtitle:
-                    'Tints the background of Home and Detail from the poster colour',
-                value: ThemeController.adaptiveColour,
-                onChanged: ThemeController.setAdaptiveColour,
-                subtitleMaxLines: null,
-              ),
+              onTap: _pickBackground,
+            ),
+            _switchTile(
+              icon: Icons.auto_awesome_outlined,
+              searchId: 'settingsAdaptiveColour',
+              title: mobile
+                  ? context.l10n.settingsAdaptiveColour
+                  : 'Adaptive colour',
+              subtitle:
+                  'Tints the background of Home and Detail from the poster colour',
+              value: ThemeController.adaptiveColour,
+              onChanged: ThemeController.setAdaptiveColour,
+              subtitleMaxLines: null,
+            ),
+            if (!mobile)
               _switchTile(
                 icon: Icons.title_rounded,
                 title: 'Title artwork',
@@ -511,64 +522,91 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 onChanged: ThemeController.setTitleLogo,
                 subtitleMaxLines: null,
               ),
-            ],
-          ),
-
-          // ── Font ──────────────────────────────────────────────────────────
-          SettingsSectionLabel('Font'),
+          ],
+        ),
+      ],
+      if (!mobile || widget.interfaceOptions) ...[
+        SettingsSectionLabel(mobile ? context.l10n.font : 'Font'),
+        if (mobile)
           SettingsCard(
             children: [
+              _switchTile(
+                searchId: 'titleArtwork',
+                icon: Icons.title_rounded,
+                title: context.l10n.settingsTitleArtwork,
+                value: ThemeController.titleLogo,
+                onChanged: ThemeController.setTitleLogo,
+              ),
+            ],
+          ),
+        SettingsCard(
+          children: [
+            SettingsTile(
+              icon: Icons.text_fields_rounded,
+              searchId: 'appFont',
+              title: mobile ? context.l10n.settingsAppFont : 'App font',
+              subtitle: mobile
+                  ? AppFontPrefs.label
+                  : 'Everything in the app is drawn in this',
+              trailing: mobile
+                  ? null
+                  : Text(AppFontPrefs.label, style: AppText.caption),
+              onTap: _pickFont,
+            ),
+          ],
+        ),
+
+        // ── Display ───────────────────────────────────────────────────────
+        SettingsSectionLabel(context.l10n.display),
+        SettingsCard(
+          children: [
+            _switchTile(
+              icon: Icons.auto_awesome_motion_outlined,
+              searchId: 'listAnimations',
+              title: context.l10n.animateLists,
+              subtitle: context.l10n.cardsFadeInAsYouScroll,
+              value: AnimationPrefs.listAnimations,
+              onChanged: AnimationPrefs.setListAnimations,
+            ),
+            // Only meaningful while the animation is on.
+            if (AnimationPrefs.listAnimations)
               SettingsTile(
-                icon: Icons.text_fields_rounded,
-                title: 'App font',
-                subtitle: 'Everything in the app is drawn in this',
-                trailing: Text(AppFontPrefs.label, style: AppText.caption),
-                onTap: _pickFont,
+                icon: Icons.animation_outlined,
+                searchId: 'animationStyle',
+                title: context.l10n.animationStyle,
+                subtitle: _animStyleBlurb(context),
+                trailing: Text(_animStyleName(context), style: AppText.caption),
+                onTap: _pickAnimStyle,
               ),
-            ],
-          ),
-
-          // ── Display ───────────────────────────────────────────────────────
-          SettingsSectionLabel(context.l10n.display),
-          SettingsCard(
-            children: [
-              _switchTile(
-                icon: Icons.auto_awesome_motion_outlined,
-                title: context.l10n.animateLists,
-                subtitle: context.l10n.cardsFadeInAsYouScroll,
-                value: AnimationPrefs.listAnimations,
-                onChanged: AnimationPrefs.setListAnimations,
-              ),
-              // Only meaningful while the animation is on.
-              if (AnimationPrefs.listAnimations)
-                SettingsTile(
-                  icon: Icons.animation_outlined,
-                  title: context.l10n.animationStyle,
-                  subtitle: _animStyleBlurb(context),
-                  trailing: Text(
-                    _animStyleName(context),
-                    style: AppText.caption,
-                  ),
-                  onTap: _pickAnimStyle,
-                ),
-            ],
-          ),
-          // ── Behaviour ─────────────────────────────────────────────────────
-          SettingsSectionLabel('Behaviour'),
-          SettingsCard(
-            children: [
-              _switchTile(
-                icon: Icons.swap_vert_rounded,
-                title: 'Reverse episode list always on',
-                subtitle:
-                    'Every detail screen opens newest-first; the list button still flips it for that visit',
-                value: DetailPrefs.reverseEpisodesDefault,
-                onChanged: DetailPrefs.setReverseEpisodesDefault,
-                subtitleMaxLines: null,
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
+        // ── Behaviour ─────────────────────────────────────────────────────
+        SettingsSectionLabel(mobile ? context.l10n.display : 'Behaviour'),
+        SettingsCard(
+          children: [
+            _switchTile(
+              icon: Icons.swap_vert_rounded,
+              searchId: 'reverseEpisodes',
+              title: mobile
+                  ? context.l10n.settingsReverseEpisodes
+                  : 'Reverse episode list always on',
+              subtitle:
+                  'Every detail screen opens newest-first; the list button still flips it for that visit',
+              value: DetailPrefs.reverseEpisodesDefault,
+              onChanged: DetailPrefs.setReverseEpisodesDefault,
+              subtitleMaxLines: null,
+            ),
+          ],
+        ),
+      ],
+    ];
+    if (widget.interfaceOptions) return Column(children: options);
+    return SettingsScaffold(
+      backgroundColor: AppColors.bg,
+      title: mobile ? context.l10n.settingsAppearance : 'Theme & colour',
+      body: SettingsSearchList(
+        padding: const EdgeInsets.only(top: 4, bottom: 32),
+        children: options,
       ),
     );
   }
@@ -686,8 +724,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   /// rest of Settings behaves — the switch alone was a small target.
   Widget _switchTile({
     required IconData icon,
+    String? searchId,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required bool value,
     required Future<void> Function(bool) onChanged,
     int? subtitleMaxLines = 1,
@@ -700,12 +739,13 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     return SettingsTile(
       icon: icon,
       title: title,
+      searchId: searchId,
       subtitle: subtitle,
       subtitleMaxLines: subtitleMaxLines,
       onTap: () => flip(!value),
       trailing: Switch.adaptive(
         value: value,
-        activeThumbColor: AppColors.accent,
+        activeThumbColor: useMobileSettings ? null : AppColors.accent,
         onChanged: flip,
       ),
     );
