@@ -1,10 +1,16 @@
+<!-- Google Material Icons Rounded, Apache-2.0. src/navigation/arrow_back/materialiconsround/24px.svg @ 10ecc1479061 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="22dp"
-    android:height="22dp"
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="@android:color/white"
-        android:fillType="evenOdd"
-        android:pathData="M10.3,4.6L3,11.2Q2.2,12 3,12.8L10.3,19.4Q11.2,20.2 12,19.3Q12.8,18.4 11.9,17.6L6.9,13.2H20Q21.2,13.2 21.2,12Q21.2,10.8 20,10.8H6.9L11.9,6.4Q12.8,5.6 12,4.7Q11.2,3.8 10.3,4.6Z" />
+    <group
+        android:scaleX="1.283491"
+        android:scaleY="1.283491"
+        android:translateX="-3.669822"
+        android:translateY="-3.395476">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M19 11H7.83l4.88-4.88c.39-.39.39-1.03 0-1.42-.39-.39-1.02-.39-1.41 0l-6.59 6.59c-.39.39-.39 1.02 0 1.41l6.59 6.59c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41L7.83 13H19c.55 0 1-.45 1-1s-.45-1-1-1z" />
+    </group>
 </vector>

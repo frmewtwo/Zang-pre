@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewStub
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
@@ -52,13 +53,25 @@ class PhonePlayerGlassLayoutTest {
             val density = activity.resources.displayMetrics.density
             fun dp(value: Int) = (value * density + 0.5f).toInt()
 
+            fun verifyGlyph(button: ImageView, target: Int, glyph: Int) {
+                assertEquals(ImageView.ScaleType.FIT_CENTER, button.scaleType)
+                assertEquals(dp(target) - dp(glyph), button.paddingLeft + button.paddingRight)
+                assertEquals(dp(target) - dp(glyph), button.paddingTop + button.paddingBottom)
+                assertEquals(dp(24), button.drawable.intrinsicWidth)
+                assertEquals(dp(24), button.drawable.intrinsicHeight)
+            }
+
             val verify = {
                 assertEquals(2, top.childCount)
                 assertEquals(Gravity.END or Gravity.CENTER_VERTICAL, top.gravity)
                 assertEquals(wrap, top.getChildAt(0).layoutParams.width)
                 assertEquals(wrap, top.getChildAt(0).layoutParams.height)
                 assertTrue(top.getChildAt(1) is GlassHostLayout)
-                assertNotNull(top.getChildAt(1).findViewById<View>(R.id.btn_back))
+                verifyGlyph(top.getChildAt(1).findViewById(R.id.btn_back), 48, 22)
+                val topDock = (top.getChildAt(0) as FrameLayout).getChildAt(0) as LinearLayout
+                for (index in 0 until topDock.childCount) {
+                    verifyGlyph(topDock.getChildAt(index) as ImageView, 46, 22)
+                }
                 assertEquals(dp(10), (top.getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart)
                 top.measure(
                     View.MeasureSpec.makeMeasureSpec(dp(600), View.MeasureSpec.EXACTLY),
@@ -74,7 +87,9 @@ class PhonePlayerGlassLayoutTest {
                 val discs = (0 until transport.childCount)
                     .map(transport::getChildAt).filter { it.visibility == View.VISIBLE }
                 assertTrue(discs.all { it is GlassHostLayout })
-                assertNotNull(discs[1].findViewById<View>(R.id.btn_play))
+                verifyGlyph((discs[0] as FrameLayout).getChildAt(0) as ImageView, 52, 26)
+                verifyGlyph(discs[1].findViewById(R.id.btn_play), 60, 30)
+                verifyGlyph((discs[2] as FrameLayout).getChildAt(0) as ImageView, 52, 26)
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.width })
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.height })
                 val playParams = discs[1].layoutParams as LinearLayout.LayoutParams
@@ -101,6 +116,11 @@ class PhonePlayerGlassLayoutTest {
                 row.layout(0, 0, width, row.measuredHeight)
                 assertEquals(width, pill.right)
                 assertEquals(dp(46), row.getChildAt(0).measuredHeight)
+                val scroll = row.getChildAt(0) as FrameLayout
+                val bottomDock = (scroll.getChildAt(0) as FrameLayout).getChildAt(0) as LinearLayout
+                for (index in 0 until bottomDock.childCount) {
+                    verifyGlyph(bottomDock.getChildAt(index) as ImageView, 46, 22)
+                }
                 assertEquals(dp(46), pill.measuredHeight)
                 val seekParams = activity.findViewById<View>(R.id.seek).layoutParams as LinearLayout.LayoutParams
                 assertEquals(dp(8), seekParams.bottomMargin)

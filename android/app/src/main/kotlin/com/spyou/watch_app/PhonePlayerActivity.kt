@@ -2080,7 +2080,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun bindGlassDock() {
         val top = controls.findViewById<LinearLayout>(R.id.top_bar)
-        val back = top.findViewById<View>(R.id.btn_back)
+        val back = top.findViewById<android.widget.ImageView>(R.id.btn_back)
         val transport = controls.findViewById<LinearLayout>(R.id.transport_row)
         val bar = controls.findViewById<LinearLayout>(R.id.bottom_bar)
         val timeRow = timeText.parent as ViewGroup
@@ -2095,6 +2095,10 @@ class PhonePlayerActivity : Activity() {
         for (group in hudGroups) group.clipChildren = false
         val classicGravity = top.gravity
         val classicPlayBackground = btnPlay.background
+        val classicPlayScaleType = btnPlay.scaleType
+        val classicPlayTint = btnPlay.imageTintList
+        val classicBackScaleType = back.scaleType
+        val classicBackTint = back.imageTintList
         restoreClassicHud = {
             restoreTop()
             restoreTransport()
@@ -2107,12 +2111,17 @@ class PhonePlayerActivity : Activity() {
             }
             timeRow.visibility = View.VISIBLE
             btnPlay.background = classicPlayBackground
+            btnPlay.scaleType = classicPlayScaleType
+            back.scaleType = classicBackScaleType
+            btnPlay.imageTintList = classicPlayTint
+            back.imageTintList = classicBackTint
             for (button in listOf(back, btnPlay)) {
                 button.setOnTouchListener(null)
                 button.animate().cancel()
                 button.scaleX = 1f
                 button.scaleY = 1f
             }
+            syncPlayIcon(animate = false)
         }
         top.removeAllViews()
 
@@ -2144,8 +2153,8 @@ class PhonePlayerActivity : Activity() {
         top.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         top.addView(glassHost(dock))
         back.background = getDrawable(R.drawable.phone_player_icon_ripple)
-        (back as android.widget.ImageView).setImageResource(R.drawable.phone_player_glass_back)
-        styleGlassIcon(back, 48)
+        back.setImageResource(R.drawable.phone_player_glass_back)
+        styleGlassIcon(back, target = 48, glyph = 22)
         back.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         top.addView(glassHost(back), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             marginStart = dp(10)
@@ -2159,7 +2168,8 @@ class PhonePlayerActivity : Activity() {
         playBox.removeView(btnPlay)
         transport.removeView(playBox)
         btnPlay.background = null
-        styleGlassIcon(btnPlay, 60)
+        styleGlassIcon(btnPlay, target = 60, glyph = 30)
+        syncPlayIcon(animate = false)
         btnPlay.layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
         transport.addView(glassHost(btnPlay), playIndex, LinearLayout.LayoutParams(dp(60), dp(60)).apply {
             marginStart = dp(48)
@@ -2238,7 +2248,7 @@ class PhonePlayerActivity : Activity() {
         actions.addView(glassButton(R.drawable.phone_player_glass_layers, getString(R.string.phone_player_menu_sources)) {
             showSourceMenu()
         })
-        actions.addView(glassButton(R.drawable.phone_player_more, getString(R.string.phone_player_title_more)) {
+        actions.addView(glassButton(R.drawable.phone_player_glass_more, getString(R.string.phone_player_title_more)) {
             showMoreMenu()
         })
         timeRow.removeView(timeText)
@@ -2345,10 +2355,10 @@ class PhonePlayerActivity : Activity() {
         glassHosts.add(this)
     }
 
-    private fun glassTransportHost(button: View): GlassHostLayout {
+    private fun glassTransportHost(button: android.widget.ImageView): GlassHostLayout {
         val size = dp(52)
         button.layoutParams = LinearLayout.LayoutParams(size, size)
-        styleGlassIcon(button, 52)
+        styleGlassIcon(button, target = 52, glyph = 26)
         return glassHost(button).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
         }
@@ -2359,16 +2369,19 @@ class PhonePlayerActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             background = getDrawable(R.drawable.phone_player_icon_ripple)
-            styleGlassIcon(this, 46)
+            styleGlassIcon(this, target = 46, glyph = 22)
             contentDescription = label
             setOnClickListener { bumpControls(); action() }
         }
 
-    private fun styleGlassIcon(button: View, target: Int) {
-        val padding = dp((target - 22) / 2)
-        button.setPadding(padding, padding, padding, padding)
+    private fun styleGlassIcon(button: android.widget.ImageView, target: Int, glyph: Int) {
+        val totalPadding = dp(target) - dp(glyph)
+        val leading = totalPadding / 2
+        val trailing = totalPadding - leading
+        button.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        button.imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
+        button.setPadding(leading, leading, trailing, trailing)
         button.setOnTouchListener { view, event ->
             val scale = when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> if (view.isEnabled) .93f else 1f
@@ -5032,12 +5045,26 @@ class PhonePlayerActivity : Activity() {
 
     private fun vHeight(): Float = findViewById<View>(R.id.player_root).height.toFloat()
 
-    private fun syncPlayIcon() {
+    private fun syncPlayIcon(animate: Boolean = true) {
         val playing = player?.let { it.playWhenReady && it.playbackState != Player.STATE_ENDED } == true
         btnPlay.contentDescription = if (playing) getString(R.string.phone_player_state_pause) else getString(R.string.phone_player_state_play)
-        val resource = if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play
-        if (btnPlay.tag == resource) return
+        val resource = if (glassHudActive) {
+            if (playing) R.drawable.phone_player_glass_pause else R.drawable.phone_player_glass_play
+        } else {
+            if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play
+        }
+        if (animate && btnPlay.tag == resource) return
         btnPlay.tag = resource
+        fun applyIcon() {
+            if (glassHudActive || isPortraitCard()) btnPlay.setImageResource(resource)
+            else btnPlay.setImageDrawable(fullscreenIcon(if (playing) "pause" else "play") ?: getDrawable(resource))
+        }
+        if (!animate) {
+            btnPlay.animate().cancel()
+            btnPlay.alpha = 1f
+            applyIcon()
+            return
+        }
         val interpolator = android.view.animation.AnimationUtils.loadInterpolator(
             this,
             android.R.interpolator.fast_out_slow_in
@@ -5051,9 +5078,7 @@ class PhonePlayerActivity : Activity() {
             .setInterpolator(interpolator)
             .withEndAction {
                 if (btnPlay.tag != resource) return@withEndAction
-                if (isPortraitCard()) btnPlay.setImageResource(resource)
-                else btnPlay.setImageDrawable(fullscreenIcon(
-                    if (resource == R.drawable.ic_pip_pause) "pause" else "play") ?: getDrawable(resource))
+                applyIcon()
                 btnPlay.animate()
                     .alpha(1f)
                     .scaleX(1f)

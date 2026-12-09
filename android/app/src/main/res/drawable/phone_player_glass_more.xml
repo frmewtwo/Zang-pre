@@ -1,0 +1,15 @@
+<!-- Google Material Icons Rounded, Apache-2.0. src/navigation/more_vert/materialiconsround/24px.svg @ 10ecc1479061 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="1.250000"
+        android:scaleY="1.250000"
+        android:translateX="-3.000000"
+        android:translateY="-3.000000">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+    </group>
+</vector>

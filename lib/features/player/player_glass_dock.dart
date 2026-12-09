@@ -136,17 +136,17 @@ class _GlassDockState extends State<_GlassDock>
               ),
             );
             Widget button(
-              IconData icon, String label, VoidCallback? action, {double size = 46}
+              IconData icon, String label, VoidCallback? action, {double size = 46, double iconSize = 22}
             ) => _GlassPressTarget(
               enabled: action != null,
               child: IconButton(
                 color: Colors.white,
-                iconSize: 22,
+                iconSize: iconSize,
                 constraints: BoxConstraints.tightFor(width: size, height: size),
                 padding: EdgeInsets.zero,
                 alignment: Alignment.center,
                 tooltip: label,
-                icon: Icon(icon),
+                icon: _GlassGlyph(icon, iconSize),
                 onPressed: action == null ? null : () {
                   action();
                   screen._bumpControls();
@@ -205,8 +205,8 @@ class _GlassDockState extends State<_GlassDock>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            glass(button(Icons.replay_10, l10n.rewind10Seconds,
-                                () => controller.seekBy(const Duration(seconds: -10)), size: 52)),
+                            glass(button(Icons.replay_10_rounded, l10n.rewind10Seconds,
+                                () => controller.seekBy(const Duration(seconds: -10)), size: 52, iconSize: 26)),
                             SizedBox(width: wide ? 48 : 22),
                             StreamBuilder<bool>(
                               stream: player.stream.playing,
@@ -218,12 +218,13 @@ class _GlassDockState extends State<_GlassDock>
                                   playing ? l10n.pause : l10n.play,
                                   controller.togglePlay,
                                   size: 60,
+                                  iconSize: 30,
                                 ));
                               },
                             ),
                             SizedBox(width: wide ? 48 : 22),
-                            glass(button(Icons.forward_10, l10n.forward10Seconds,
-                                () => controller.seekBy(const Duration(seconds: 10)), size: 52)),
+                            glass(button(Icons.forward_10_rounded, l10n.forward10Seconds,
+                                () => controller.seekBy(const Duration(seconds: 10)), size: 52, iconSize: 26)),
                           ],
                         ),
                       ),
@@ -420,6 +421,49 @@ class _GlassDockState extends State<_GlassDock>
           ),
         ],
       ],
+    );
+  }
+}
+
+// Optical bounds of the rounded glyphs in Flutter's MaterialIcons font.
+// Scale each longest edge to 20/24 of its icon box without changing the
+// glyph's proportions or the button's hit area.
+const _glassIconOptics = <IconData, (double, Offset)>{
+  Icons.picture_in_picture_alt_rounded: (0.907801, Offset(0.0, 0.0)),
+  Icons.screen_rotation_rounded: (0.833158, Offset(0.0, 0.0)),
+  Icons.groups_rounded: (0.833333, Offset(0.0, 0.0)),
+  Icons.cast_rounded: (0.907801, Offset(0.0, 0.0)),
+  Icons.settings_rounded: (1.001565, Offset(0.0, 0.0)),
+  Icons.lock_rounded: (0.952381, Offset(0.0, 0.020461)),
+  Icons.arrow_back_rounded: (1.281281, Offset(-0.011261, 0.0)),
+  Icons.replay_10_rounded: (1.036962, Offset(-0.001028, 0.02748)),
+  Icons.pause_rounded: (1.431767, Offset(0.0, 0.0)),
+  Icons.play_arrow_rounded: (1.618325, Offset(-0.072303, 0.0)),
+  Icons.forward_10_rounded: (1.035545, Offset(0.001304, 0.027524)),
+  Icons.skip_next_rounded: (1.666667, Offset(0.0, 0.0)),
+  Icons.fit_screen_rounded: (1.001565, Offset(0.0, 0.0)),
+  Icons.closed_caption_rounded: (1.111111, Offset(0.0, 0.0)),
+  Icons.headphones_rounded: (1.111111, Offset(0.0, 0.0)),
+  Icons.layers_rounded: (1.111111, Offset(0.001085, 0.021701)),
+  Icons.more_vert_rounded: (1.247563, Offset(0.0, 0.0)),
+};
+
+class _GlassGlyph extends StatelessWidget {
+  const _GlassGlyph(this.icon, this.size);
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (scale, offset) = _glassIconOptics[icon]!;
+    final flip = icon.matchTextDirection && Directionality.of(context) == TextDirection.rtl;
+    return Transform.translate(
+      offset: Offset((flip ? -offset.dx : offset.dx) * size, offset.dy * size),
+      child: Transform.scale(
+        scale: scale,
+        child: Icon(icon, size: size, color: Colors.white),
+      ),
     );
   }
 }
