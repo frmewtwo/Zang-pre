@@ -87,9 +87,9 @@ class PhonePlayerGlassLayoutTest {
                 val discs = (0 until transport.childCount)
                     .map(transport::getChildAt).filter { it.visibility == View.VISIBLE }
                 assertTrue(discs.all { it is GlassHostLayout })
-                verifyGlyph((discs[0] as FrameLayout).getChildAt(0) as ImageView, 52, 26)
-                verifyGlyph(discs[1].findViewById(R.id.btn_play), 60, 30)
-                verifyGlyph((discs[2] as FrameLayout).getChildAt(0) as ImageView, 52, 26)
+                verifyGlyph((discs[0] as FrameLayout).getChildAt(0) as ImageView, 52, 28)
+                verifyGlyph(discs[1].findViewById(R.id.btn_play), 60, 32)
+                verifyGlyph((discs[2] as FrameLayout).getChildAt(0) as ImageView, 52, 28)
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.width })
                 assertEquals(listOf(dp(52), dp(60), dp(52)), discs.map { it.layoutParams.height })
                 val playParams = discs[1].layoutParams as LinearLayout.LayoutParams

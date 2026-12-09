@@ -2168,7 +2168,7 @@ class PhonePlayerActivity : Activity() {
         playBox.removeView(btnPlay)
         transport.removeView(playBox)
         btnPlay.background = null
-        styleGlassIcon(btnPlay, target = 60, glyph = 30)
+        styleGlassIcon(btnPlay, target = 60, glyph = 32)
         syncPlayIcon(animate = false)
         btnPlay.layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
         transport.addView(glassHost(btnPlay), playIndex, LinearLayout.LayoutParams(dp(60), dp(60)).apply {
@@ -2358,7 +2358,7 @@ class PhonePlayerActivity : Activity() {
     private fun glassTransportHost(button: android.widget.ImageView): GlassHostLayout {
         val size = dp(52)
         button.layoutParams = LinearLayout.LayoutParams(size, size)
-        styleGlassIcon(button, target = 52, glyph = 26)
+        styleGlassIcon(button, target = 52, glyph = 28)
         return glassHost(button).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
         }

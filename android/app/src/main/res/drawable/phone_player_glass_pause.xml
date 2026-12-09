@@ -1,15 +1,12 @@
-<!-- Google Material Icons Rounded, Apache-2.0. src/av/pause/materialiconsround/24px.svg @ 10ecc1479061 -->
+<!-- Google Material Symbols Rounded, Apache-2.0. https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/pause/wght600fill1/24px.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <group
-        android:scaleX="1.428571"
-        android:scaleY="1.428571"
-        android:translateX="-5.142857"
-        android:translateY="-5.142857">
-        <path android:fillColor="#FFFFFFFF"
-            android:pathData="M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M656.95-165.52q-43.73 0-74.86-31.14-31.13-31.14-31.13-74.86v-416.96q0-43.72 31.14-74.86t74.87-31.14q43.73 0 74.86 31.14 31.13 31.14 31.13 74.86v416.96q0 43.72-31.14 74.86t-74.87 31.14Zm-353.92 0q-43.73 0-74.86-31.14-31.13-31.14-31.13-74.86v-416.96q0-43.72 31.14-74.86t74.87-31.14q43.73 0 74.86 31.14 31.13 31.14 31.13 74.86v416.96q0 43.72-31.14 74.86t-74.87 31.14Z" />
     </group>
 </vector>

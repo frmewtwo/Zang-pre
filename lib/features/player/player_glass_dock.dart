@@ -136,7 +136,7 @@ class _GlassDockState extends State<_GlassDock>
               ),
             );
             Widget button(
-              IconData icon, String label, VoidCallback? action, {double size = 46, double iconSize = 22}
+              GlassSymbol symbol, String label, VoidCallback? action, {double size = 46, double iconSize = 22}
             ) => _GlassPressTarget(
               enabled: action != null,
               child: IconButton(
@@ -146,7 +146,7 @@ class _GlassDockState extends State<_GlassDock>
                 padding: EdgeInsets.zero,
                 alignment: Alignment.center,
                 tooltip: label,
-                icon: _GlassGlyph(icon, iconSize),
+                icon: GlassSymbolIcon(symbol, size: iconSize),
                 onPressed: action == null ? null : () {
                   action();
                   screen._bumpControls();
@@ -185,17 +185,17 @@ class _GlassDockState extends State<_GlassDock>
                           children: [
                             dock([
                               if (screen._pipSupported)
-                                button(Icons.picture_in_picture_alt_rounded, l10n.pictureInPicture, screen._enterPip),
-                              button(Icons.screen_rotation_rounded, l10n.orientationLock, screen._toggleOrientation),
+                                button(GlassSymbol.pip, l10n.pictureInPicture, screen._enterPip),
+                              button(GlassSymbol.rotate, l10n.orientationLock, screen._toggleOrientation),
                               if (screen._room.room != null)
-                                button(Icons.groups_rounded, l10n.watchTogether, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
+                                button(GlassSymbol.groups, l10n.watchTogether, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
                               else if (sl.isRegistered<CastController>() && sl<CastController>().castSupported)
-                                button(Icons.cast_rounded, l10n.cast, () => sl<CastController>().pickDevice()),
-                              button(Icons.settings_rounded, l10n.settingsTitle, screen._openSettings),
-                              button(Icons.lock_rounded, l10n.lockControls, screen._toggleLock),
+                                button(GlassSymbol.cast, l10n.cast, () => sl<CastController>().pickDevice()),
+                              button(GlassSymbol.settings, l10n.settingsTitle, screen._openSettings),
+                              button(GlassSymbol.lock, l10n.lockControls, screen._toggleLock),
                             ], top: true),
                             const SizedBox(width: 10),
-                            glass(button(Icons.arrow_back_rounded, l10n.back,
+                            glass(button(GlassSymbol.back, l10n.back,
                                 screen._handlePlayerBack, size: 48)),
                           ],
                         ),
@@ -205,8 +205,8 @@ class _GlassDockState extends State<_GlassDock>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            glass(button(Icons.replay_10_rounded, l10n.rewind10Seconds,
-                                () => controller.seekBy(const Duration(seconds: -10)), size: 52, iconSize: 26)),
+                            glass(button(GlassSymbol.rewind10, l10n.rewind10Seconds,
+                                () => controller.seekBy(const Duration(seconds: -10)), size: 52, iconSize: 28)),
                             SizedBox(width: wide ? 48 : 22),
                             StreamBuilder<bool>(
                               stream: player.stream.playing,
@@ -214,17 +214,17 @@ class _GlassDockState extends State<_GlassDock>
                               builder: (context, snapshot) {
                                 final playing = snapshot.data == true;
                                 return glass(button(
-                                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  playing ? GlassSymbol.pause : GlassSymbol.play,
                                   playing ? l10n.pause : l10n.play,
                                   controller.togglePlay,
                                   size: 60,
-                                  iconSize: 30,
+                                  iconSize: 32,
                                 ));
                               },
                             ),
                             SizedBox(width: wide ? 48 : 22),
-                            glass(button(Icons.forward_10_rounded, l10n.forward10Seconds,
-                                () => controller.seekBy(const Duration(seconds: 10)), size: 52, iconSize: 26)),
+                            glass(button(GlassSymbol.forward10, l10n.forward10Seconds,
+                                () => controller.seekBy(const Duration(seconds: 10)), size: 52, iconSize: 28)),
                           ],
                         ),
                       ),
@@ -312,14 +312,14 @@ class _GlassDockState extends State<_GlassDock>
                                           child: SingleChildScrollView(
                                             scrollDirection: Axis.horizontal,
                                             child: dock([
-                                              button(Icons.skip_next_rounded, l10n.nextEpisode2, screen._onNextTap),
-                                              button(Icons.fit_screen_rounded, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
-                                              button(Icons.closed_caption_rounded, l10n.audioSubs,
+                                              button(GlassSymbol.next, l10n.nextEpisode2, screen._onNextTap),
+                                              button(GlassSymbol.fit, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
+                                              button(GlassSymbol.cc, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.subtitles)),
-                                              button(Icons.headphones_rounded, l10n.audioSubs,
+                                              button(GlassSymbol.headphones, l10n.audioSubs,
                                                   () => screen._openAudioSubsSheet(focus: AudioSubsFocus.audio)),
-                                              button(Icons.layers_rounded, l10n.moreSources, screen._openSourceSheet),
-                                              button(Icons.more_vert_rounded, l10n.more,
+                                              button(GlassSymbol.layers, l10n.moreSources, screen._openSourceSheet),
+                                              button(GlassSymbol.more, l10n.more,
                                                   () => screen._openWatchMorePanel(fromGlass: true)),
                                             ]),
                                           ),
@@ -421,49 +421,6 @@ class _GlassDockState extends State<_GlassDock>
           ),
         ],
       ],
-    );
-  }
-}
-
-// Optical bounds of the rounded glyphs in Flutter's MaterialIcons font.
-// Scale each longest edge to 20/24 of its icon box without changing the
-// glyph's proportions or the button's hit area.
-final _glassIconOptics = <IconData, (double, Offset)>{
-  Icons.picture_in_picture_alt_rounded: (0.907801, Offset(0.0, 0.0)),
-  Icons.screen_rotation_rounded: (0.833158, Offset(0.0, 0.0)),
-  Icons.groups_rounded: (0.833333, Offset(0.0, 0.0)),
-  Icons.cast_rounded: (0.907801, Offset(0.0, 0.0)),
-  Icons.settings_rounded: (1.001565, Offset(0.0, 0.0)),
-  Icons.lock_rounded: (0.952381, Offset(0.0, 0.020461)),
-  Icons.arrow_back_rounded: (1.281281, Offset(-0.011261, 0.0)),
-  Icons.replay_10_rounded: (1.036962, Offset(-0.001028, 0.02748)),
-  Icons.pause_rounded: (1.431767, Offset(0.0, 0.0)),
-  Icons.play_arrow_rounded: (1.618325, Offset(-0.072303, 0.0)),
-  Icons.forward_10_rounded: (1.035545, Offset(0.001304, 0.027524)),
-  Icons.skip_next_rounded: (1.666667, Offset(0.0, 0.0)),
-  Icons.fit_screen_rounded: (1.001565, Offset(0.0, 0.0)),
-  Icons.closed_caption_rounded: (1.111111, Offset(0.0, 0.0)),
-  Icons.headphones_rounded: (1.111111, Offset(0.0, 0.0)),
-  Icons.layers_rounded: (1.111111, Offset(0.001085, 0.021701)),
-  Icons.more_vert_rounded: (1.247563, Offset(0.0, 0.0)),
-};
-
-class _GlassGlyph extends StatelessWidget {
-  const _GlassGlyph(this.icon, this.size);
-
-  final IconData icon;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final (scale, offset) = _glassIconOptics[icon]!;
-    final flip = icon.matchTextDirection && Directionality.of(context) == TextDirection.rtl;
-    return Transform.translate(
-      offset: Offset((flip ? -offset.dx : offset.dx) * size, offset.dy * size),
-      child: Transform.scale(
-        scale: scale,
-        child: Icon(icon, size: size, color: Colors.white),
-      ),
     );
   }
 }
