@@ -32,12 +32,32 @@ class SettingsPageSections {
 
   final Map<String, SettingsAnchoredRow> _rows;
 
-  List<Widget> section(String label, List<String> ids, {String? id}) {
+  List<Widget> section(
+    String label,
+    List<String> ids, {
+    String? id,
+    bool first = false,
+  }) {
     final rows = [for (final key in ids) ?_rows[key]];
     if (rows.isEmpty) return const [];
     return [
-      SettingsSectionLabel(label, searchId: id),
+      SettingsSectionLabel(label, searchId: id, first: first),
       SettingsCard(children: rows),
     ];
+  }
+
+  List<Widget> buildSections(
+    List<({String label, List<String> ids, String? id})> specs, {
+    bool hasPrecedingSection = false,
+  }) {
+    final out = <Widget>[];
+    var isFirst = !hasPrecedingSection;
+    for (final spec in specs) {
+      final built = section(spec.label, spec.ids, id: spec.id, first: isFirst);
+      if (built.isEmpty) continue;
+      out.addAll(built);
+      isFirst = false;
+    }
+    return out;
   }
 }

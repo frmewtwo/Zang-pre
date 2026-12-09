@@ -145,10 +145,12 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
                         children: [
                           for (var index = 0; index < sampleCount; index++) ...[
                             if (index == 1)
-                              const VerticalDivider(
+                              VerticalDivider(
                                 width: 12,
                                 thickness: 1,
-                                color: AppColors.textTertiary,
+                                color: mobile
+                                    ? SettingsPresentation.dividerColor(context)
+                                    : AppColors.textTertiary,
                               )
                             else if (index > 1)
                               const SizedBox(width: 12),
@@ -210,7 +212,11 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(
               'Landscape uses a backdrop when available. Otherwise the full poster fits without cropping.',
-              style: AppText.caption,
+              style: AppText.caption.copyWith(
+                color: mobile
+                    ? SettingsPresentation.subtitleColor(context)
+                    : AppColors.textTertiary,
+              ),
             ),
           ),
           SettingsSectionLabel(mobile ? l.subtitleSize : 'Size'),
@@ -238,7 +244,11 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(
               'Card size applies to poster rows and grids throughout the app.',
-              style: AppText.caption,
+              style: AppText.caption.copyWith(
+                color: mobile
+                    ? SettingsPresentation.subtitleColor(context)
+                    : AppColors.textTertiary,
+              ),
             ),
           ),
           SettingsSectionLabel(
@@ -248,7 +258,7 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
           SettingsCard(
             children: [
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -365,28 +375,48 @@ class _PosterCardSettingsScreenState extends State<PosterCardSettingsScreen> {
     String title,
     PosterCardSize size,
     Future<void> Function(PosterCardSize) save,
-  ) => Padding(
-    padding: const EdgeInsets.all(12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(title)),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<PosterCardSize>(
-            segments: const [
-              ButtonSegment(value: PosterCardSize.small, label: Text('Small')),
-              ButtonSegment(
-                value: PosterCardSize.standard,
-                label: Text('Default'),
+  ) => Builder(
+    builder: (context) => Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              title,
+              style: AppText.headline.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: SettingsPresentation.useMobile(context)
+                    ? Theme.of(context).colorScheme.onSurface
+                    : AppColors.textPrimary,
               ),
-              ButtonSegment(value: PosterCardSize.large, label: Text('Large')),
-            ],
-            selected: {size},
-            onSelectionChanged: (selected) => _change(save(selected.first)),
+            ),
           ),
-        ),
-      ],
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<PosterCardSize>(
+              segments: const [
+                ButtonSegment(
+                  value: PosterCardSize.small,
+                  label: Text('Small'),
+                ),
+                ButtonSegment(
+                  value: PosterCardSize.standard,
+                  label: Text('Default'),
+                ),
+                ButtonSegment(
+                  value: PosterCardSize.large,
+                  label: Text('Large'),
+                ),
+              ],
+              selected: {size},
+              onSelectionChanged: (selected) => _change(save(selected.first)),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -452,62 +482,69 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isActive = CustomPosterPrefs.pattern.trim().isNotEmpty;
+    final mobile = SettingsPresentation.useMobile(context);
+    final scheme = Theme.of(context).colorScheme;
+    final cardSurface = mobile
+        ? SettingsPresentation.cardColor(context)
+        : AppColors.settingsCard;
+    final accent = mobile
+        ? SettingsPresentation.accent(context, cardSurface)
+        : AppColors.accent;
+    final secondary = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textSecondary;
 
     return SettingsCard(
       children: [
+        ValueListenableBuilder<int>(
+          valueListenable: CustomPosterPrefs.revision,
+          builder: (context, _, _) {
+            return SettingsTile(
+              icon: Icons.image_outlined,
+              searchId: 'customPosterUse',
+              title: l10n.customPosterUse,
+              subtitle: l10n.customPosterUseSub,
+              subtitleMaxLines: 2,
+              onTap: () =>
+                  CustomPosterPrefs.setEnabled(!CustomPosterPrefs.enabled),
+              trailing: Switch.adaptive(
+                value: CustomPosterPrefs.enabled,
+                activeThumbColor: useMobileSettings ? null : AppColors.accent,
+                onChanged: (v) => CustomPosterPrefs.setEnabled(v),
+              ),
+            );
+          },
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: CustomPosterPrefs.revision,
+          builder: (context, _, _) {
+            return SettingsTile(
+              icon: Icons.label_off_outlined,
+              searchId: 'customPosterHideLabels',
+              title: l10n.customPosterHideLabels,
+              subtitle: l10n.customPosterHideLabelsSub,
+              subtitleMaxLines: 2,
+              onTap: () => CustomPosterPrefs.setHideLabelsOnCustom(
+                !CustomPosterPrefs.hideLabelsOnCustom,
+              ),
+              trailing: Switch.adaptive(
+                value: CustomPosterPrefs.hideLabelsOnCustom,
+                activeThumbColor: useMobileSettings ? null : AppColors.accent,
+                onChanged: CustomPosterPrefs.setHideLabelsOnCustom,
+              ),
+            );
+          },
+        ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ValueListenableBuilder<int>(
-              valueListenable: CustomPosterPrefs.revision,
-              builder: (context, _, _) {
-                return SettingsTile(
-                  icon: Icons.image_outlined,
-                  searchId: 'customPosterUse',
-                  title: l10n.customPosterUse,
-                  subtitle: l10n.customPosterUseSub,
-                  subtitleMaxLines: 2,
-                  onTap: () =>
-                      CustomPosterPrefs.setEnabled(!CustomPosterPrefs.enabled),
-                  trailing: Switch.adaptive(
-                    value: CustomPosterPrefs.enabled,
-                    activeThumbColor: useMobileSettings
-                        ? null
-                        : AppColors.accent,
-                    onChanged: (v) => CustomPosterPrefs.setEnabled(v),
-                  ),
-                );
-              },
-            ),
-            ValueListenableBuilder<int>(
-              valueListenable: CustomPosterPrefs.revision,
-              builder: (context, _, _) {
-                return SettingsTile(
-                  icon: Icons.label_off_outlined,
-                  searchId: 'customPosterHideLabels',
-                  title: l10n.customPosterHideLabels,
-                  subtitle: l10n.customPosterHideLabelsSub,
-                  subtitleMaxLines: 2,
-                  onTap: () => CustomPosterPrefs.setHideLabelsOnCustom(
-                    !CustomPosterPrefs.hideLabelsOnCustom,
-                  ),
-                  trailing: Switch.adaptive(
-                    value: CustomPosterPrefs.hideLabelsOnCustom,
-                    activeThumbColor: useMobileSettings
-                        ? null
-                        : AppColors.accent,
-                    onChanged: CustomPosterPrefs.setHideLabelsOnCustom,
-                  ),
-                );
-              },
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Text(
                 l10n.customPosterHelp(
                   '{imdb_id}, {tmdb_id}, {id}, {type}, {shape}',
                 ),
-                style: AppText.caption.copyWith(color: AppColors.textSecondary),
+                style: AppText.caption.copyWith(color: secondary),
               ),
             ),
             SettingsAnchoredRow(
@@ -518,7 +555,10 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                   controller: _controller,
                   onChanged: _onPatternChanged,
                   maxLines: 2,
-                  style: AppText.body.copyWith(fontFamily: 'monospace'),
+                  style: AppText.body.copyWith(
+                    fontFamily: 'monospace',
+                    color: mobile ? scheme.onSurface : AppColors.textPrimary,
+                  ),
                   decoration: InputDecoration(
                     labelText: l10n.customPosterUrlLabel,
                     hintText:
@@ -559,8 +599,8 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                       child: OutlinedButton(
                         onPressed: _reset,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.accent,
-                          side: BorderSide(color: AppColors.accent),
+                          foregroundColor: accent,
+                          side: BorderSide(color: accent),
                         ),
                         child: Text(l10n.reset),
                       ),
@@ -573,14 +613,17 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
                   l10n.customPosterActive,
-                  style: AppText.caption.copyWith(color: AppColors.accent),
+                  style: AppText.caption.copyWith(color: accent),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Text(
                   l10n.customPosterApplyTo,
-                  style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                  style: AppText.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: mobile ? scheme.onSurface : AppColors.textPrimary,
+                  ),
                 ),
               ),
               ValueListenableBuilder<int>(
@@ -588,8 +631,12 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                 builder: (context, _, _) {
                   return Column(
                     children: [
-                      for (final surface in CustomPosterSurface.values)
-                        _SurfaceToggleRow(surface: surface),
+                      for (var i = 0; i < CustomPosterSurface.values.length; i++) ...[
+                        if (i > 0) SettingsCard.rowDivider(context),
+                        _SurfaceToggleRow(
+                          surface: CustomPosterSurface.values[i],
+                        ),
+                      ],
                     ],
                   );
                 },
@@ -604,7 +651,7 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
                   '{imdb_id?}',
                   '{imdb_id|tmdb_id|tvdb_id}',
                 ),
-                style: AppText.caption.copyWith(color: AppColors.textTertiary),
+                style: AppText.caption.copyWith(color: secondary),
               ),
             ),
           ],

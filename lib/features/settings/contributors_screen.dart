@@ -92,6 +92,14 @@ class _ContributorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = SettingsPresentation.useMobile(context);
+    final scheme = Theme.of(context).colorScheme;
+    final cardBg = mobile
+        ? SettingsPresentation.cardColor(context)
+        : AppColors.settingsCard;
+    final accent = mobile
+        ? SettingsPresentation.accent(context, cardBg)
+        : AppColors.accent;
     return InkWell(
       onTap: () async {
         final uri = Uri.parse(member.link);
@@ -99,10 +107,10 @@ class _ContributorTile extends StatelessWidget {
           await launchUrl(uri, mode: LaunchMode.platformDefault);
         }
       },
-      splashColor: AppColors.accent.withValues(alpha: 0.08),
-      highlightColor: AppColors.accent.withValues(alpha: 0.04),
+      splashColor: accent.withValues(alpha: 0.08),
+      highlightColor: accent.withValues(alpha: 0.04),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
             TeamAvatar(url: member.avatar, name: member.name, size: 44),
@@ -114,7 +122,7 @@ class _ContributorTile extends StatelessWidget {
                   Text(
                     member.name,
                     style: AppText.headline.copyWith(
-                      color: AppColors.textPrimary,
+                      color: mobile ? scheme.onSurface : AppColors.textPrimary,
                       fontWeight: FontWeight.w600,
                       fontSize: 15.5,
                     ),
@@ -124,9 +132,12 @@ class _ContributorTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     member.role,
-                    style: AppText.caption.copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w600,
+                    style: AppText.body.copyWith(
+                      color: mobile
+                          ? SettingsPresentation.subtitleColor(context)
+                          : AppColors.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -135,10 +146,12 @@ class _ContributorTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(
+            Icon(
               Icons.arrow_outward_rounded,
               size: 16,
-              color: AppColors.textTertiary,
+              color: mobile
+                  ? SettingsPresentation.chevronColor(context)
+                  : AppColors.textTertiary,
             ),
           ],
         ),

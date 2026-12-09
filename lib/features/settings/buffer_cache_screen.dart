@@ -151,10 +151,12 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
     ),
   );
 
-  Widget _divider() => const Padding(
-    padding: EdgeInsets.only(left: 16),
-    child: Divider(height: 1, thickness: 0.5, color: AppColors.hairline),
-  );
+  Widget _divider() => _isTv
+      ? const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Divider(height: 1, thickness: 0.5, color: AppColors.hairline),
+        )
+      : const SizedBox.shrink();
 
   /// A slider row: name and a value pill on top, the track, then the two ends
   /// of the range in small type.
@@ -297,7 +299,7 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
           ),
         ),
         if (canUse && _deviceMemoryMb > 0) ...[
-          _divider(),
+          if (_isTv) _divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: Text(
@@ -306,7 +308,9 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
                 _nativeLimitMb.toString(),
               ),
               style: AppText.caption.copyWith(
-                color: AppColors.textTertiary,
+                color: _isTv
+                    ? AppColors.textTertiary
+                    : SettingsPresentation.subtitleColor(context),
                 height: 1.4,
               ),
             ),
@@ -338,13 +342,15 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
           ),
         ),
         if (on) ...[
-          _divider(),
+          if (_isTv) _divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
             child: Text(
               l10n.customBufferWarning,
               style: AppText.caption.copyWith(
-                color: AppColors.textTertiary,
+                color: _isTv
+                    ? AppColors.textTertiary
+                    : SettingsPresentation.subtitleColor(context),
                 height: 1.4,
               ),
             ),
@@ -458,7 +464,7 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
           },
         ),
       ),
-      _divider(),
+      if (_isTv) _divider(),
       _sliderRow(
         searchId: 'bufferCacheSize',
         title: l10n.bufferCacheSize,
@@ -555,17 +561,26 @@ class _BufferCacheScreenState extends State<BufferCacheScreen> {
             ),
           if (widget.showCaches && _unavailable)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Text(l10n.androidCacheUnavailable, style: AppText.caption),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Text(
+                l10n.androidCacheUnavailable,
+                style: AppText.caption.copyWith(
+                  color: _isTv
+                      ? AppColors.textTertiary
+                      : SettingsPresentation.subtitleColor(context),
+                ),
+              ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Text(
               widget.showCaches
                   ? l10n.androidPlayerCacheNote
                   : l10n.customBufNote,
               style: AppText.caption.copyWith(
-                color: AppColors.textTertiary,
+                color: _isTv
+                    ? AppColors.textTertiary
+                    : SettingsPresentation.subtitleColor(context),
                 height: 1.5,
               ),
             ),

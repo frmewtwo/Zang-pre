@@ -126,12 +126,14 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
         children: [
           Text(
             _labelOf(options, current),
-            style: AppText.caption.copyWith(color: AppColors.textSecondary),
+            style: AppText.caption.copyWith(
+              color: SettingsPresentation.subtitleColor(context),
+            ),
           ),
           const SizedBox(width: 6),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: AppColors.textTertiary,
+            color: SettingsPresentation.chevronColor(context),
             size: 20,
           ),
         ],
@@ -145,45 +147,13 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
     String current,
     Future<void> Function(String) onPicked,
   ) async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.textTertiary.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(title, style: AppText.headline),
-              ),
-            ),
-            const Divider(color: AppColors.hairline, height: 1),
-            for (final (v, l) in options)
-              ListTile(
-                title: Text(l, style: AppText.body),
-                trailing: v == current
-                    ? Icon(Icons.check_rounded, color: AppColors.accent)
-                    : null,
-                onTap: () => Navigator.pop(ctx, v),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+    final picked = await showSettingsOptionSheet<String>(
+      context,
+      title: title,
+      options: [
+        for (final (v, l) in options) SettingsSheetOption(value: v, title: l),
+      ],
+      current: current,
     );
     if (picked == null) return;
     await onPicked(picked);
@@ -258,10 +228,10 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
     final prefs = _prefs;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: SettingsPresentation.sheetColor(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => MangaTranslationAppearanceSheet(prefs: prefs),
     );
@@ -400,29 +370,33 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
     final l = context.l10n;
     final sections = SettingsPageSections(legacyGroups);
     return switch (page) {
-      SettingsPageId.manga => [
-        ...sections.section(l.modeManga, [
-          'readingMode',
-          'fit',
-          'paperPageTurn',
-          'showPageNumber',
-        ], id: 'modeManga'),
-        ...sections.section(l.display, [
-          'background',
-          'colourFilter',
-          'orientationLock',
-          'doublePageLandscape',
-          'cropBorders',
-          'preloadPages',
-          'keepScreenOn',
-          'readerFullscreen',
-        ], id: 'display'),
-        ...sections.section(l.gestures, ['tapZones'], id: 'gestures'),
-        ...sections.section(l.mangaTranslationSettings, [
-          'mangaTranslationSettings',
-          'mangaTranslationAppearance',
-        ], id: 'mangaTranslationSettings'),
-      ],
+      SettingsPageId.manga => sections.buildSections([
+        (
+          label: l.modeManga,
+          ids: const ['readingMode', 'fit', 'paperPageTurn', 'showPageNumber'],
+          id: 'modeManga',
+        ),
+        (
+          label: l.display,
+          ids: const [
+            'background',
+            'colourFilter',
+            'orientationLock',
+            'doublePageLandscape',
+            'cropBorders',
+            'preloadPages',
+            'keepScreenOn',
+            'readerFullscreen',
+          ],
+          id: 'display',
+        ),
+        (label: l.gestures, ids: const ['tapZones'], id: 'gestures'),
+        (
+          label: l.mangaTranslationSettings,
+          ids: const ['mangaTranslationSettings', 'mangaTranslationAppearance'],
+          id: 'mangaTranslationSettings',
+        ),
+      ]),
       SettingsPageId.novel => [
         SettingsSectionLabel(l.settingsPreview, first: true),
         SettingsCard(
@@ -437,6 +411,7 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
               child: Text(
                 l.theQuickBrownFox,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontFamily: novelFontFamily(_prefs.fontFamily),
                   fontSize: _prefs.fontSize,
                   height: _prefs.lineHeight,
@@ -445,22 +420,32 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
             ),
           ],
         ),
-        ...sections.section(l.display, [
-          'font',
-          'theme',
-          'fontSize',
-          'lineHeight',
-          'margin',
-          'justifyText',
-          'textDirection',
-          'paragraphSpacing',
-        ], id: 'display'),
-        ...sections.section(l.modeNovel, [
-          'paginated',
-          'novelPaperPageTurn',
-          'keepScreenOn',
-          'readerFullscreen',
-        ], id: 'modeNovel'),
+        ...sections.buildSections([
+          (
+            label: l.display,
+            ids: const [
+              'font',
+              'theme',
+              'fontSize',
+              'lineHeight',
+              'margin',
+              'justifyText',
+              'textDirection',
+              'paragraphSpacing',
+            ],
+            id: 'display',
+          ),
+          (
+            label: l.modeNovel,
+            ids: const [
+              'paginated',
+              'novelPaperPageTurn',
+              'keepScreenOn',
+              'readerFullscreen',
+            ],
+            id: 'modeNovel',
+          ),
+        ], hasPrecedingSection: true),
       ],
       _ => legacyGroups,
     };

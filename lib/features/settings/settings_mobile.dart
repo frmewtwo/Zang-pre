@@ -199,6 +199,7 @@ extension _MobileSettings on _SettingsScreenState {
         Widget tile({String? status, Widget? avatar}) => SettingsTile(
           key: ValueKey('settings-page-${page.name}'),
           icon: _mobileIcon(page),
+          iconAccent: page == SettingsPageId.sources,
           title: page.label(l),
           subtitle: status ?? value,
           subtitleMaxLines: 2,
@@ -212,23 +213,37 @@ extension _MobileSettings on _SettingsScreenState {
             valueListenable: store.active,
             builder: (_, active, _) {
               final profile = active ?? store.activeProfile;
+              final photoUrl = profilePhotoForFace(
+                profile: profile,
+                accountPhotoUrl: context.read<AuthCubit>().state.avatarUrl,
+              );
+              final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
               return tile(
                 status: profile.name,
-                avatar: CircleAvatar(
-                  radius: 17,
-                  backgroundColor: viewerProfileAvatarColor(profile.avatar),
-                  child: ProfileAvatarFace(
-                    profile: profile,
-                    photoUrl: profilePhotoForFace(
-                      profile: profile,
-                      accountPhotoUrl: context
-                          .read<AuthCubit>()
-                          .state
-                          .avatarUrl,
-                    ),
-                    iconSize: 19,
-                    photoDiameter: 34,
+                avatar: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: SettingsPresentation.iconBadgeFill(context),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  clipBehavior: Clip.antiAlias,
+                  child: hasPhoto
+                      ? ProfileAvatarFace(
+                          profile: profile,
+                          photoUrl: photoUrl,
+                          iconSize: 20,
+                          photoDiameter: 40,
+                          photoBorderRadius: BorderRadius.circular(12),
+                        )
+                      : Icon(
+                          viewerProfileAvatarIcon(profile.avatar),
+                          size: 20,
+                          color: SettingsPresentation.iconBadgeForeground(
+                            context,
+                          ),
+                        ),
                 ),
               );
             },
@@ -268,7 +283,7 @@ extension _MobileSettings on _SettingsScreenState {
   }
 
   IconData _mobileIcon(SettingsPageId page) => switch (page) {
-    SettingsPageId.profiles => Icons.people_outline_rounded,
+    SettingsPageId.profiles => Icons.person_rounded,
     SettingsPageId.account => Icons.manage_accounts_outlined,
     SettingsPageId.services => Icons.link_rounded,
     SettingsPageId.watchParty => Icons.groups_2_outlined,
@@ -438,19 +453,25 @@ extension _MobileSettings on _SettingsScreenState {
           screen: const BackupScreen(),
         ),
     };
-    return [
-      for (final (id, keys)
-          in _mobileSections[page] ?? const <(String, List<String>)>[])
-        if (keys.any(rows.containsKey)) ...[
-          SettingsSectionLabel(
-            _mobileSectionLabel(l, id),
-            searchId: 'section-$id',
-          ),
-          SettingsCard(children: [for (final key in keys) ?rows[key]]),
-        ],
-      if (page == SettingsPageId.interface)
-        const AppearanceScreen(interfaceOptions: true),
-    ];
+    final out = <Widget>[];
+    var isFirst = true;
+    for (final (id, keys)
+        in _mobileSections[page] ?? const <(String, List<String>)>[]) {
+      if (!keys.any(rows.containsKey)) continue;
+      out.add(
+        SettingsSectionLabel(
+          _mobileSectionLabel(l, id),
+          first: isFirst,
+          searchId: 'section-$id',
+        ),
+      );
+      out.add(SettingsCard(children: [for (final key in keys) ?rows[key]]));
+      isFirst = false;
+    }
+    if (page == SettingsPageId.interface) {
+      out.add(const AppearanceScreen(interfaceOptions: true));
+    }
+    return out;
   }
 
   Widget _mobileLandingLink(
@@ -573,7 +594,13 @@ extension _MobileSettings on _SettingsScreenState {
       return [
         Padding(
           padding: const EdgeInsets.all(26),
-          child: Text(l.settingsNoMatch(query), textAlign: TextAlign.center),
+          child: Text(
+            l.settingsNoMatch(query),
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(
+              color: SettingsPresentation.subtitleColor(context),
+            ),
+          ),
         ),
       ];
     }

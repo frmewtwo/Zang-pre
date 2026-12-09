@@ -71,10 +71,36 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
     if (widget.asSheet) {
       return SettingsPresentation(
         child: SettingsControls(
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: controls),
+          child: Builder(
+            builder: (sheetContext) => Material(
+              color: SettingsPresentation.sheetColor(sheetContext),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 12, bottom: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            sheetContext,
+                          ).colorScheme.onSurface.withValues(alpha: 0.24),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      ...controls,
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),

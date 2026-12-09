@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
 import 'animation_prefs.dart';
+import 'settings_widgets.dart';
 
 /// Carries a single search result into its destination route.
 class SettingsSearchTarget extends InheritedWidget {
@@ -165,17 +165,23 @@ class _SearchRevealState extends State<_SearchReveal> {
       (widget.match.id != null && !AnimationPrefs.listAnimations);
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    key: const ValueKey('settings-search-highlight'),
-    duration: _reduceMotion(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 260),
-    foregroundDecoration: BoxDecoration(
-      color: _highlighted
-          ? AppColors.accent.withValues(alpha: 0.18)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: widget.buildRow(_focusNode),
-  );
+  Widget build(BuildContext context) {
+    final accent = SettingsPresentation.accent(
+      context,
+      SettingsPresentation.cardColor(context),
+    );
+    return AnimatedContainer(
+      key: const ValueKey('settings-search-highlight'),
+      duration: _reduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      foregroundDecoration: BoxDecoration(
+        color: _highlighted
+            ? accent.withValues(alpha: 0.18)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: widget.buildRow(_focusNode),
+    );
+  }
 }

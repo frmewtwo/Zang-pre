@@ -38,7 +38,7 @@ class StorageSettingsScreen extends StatelessWidget {
       title: context.l10n.storage,
       body: SettingsSearchList(
         clipBehavior: sl<AppMode>().isTv ? Clip.none : Clip.hardEdge,
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: 8, bottom: 28),
         children: [
           if (useMobileSettings)
             SettingsSectionLabel(context.l10n.sectionCache, first: true),

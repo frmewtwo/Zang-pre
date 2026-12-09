@@ -82,13 +82,15 @@ class _ConnectedServicesScreenState extends State<ConnectedServicesScreen> {
 
   Widget _serviceLogo(String id) {
     final discord = id == 'discord';
+    final size = widget.isTv ? 34.0 : 40.0;
+    final radius = widget.isTv ? 10.0 : 12.0;
     return Container(
-      width: 34,
-      height: 34,
-      padding: discord ? const EdgeInsets.all(7) : EdgeInsets.zero,
+      width: size,
+      height: size,
+      padding: discord ? EdgeInsets.all(widget.isTv ? 7 : 8) : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: discord ? const Color(0xFF5865F2) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(radius),
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.asset(

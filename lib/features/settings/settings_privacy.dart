@@ -150,10 +150,14 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
             child: Text(
               context.l10n.incognitoModeBlurb,
-              style: AppText.caption,
+              style: AppText.caption.copyWith(
+                color: useMobileSettings
+                    ? SettingsPresentation.subtitleColor(context)
+                    : AppColors.textTertiary,
+              ),
             ),
           ),
           SettingsCard(
@@ -200,10 +204,14 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Text(
               context.l10n.sourcesMarked18Hidden,
-              style: AppText.caption,
+              style: AppText.caption.copyWith(
+                color: useMobileSettings
+                    ? SettingsPresentation.subtitleColor(context)
+                    : AppColors.textTertiary,
+              ),
             ),
           ),
         ],
@@ -238,9 +246,24 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = useMobileSettings;
+    final scheme = Theme.of(context).colorScheme;
+    final sheetBg = mobile
+        ? SettingsPresentation.sheetColor(context)
+        : AppColors.surface;
+    final accent = mobile
+        ? SettingsPresentation.accent(context, sheetBg)
+        : AppColors.accent;
+    final primary = mobile ? scheme.onSurface : AppColors.textPrimary;
+    final secondary = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textSecondary;
     return AlertDialog(
-      backgroundColor: AppColors.surface,
-      title: Text(context.l10n.opensubtitlesAPIKey, style: AppText.headline),
+      backgroundColor: sheetBg,
+      title: Text(
+        context.l10n.opensubtitlesAPIKey,
+        style: AppText.headline.copyWith(color: primary),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,8 +271,8 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
           TextField(
             controller: _controller,
             autofocus: true,
-            cursorColor: AppColors.accent,
-            style: AppText.body.copyWith(color: AppColors.textPrimary),
+            cursorColor: accent,
+            style: AppText.body.copyWith(color: primary),
             decoration: InputDecoration(
               labelText: context.l10n.apiKeyLabel,
               hintText: context.l10n.pasteYourKey,
@@ -259,7 +282,7 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
           const SizedBox(height: 10),
           Text(
             context.l10n.createAFreeKeyAtOpensubtitlesComConsumers,
-            style: AppText.caption,
+            style: AppText.caption.copyWith(color: secondary),
           ),
         ],
       ),
@@ -268,13 +291,15 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(
             context.l10n.cancel,
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
+            style: AppText.body.copyWith(color: secondary),
           ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.accent,
-            foregroundColor: Colors.white,
+            backgroundColor: accent,
+            foregroundColor: accent.computeLuminance() > 0.179
+                ? Colors.black
+                : Colors.white,
           ),
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
           child: Text(context.l10n.save),

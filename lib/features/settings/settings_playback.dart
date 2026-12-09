@@ -119,73 +119,50 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     final selected = _prefs.playerInfoFields.toSet();
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: SettingsPresentation.sheetColor(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 8),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.textTertiary.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    context.l10n.playerInfoOverlay,
-                    style: AppText.headline,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    context.l10n.pickWhatShowsOverVideo,
-                    style: AppText.caption,
-                  ),
-                ),
-              ),
-              const Divider(color: AppColors.hairline, height: 1),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final f in kPlayerInfoFields)
-                        CheckboxListTile(
-                          value: selected.contains(f.$1),
-                          onChanged: (v) => setSheet(() {
-                            if (v == true) {
-                              selected.add(f.$1);
-                            } else {
-                              selected.remove(f.$1);
-                            }
-                          }),
-                          title: Text(f.$2, style: AppText.body),
-                          activeColor: AppColors.accent,
-                          controlAffinity: ListTileControlAffinity.trailing,
-                          dense: true,
+      builder: (ctx) => SettingsControls(
+        child: StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final onSurface = Theme.of(ctx).colorScheme.onSurface;
+            final accent = SettingsPresentation.accent(
+              ctx,
+              SettingsPresentation.sheetColor(ctx),
+            );
+            return SettingsSheetSurface(
+              title: ctx.l10n.playerInfoOverlay,
+              subtitle: ctx.l10n.pickWhatShowsOverVideo,
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final f in kPlayerInfoFields)
+                      CheckboxListTile(
+                        value: selected.contains(f.$1),
+                        onChanged: (v) => setSheet(() {
+                          if (v == true) {
+                            selected.add(f.$1);
+                          } else {
+                            selected.remove(f.$1);
+                          }
+                        }),
+                        title: Text(
+                          f.$2,
+                          style: AppText.body.copyWith(color: onSurface),
                         ),
-                    ],
-                  ),
+                        activeColor: accent,
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        dense: true,
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -359,63 +336,14 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
         ),
       );
     }
-    return showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.textTertiary.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(title, style: AppText.headline),
-              ),
-            ),
-            const Divider(color: AppColors.hairline, height: 1),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.6,
-                ),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.only(bottom: 8),
-                  children: [
-                    for (final (value, label) in options)
-                      ListTile(
-                        onTap: () => Navigator.pop(ctx, value),
-                        title: Text(
-                          label,
-                          style: AppText.body.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        trailing: value == current
-                            ? Icon(Icons.check, color: AppColors.accent)
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return showSettingsOptionSheet<T>(
+      context,
+      title: title,
+      options: [
+        for (final (value, label) in options)
+          SettingsSheetOption(value: value, title: label),
+      ],
+      current: current,
     );
   }
 
@@ -835,97 +763,142 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     final l = context.l10n;
     final sections = SettingsPageSections(legacyGroups);
     return switch (page) {
-      SettingsPageId.playback => [
-        ...sections.section(l.qualityAndAudio, [
-          'defaultQuality',
-          'defaultAudioAnimeSubDub',
-          'defaultSpeed',
-        ], id: 'qualityAndAudio'),
-        ...sections.section(l.playback, [
-          'resumePlayback',
-          'askBeforeJumping',
-          'autoAddToMyList',
-          'autoTrack',
-          'closeConfirmation',
-          'keepScreenOn',
-          'settingsContentWarnings',
-        ], id: 'playback'),
-        ...sections.section(l.settingsEpisodeTransitions, [
-          'autoplayNextEpisode',
-          'showNextEpisodePopup',
-          'nextEpisodeCountdown',
-        ], id: 'settingsEpisodeTransitions'),
-        ...sections.section(l.settingsAutoSkip, [
-          'autoSkipFillerEpisodes',
-          'skipIntroButton',
-          'autoSkipOpening',
-          'autoSkipRecap',
-          'autoSkipEnding',
-        ], id: 'settingsAutoSkip'),
-        ...sections.section(l.display, [
-          'autoplayTrailer',
-          'playTrailersInHD',
-          'inAppMiniPlayer',
-          'autoPictureInPicture',
-        ], id: 'display'),
-      ],
-      SettingsPageId.playerAppearance => [
-        ...sections.section(l.display, [
-          'seekbarStyle',
-          'playerControls',
-          'portraitVideoEdgeToEdge',
-          'ambientPlayer',
-          'orientationLock',
-        ], id: 'display'),
-        ...sections.section(l.playerInfoOverlay, [
-          'playerInfoOverlay',
-          'showQualityLabel',
-        ], id: 'playerInfoOverlay'),
-      ],
-      SettingsPageId.playerGestures => [
-        ...sections.section(l.sectionGestures, [
-          'doubleTapSkip',
-          'gestureControls',
-          'swipeToSeek',
-          'holdFor2Speed',
-        ], id: 'sectionGestures'),
-        ...sections.section(l.sectionPlayer, [
-          'megaskipButton',
-          'megaSkipDuration',
-          'seekButtonDuration',
-        ], id: 'sectionPlayer'),
-      ],
-      SettingsPageId.subtitles => [
-        ...sections.section(l.subtitleStyle, [
-          'subtitleStyle',
-          'styledSubtitlesLibass',
-        ], id: 'subtitleStyle'),
-        ...sections.section(l.languages, [
-          'subtitleLanguage',
-          'autoTranslateSubtitles',
-          'translateSubtitlesTo',
-        ], id: 'languages'),
-        ...sections.section(l.downloads, [
-          'opensubtitlesAPIKey',
-          'autoDownloadSubtitles',
-        ], id: 'downloads'),
-      ],
-      SettingsPageId.playerEngine => [
-        ...sections.section(l.sectionPlayer, [
-          'defaultPlayer',
-          'autoPlayerFallback',
-          'videoDecoder',
-          'videoRenderer',
-        ], id: 'sectionPlayer'),
-        ...sections.section(l.anime4kEnhancement, [
-          'anime4kEnhancement',
-          'anime4kGPUTier',
-        ], id: 'anime4kEnhancement'),
-        ...sections.section(l.sectionCache, [
-          'bufferAndCache',
-          'clearImageVideoCache',
-        ], id: 'sectionCache'),
-      ],
+      SettingsPageId.playback => sections.buildSections([
+        (
+          label: l.qualityAndAudio,
+          ids: const [
+            'defaultQuality',
+            'defaultAudioAnimeSubDub',
+            'defaultSpeed',
+          ],
+          id: 'qualityAndAudio',
+        ),
+        (
+          label: l.playback,
+          ids: const [
+            'resumePlayback',
+            'askBeforeJumping',
+            'autoAddToMyList',
+            'autoTrack',
+            'closeConfirmation',
+            'keepScreenOn',
+            'settingsContentWarnings',
+          ],
+          id: 'playback',
+        ),
+        (
+          label: l.settingsEpisodeTransitions,
+          ids: const [
+            'autoplayNextEpisode',
+            'showNextEpisodePopup',
+            'nextEpisodeCountdown',
+          ],
+          id: 'settingsEpisodeTransitions',
+        ),
+        (
+          label: l.settingsAutoSkip,
+          ids: const [
+            'autoSkipFillerEpisodes',
+            'skipIntroButton',
+            'autoSkipOpening',
+            'autoSkipRecap',
+            'autoSkipEnding',
+          ],
+          id: 'settingsAutoSkip',
+        ),
+        (
+          label: l.display,
+          ids: const [
+            'autoplayTrailer',
+            'playTrailersInHD',
+            'inAppMiniPlayer',
+            'autoPictureInPicture',
+          ],
+          id: 'display',
+        ),
+      ]),
+      SettingsPageId.playerAppearance => sections.buildSections([
+        (
+          label: l.display,
+          ids: const [
+            'seekbarStyle',
+            'playerControls',
+            'portraitVideoEdgeToEdge',
+            'ambientPlayer',
+            'orientationLock',
+          ],
+          id: 'display',
+        ),
+        (
+          label: l.playerInfoOverlay,
+          ids: const ['playerInfoOverlay', 'showQualityLabel'],
+          id: 'playerInfoOverlay',
+        ),
+      ]),
+      SettingsPageId.playerGestures => sections.buildSections([
+        (
+          label: l.sectionGestures,
+          ids: const [
+            'doubleTapSkip',
+            'gestureControls',
+            'swipeToSeek',
+            'holdFor2Speed',
+          ],
+          id: 'sectionGestures',
+        ),
+        (
+          label: l.sectionPlayer,
+          ids: const [
+            'megaskipButton',
+            'megaSkipDuration',
+            'seekButtonDuration',
+          ],
+          id: 'sectionPlayer',
+        ),
+      ]),
+      SettingsPageId.subtitles => sections.buildSections([
+        (
+          label: l.subtitleStyle,
+          ids: const ['subtitleStyle', 'styledSubtitlesLibass'],
+          id: 'subtitleStyle',
+        ),
+        (
+          label: l.languages,
+          ids: const [
+            'subtitleLanguage',
+            'autoTranslateSubtitles',
+            'translateSubtitlesTo',
+          ],
+          id: 'languages',
+        ),
+        (
+          label: l.downloads,
+          ids: const ['opensubtitlesAPIKey', 'autoDownloadSubtitles'],
+          id: 'downloads',
+        ),
+      ]),
+      SettingsPageId.playerEngine => sections.buildSections([
+        (
+          label: l.sectionPlayer,
+          ids: const [
+            'defaultPlayer',
+            'autoPlayerFallback',
+            'videoDecoder',
+            'videoRenderer',
+          ],
+          id: 'sectionPlayer',
+        ),
+        (
+          label: l.anime4kEnhancement,
+          ids: const ['anime4kEnhancement', 'anime4kGPUTier'],
+          id: 'anime4kEnhancement',
+        ),
+        (
+          label: l.sectionCache,
+          ids: const ['bufferAndCache', 'clearImageVideoCache'],
+          id: 'sectionCache',
+        ),
+      ]),
       _ => legacyGroups,
     };
   }

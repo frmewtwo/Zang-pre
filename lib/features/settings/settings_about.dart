@@ -176,12 +176,16 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          Center(
-            child: Text(
-              '© ${DateTime.now().year}  $kAppName',
-              style: AppText.caption.copyWith(
-                color: AppColors.textTertiary,
-                letterSpacing: 0.3,
+          Builder(
+            builder: (context) => Center(
+              child: Text(
+                '© ${DateTime.now().year}  $kAppName',
+                style: AppText.caption.copyWith(
+                  color: useMobileSettings
+                      ? SettingsPresentation.chevronColor(context)
+                      : AppColors.textTertiary,
+                  letterSpacing: 0.3,
+                ),
               ),
             ),
           ),
@@ -198,16 +202,25 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = useMobileSettings;
+    final scheme = Theme.of(context).colorScheme;
+    final primary = mobile ? scheme.onSurface : AppColors.textPrimary;
+    final secondary = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textTertiary;
     return Column(
       children: [
         const SizedBox(height: 6),
         Image.asset('assets/icon/logo_mark.png', height: 96),
         const SizedBox(height: 16),
-        Text(kAppName, style: AppText.largeTitle.copyWith(fontSize: 25)),
+        Text(
+          kAppName,
+          style: AppText.largeTitle.copyWith(fontSize: 25, color: primary),
+        ),
         const SizedBox(height: 3),
         Text(
           'v$kAppVersion',
-          style: AppText.caption.copyWith(color: AppColors.textTertiary),
+          style: AppText.caption.copyWith(color: secondary),
         ),
         const SizedBox(height: 20),
         const _DeveloperRow(),
@@ -222,25 +235,31 @@ class _DeveloperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = useMobileSettings;
+    final scheme = Theme.of(context).colorScheme;
+    final cardBg = mobile
+        ? SettingsPresentation.cardColor(context)
+        : AppColors.settingsCard;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
-        color: Colors.transparent,
+        color: cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(mobile ? 22 : 14),
+          side: mobile
+              ? BorderSide(color: SettingsPresentation.borderColor(context))
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
           onTap: () async {
             final uri = Uri.parse('https://github.com/spyou');
             if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
               await launchUrl(uri, mode: LaunchMode.platformDefault);
             }
           },
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              // One solid dark grey, matching the app's cards.
-              color: AppColors.settingsCard,
-              borderRadius: BorderRadius.circular(14),
-            ),
             child: Row(
               children: [
                 const TeamAvatar(
@@ -256,7 +275,9 @@ class _DeveloperRow extends StatelessWidget {
                       Text(
                         'Spyou',
                         style: AppText.headline.copyWith(
-                          color: AppColors.textPrimary,
+                          color: mobile
+                              ? scheme.onSurface
+                              : AppColors.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
@@ -266,14 +287,21 @@ class _DeveloperRow extends StatelessWidget {
                       Text(
                         context.l10n.leadDeveloper,
                         style: AppText.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: mobile
+                              ? SettingsPresentation.subtitleColor(context)
+                              : AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.code_rounded, color: AppColors.textTertiary),
+                Icon(
+                  Icons.code_rounded,
+                  color: mobile
+                      ? SettingsPresentation.chevronColor(context)
+                      : AppColors.textTertiary,
+                ),
               ],
             ),
           ),

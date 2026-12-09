@@ -5,7 +5,7 @@ import '../../core/ui/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 
 /// Applies the mobile control colors together so related enable, focus, and
-/// selected states share a palette even in a settings-specific dialog.
+/// selected states share a palette across Settings screens and modal sheets.
 class SettingsControls extends StatelessWidget {
   const SettingsControls({super.key, required this.child});
   final Widget child;
@@ -15,32 +15,89 @@ class SettingsControls extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final accent = SettingsPresentation.accent(context, scheme.surface);
+    final onAccent = accent.computeLuminance() > .179
+        ? Colors.black
+        : Colors.white;
+    final border = BorderSide(color: scheme.onSurface.withValues(alpha: 0.12));
+
     return Theme(
       data: theme.copyWith(
         sliderTheme: theme.sliderTheme.copyWith(
           activeTrackColor: accent,
-          inactiveTrackColor: scheme.outlineVariant,
+          inactiveTrackColor: scheme.onSurface.withValues(alpha: 0.14),
           thumbColor: accent,
+          overlayColor: accent.withValues(alpha: 0.16),
           trackHeight: 5,
           trackShape: const RoundedRectSliderTrackShape(),
           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
         ),
         switchTheme: theme.switchTheme.copyWith(
-          trackColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) &&
-                    !states.contains(WidgetState.disabled)
-                ? accent
-                : null,
+          trackColor: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            final disabled = states.contains(WidgetState.disabled);
+            if (selected) {
+              return disabled ? accent.withValues(alpha: 0.38) : accent;
+            }
+            return scheme.onSurface.withValues(alpha: 0.12);
+          }),
+          thumbColor: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            final disabled = states.contains(WidgetState.disabled);
+            if (selected) {
+              return disabled ? onAccent.withValues(alpha: 0.65) : onAccent;
+            }
+            return scheme.onSurface.withValues(alpha: disabled ? 0.35 : 0.72);
+          }),
+          trackOutlineColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.transparent
+                : scheme.onSurface.withValues(alpha: 0.18),
           ),
-          thumbColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) &&
-                    !states.contains(WidgetState.disabled)
-                ? (accent.computeLuminance() > .179
-                      ? Colors.black
-                      : Colors.white)
-                : null,
+          trackOutlineWidth: const WidgetStatePropertyAll(1.0),
+        ),
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? accent.withValues(alpha: 0.16)
+                  : Colors.transparent,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? accent
+                  : scheme.onSurface.withValues(alpha: 0.76),
+            ),
+            side: WidgetStatePropertyAll(border),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ),
+        checkboxTheme: theme.checkboxTheme.copyWith(
+          fillColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? accent
+                : Colors.transparent,
+          ),
+          checkColor: WidgetStatePropertyAll(onAccent),
+          side: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.45),
+            width: 1.5,
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: accent),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: onAccent,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: scheme.onSurface,
+            side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14)),
           ),
         ),
       ),
@@ -80,6 +137,11 @@ class SettingsSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final cardSurface = SettingsPresentation.cardColor(context);
+    final accent = SettingsPresentation.accent(context, cardSurface);
+    final secondary = SettingsPresentation.subtitleColor(context);
+    final enabled = onChanged != null;
+
     void adjust(double delta) {
       final next = (value + delta).clamp(min, max);
       onChanged?.call(next);
@@ -87,7 +149,7 @@ class SettingsSlider extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -96,15 +158,33 @@ class SettingsSlider extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: AppText.body.copyWith(color: scheme.onSurface),
+                  style: AppText.headline.copyWith(
+                    color: enabled ? scheme.onSurface : secondary,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Flexible(
-                child: Text(
-                  format(value),
-                  style: AppText.caption.copyWith(
-                    color: scheme.onSurfaceVariant,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: enabled
+                        ? accent.withValues(alpha: 0.15)
+                        : SettingsPresentation.iconBadgeFill(context),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    format(value),
+                    style: AppText.caption.copyWith(
+                      color: enabled ? accent : secondary,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -114,14 +194,20 @@ class SettingsSlider extends StatelessWidget {
                   onPressed: onChanged == null || value <= min
                       ? null
                       : () => adjust(-increment),
-                  icon: const Icon(Icons.remove_rounded),
+                  icon: Icon(
+                    Icons.remove_rounded,
+                    color: SettingsPresentation.iconBadgeForeground(context),
+                  ),
                 ),
                 IconButton(
                   tooltip: context.l10n.more,
                   onPressed: onChanged == null || value >= max
                       ? null
                       : () => adjust(increment),
-                  icon: const Icon(Icons.add_rounded),
+                  icon: Icon(
+                    Icons.add_rounded,
+                    color: SettingsPresentation.iconBadgeForeground(context),
+                  ),
                 ),
               ],
             ],
@@ -130,7 +216,12 @@ class SettingsSlider extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               text,
-              style: AppText.caption.copyWith(color: scheme.onSurfaceVariant),
+              style: AppText.body.copyWith(
+                color: secondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                height: 1.3,
+              ),
             ),
           ],
           Directionality(
@@ -158,14 +249,15 @@ class SettingsStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final surface = SettingsPresentation.cardColor(context);
+    final accent = SettingsPresentation.accent(context, surface);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: accent.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width * .28,
@@ -174,10 +266,191 @@ class SettingsStatusBadge extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppText.caption.copyWith(color: colors.onSecondaryContainer),
+            style: AppText.caption.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class SettingsSheetOption<T> {
+  const SettingsSheetOption({
+    required this.value,
+    required this.title,
+    this.subtitle,
+  });
+
+  final T value;
+  final String title;
+  final String? subtitle;
+}
+
+/// Shared modal bottom-sheet shell matching Settings card surfaces & dividers.
+class SettingsSheetSurface extends StatelessWidget {
+  const SettingsSheetSurface({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.body,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final sheetBg = SettingsPresentation.sheetColor(context);
+    final secondary = SettingsPresentation.subtitleColor(context);
+
+    return SettingsPresentation(
+      child: SettingsControls(
+        child: Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(color: SettingsPresentation.borderColor(context)),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 12, bottom: 8),
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    4,
+                    20,
+                    subtitle == null ? 10 : 4,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      title,
+                      style: AppText.headline.copyWith(
+                        color: scheme.onSurface,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        subtitle!,
+                        style: AppText.body.copyWith(
+                          color: secondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                Divider(
+                  color: SettingsPresentation.dividerColor(context),
+                  height: 1,
+                  thickness: 1,
+                ),
+                Flexible(child: body),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Presents a themed option picker bottom sheet on mobile Settings screens.
+Future<T?> showSettingsOptionSheet<T>(
+  BuildContext context, {
+  required String title,
+  String? subtitle,
+  required List<SettingsSheetOption<T>> options,
+  required T current,
+  double maxHeightFraction = 0.65,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      final scheme = Theme.of(ctx).colorScheme;
+      final sheetBg = SettingsPresentation.sheetColor(ctx);
+      final accent = SettingsPresentation.accent(ctx, sheetBg);
+      final secondary = SettingsPresentation.subtitleColor(ctx);
+
+      return SettingsSheetSurface(
+        title: title,
+        subtitle: subtitle,
+        body: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * maxHeightFraction,
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            itemCount: options.length,
+            separatorBuilder: (_, _) => Divider(
+              height: 1,
+              thickness: 1,
+              indent: 20,
+              endIndent: 20,
+              color: SettingsPresentation.dividerColor(ctx),
+            ),
+            itemBuilder: (_, index) {
+              final option = options[index];
+              final selected = option.value == current;
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 2,
+                ),
+                title: Text(
+                  option.title,
+                  style: AppText.body.copyWith(
+                    color: selected ? accent : scheme.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontSize: 15.5,
+                  ),
+                ),
+                subtitle: option.subtitle == null
+                    ? null
+                    : Text(
+                        option.subtitle!,
+                        style: AppText.body.copyWith(
+                          color: secondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                trailing: selected
+                    ? Icon(Icons.check_rounded, color: accent, size: 20)
+                    : null,
+                onTap: () => Navigator.pop(ctx, option.value),
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
 }

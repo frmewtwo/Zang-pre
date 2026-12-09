@@ -123,9 +123,11 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
   Widget _nameAndRepo(
     ({String id, String name}) s, {
     required Color color,
+    Color? mutedColor,
     String? reason,
   }) {
     final repo = _tags[s.id]?.repo;
+    final muted = mutedColor ?? AppColors.textTertiary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -140,10 +142,7 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
           const SizedBox(height: 2),
           Text(
             repo,
-            style: AppText.caption.copyWith(
-              color: AppColors.textTertiary,
-              fontSize: 11,
-            ),
+            style: AppText.caption.copyWith(color: muted, fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -152,10 +151,7 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
           const SizedBox(height: 2),
           Text(
             reason,
-            style: AppText.caption.copyWith(
-              color: AppColors.textTertiary,
-              fontSize: 11,
-            ),
+            style: AppText.caption.copyWith(color: muted, fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -306,13 +302,17 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
           ),
           SettingsSectionLabel(context.l10n.settingsSourcePriority),
           _section(ZKind.anime, _sources),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            child: Text(
-              'Drag a source to keep it where you put it. Everything else is '
-              'sorted by what has actually worked for you. A title pinned from '
-              'its own Detail screen ignores this list.',
-              style: AppText.caption.copyWith(color: AppColors.textTertiary),
+          Builder(
+            builder: (ctx) => Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: Text(
+                'Drag a source to keep it where you put it. Everything else is '
+                'sorted by what has actually worked for you. A title pinned from '
+                'its own Detail screen ignores this list.',
+                style: AppText.caption.copyWith(
+                  color: SettingsPresentation.subtitleColor(ctx),
+                ),
+              ),
             ),
           ),
           if (_hasPins)
@@ -334,95 +334,109 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
   /// How many sources the sweep may try, and the one sentence explaining what
   /// that costs. The number is the whole setting — everything below it is just
   /// which sources, in what order.
-  Widget _capControl(ZKind kind) => SettingsCard(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    const TextSpan(text: 'Try the top '),
+  Widget _capControl(ZKind kind) => Builder(
+    builder: (ctx) {
+      final mobile = !_isTv;
+      final scheme = Theme.of(ctx).colorScheme;
+      final cardBg = mobile
+          ? SettingsPresentation.cardColor(ctx)
+          : AppColors.settingsCard;
+      final accent = mobile
+          ? SettingsPresentation.accent(ctx, cardBg)
+          : AppColors.accent;
+      final primary = mobile ? scheme.onSurface : AppColors.textPrimary;
+      final secondary = mobile
+          ? SettingsPresentation.subtitleColor(ctx)
+          : AppColors.textTertiary;
+      return SettingsCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
                     TextSpan(
-                      text: '$_cap',
-                      style: AppText.body.copyWith(
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                      children: [
+                        const TextSpan(text: 'Try the top '),
+                        TextSpan(
+                          text: '$_cap',
+                          style: AppText.body.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                        TextSpan(text: _cap == 1 ? ' source' : ' sources'),
+                      ],
+                    ),
+                    style: AppText.body.copyWith(color: primary),
+                  ),
+                ),
+                if (_isTv) ...[
+                  _iconButton(
+                    icon: Icons.remove_rounded,
+                    semanticLabel: 'Try fewer sources',
+                    onTap: () => _setCap(kind, _cap - 1),
+                  ),
+                  _iconButton(
+                    icon: Icons.add_rounded,
+                    semanticLabel: 'Try more sources',
+                    onTap: () => _setCap(kind, _cap + 1),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (mobile)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: Row(
+                children: [
+                  _sliderEnd('${SourceOrderPrefs.minCap}', color: secondary),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(ctx).copyWith(
+                        trackHeight: 4,
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 16,
+                        ),
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 8,
+                        ),
+                        activeTickMarkColor: Colors.transparent,
+                        inactiveTickMarkColor: Colors.transparent,
+                      ),
+                      child: Slider(
+                        value: _cap.toDouble(),
+                        min: SourceOrderPrefs.minCap.toDouble(),
+                        max: kAutoResolveCap.toDouble(),
+                        divisions: kAutoResolveCap - SourceOrderPrefs.minCap,
+                        onChanged: (v) => _setCap(kind, v.round()),
                       ),
                     ),
-                    TextSpan(text: _cap == 1 ? ' source' : ' sources'),
-                  ],
-                ),
-                style: AppText.body.copyWith(color: AppColors.textPrimary),
+                  ),
+                  _sliderEnd('$kAutoResolveCap', color: secondary),
+                ],
               ),
             ),
-            if (_isTv) ...[
-              _iconButton(
-                icon: Icons.remove_rounded,
-                semanticLabel: 'Try fewer sources',
-                onTap: () => _setCap(kind, _cap - 1),
-              ),
-              _iconButton(
-                icon: Icons.add_rounded,
-                semanticLabel: 'Try more sources',
-                onTap: () => _setCap(kind, _cap + 1),
-              ),
-            ],
-          ],
-        ),
-      ),
-      if (!_isTv)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
-          child: Row(
-            children: [
-              // The ends of the range, said once, so nobody has to drag to
-              // the edges to discover what they are.
-              _sliderEnd('${SourceOrderPrefs.minCap}'),
-              Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 16,
-                    ),
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 8,
-                    ),
-                    activeTickMarkColor: Colors.transparent,
-                    inactiveTickMarkColor: Colors.transparent,
-                  ),
-                  child: Slider(
-                    value: _cap.toDouble(),
-                    min: SourceOrderPrefs.minCap.toDouble(),
-                    max: kAutoResolveCap.toDouble(),
-                    divisions: kAutoResolveCap - SourceOrderPrefs.minCap,
-                    onChanged: (v) => _setCap(kind, v.round()),
-                  ),
-                ),
-              ),
-              _sliderEnd('$kAutoResolveCap'),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+            child: Text(
+              'Auto Resolve tries them in order and stops at the first one that '
+              'has the title. Fewer means Play starts sooner when nothing has it.',
+              style: AppText.caption.copyWith(color: secondary),
+            ),
           ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
-        child: Text(
-          'Auto Resolve tries them in order and stops at the first one that '
-          'has the title. Fewer means Play starts sooner when nothing has it.',
-          style: AppText.caption.copyWith(color: AppColors.textTertiary),
-        ),
-      ),
-    ],
+        ],
+      );
+    },
   );
 
-  Widget _sliderEnd(String n) => Text(
+  Widget _sliderEnd(String n, {Color? color}) => Text(
     n,
     style: AppText.caption.copyWith(
-      color: AppColors.textTertiary,
+      color: color ?? AppColors.textTertiary,
       fontFeatures: const [FontFeature.tabularFigures()],
     ),
   );
@@ -511,124 +525,119 @@ class _SourcePriorityScreenState extends State<SourcePriorityScreen> {
   Widget _row(ZKind kind, ({String id, String name}) s, int index) {
     final health = _health(s.id);
     final tried = index < _cap;
-    // The cut is drawn UNDER the last tried row rather than as its own list
-    // entry: a divider child inside a ReorderableListView is itself draggable
-    // and shifts every index after it. Hanging it off the row keeps the list
-    // one flat reorderable range, which is what lets a drag start anywhere —
-    // including from below the cut, which is the whole point.
     final atCut = index == _cap - 1;
-    return Column(
+    return Builder(
       key: ValueKey(s.id),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Each row is its own rounded tile with a gap under it, rather than a
-        // band in one slab. A reorderable list should look like things you can
-        // pick up; run them together and there is nothing to suggest a row is
-        // a movable object at all.
-        Container(
-          decoration: BoxDecoration(
-            color: tried
-                ? AppColors.settingsCard
-                : Color.lerp(AppColors.bg, AppColors.settingsCard, 0.45),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: tried ? AppColors.hairline : Colors.transparent,
-            ),
-          ),
-          padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
-          child: Row(
-            children: [
-              // Number and handle read as one left gutter: the handle is what
-              // you grab, the number is what you are moving it to.
-              ReorderableDragStartListener(
-                index: index,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 18,
-                        child: Text(
-                          '${index + 1}',
-                          textAlign: TextAlign.end,
-                          style: AppText.caption.copyWith(
-                            color: tried
-                                ? AppColors.textSecondary
-                                : AppColors.textTertiary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final cardBg = SettingsPresentation.cardColor(ctx);
+        final border = SettingsPresentation.borderColor(ctx);
+        final secondary = SettingsPresentation.subtitleColor(ctx);
+        final chevron = SettingsPresentation.chevronColor(ctx);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: tried ? cardBg : cardBg.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: tried ? border : border.withValues(alpha: 0.04),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+              child: Row(
+                children: [
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            child: Text(
+                              '${index + 1}',
+                              textAlign: TextAlign.end,
+                              style: AppText.caption.copyWith(
+                                color: tried ? secondary : chevron,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.drag_indicator_rounded,
+                            size: 18,
+                            color: chevron,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.drag_indicator_rounded,
-                        size: 18,
-                        color: AppColors.textTertiary.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Opacity(
+                      opacity: tried ? 1 : 0.48,
+                      child: _nameAndRepo(
+                        s,
+                        color: scheme.onSurface,
+                        mutedColor: secondary,
+                        reason: _reasonFor(s.id),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  if (health != null) _healthChip(health),
+                  const SizedBox(width: 8),
+                ],
               ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Opacity(
-                  opacity: tried ? 1 : 0.45,
-                  child: _nameAndRepo(
-                    s,
-                    color: AppColors.textPrimary,
-                    reason: _reasonFor(s.id),
-                  ),
-                ),
-              ),
-              if (health != null) _healthChip(health),
-              const SizedBox(width: 8),
-            ],
-          ),
-        ),
-        SizedBox(height: atCut ? 0 : 8),
-        if (atCut) _cutLine(),
-      ],
+            ),
+            SizedBox(height: atCut ? 0 : 8),
+            if (atCut) _cutLine(),
+          ],
+        );
+      },
     );
   }
 
-  Widget _cutLine() => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Divider(
-            color: AppColors.accent.withValues(alpha: 0.35),
-            height: 1,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            // Two things this line must not do. It must not imply these
-            // sources are broken (they are fine — just past the number set
-            // above), and it must not tell anyone to raise a number that is
-            // already at its maximum. Dragging one up works at every setting,
-            // so that is the action it names.
-            // TV has no dragging: rows move with their arrows.
-            _isTv
-                ? 'Auto Resolve stops here · move one up to use it'
-                : 'Auto Resolve stops here · drag one up to use it',
-            style: AppText.caption.copyWith(
-              color: AppColors.accent.withValues(alpha: 0.9),
-              fontSize: 10.5,
-              letterSpacing: 0.3,
+  Widget _cutLine() => Builder(
+    builder: (ctx) {
+      final accent = _isTv
+          ? AppColors.accent
+          : SettingsPresentation.accent(
+              ctx,
+              Theme.of(ctx).scaffoldBackgroundColor,
+            );
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Divider(color: accent.withValues(alpha: 0.35), height: 1),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                _isTv
+                    ? 'Auto Resolve stops here · move one up to use it'
+                    : 'Auto Resolve stops here · drag one up to use it',
+                style: AppText.caption.copyWith(
+                  color: accent.withValues(alpha: 0.9),
+                  fontSize: 10.5,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Divider(color: accent.withValues(alpha: 0.35), height: 1),
+            ),
+          ],
         ),
-        Expanded(
-          child: Divider(
-            color: AppColors.accent.withValues(alpha: 0.35),
-            height: 1,
-          ),
-        ),
-      ],
-    ),
+      );
+    },
   );
 
   Widget _healthChip(({String label, Color color}) h) => Container(

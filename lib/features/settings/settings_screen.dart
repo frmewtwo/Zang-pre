@@ -442,35 +442,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      picked = await showModalBottomSheet<TitleLanguage>(
-        context: context,
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (sheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 14),
-              Text(l10n.titleLanguage, style: AppText.headline),
-              const SizedBox(height: 10),
-              for (final t in TitleLanguage.values)
-                ListTile(
-                  title: Text(switch (t) {
-                    TitleLanguage.romaji => 'Romaji',
-                    TitleLanguage.english => 'English',
-                    TitleLanguage.native => l10n.titleLanguageNative,
-                  }, style: AppText.body),
-                  trailing: prefs.titleLanguage == t
-                      ? Icon(Icons.check_rounded, color: AppColors.accent)
-                      : null,
-                  onTap: () => Navigator.of(sheet).pop(t),
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+      picked = await showSettingsOptionSheet<TitleLanguage>(
+        context,
+        title: l10n.titleLanguage,
+        options: [
+          for (final (value, label) in options)
+            SettingsSheetOption(value: value, title: label),
+        ],
+        current: prefs.titleLanguage,
       );
     }
     if (picked == null) return;
@@ -551,55 +530,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      picked = await showModalBottomSheet<int>(
-        context: context,
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (ctx) {
-          final sheetL10n = ctx.l10n;
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textTertiary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(sheetL10n.dns, style: AppText.headline),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(sheetL10n.dnsBlurb, style: AppText.caption),
-                  ),
-                ),
-                const Divider(color: AppColors.hairline, height: 1),
-                for (final e in CsDns.labels.entries)
-                  ListTile(
-                    title: Text(e.value, style: AppText.body),
-                    trailing: e.key == _dnsChoice
-                        ? Icon(Icons.check_rounded, color: AppColors.accent)
-                        : null,
-                    onTap: () => Navigator.pop(ctx, e.key),
-                  ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          );
-        },
+      final l10n = context.l10n;
+      picked = await showSettingsOptionSheet<int>(
+        context,
+        title: l10n.dns,
+        subtitle: l10n.dnsBlurb,
+        options: [
+          for (final e in CsDns.labels.entries)
+            SettingsSheetOption(value: e.key, title: e.value),
+        ],
+        current: _dnsChoice,
       );
     }
     if (picked == null || picked == _dnsChoice) return;
@@ -641,61 +581,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      picked = await showModalBottomSheet<SearchLayout>(
-        context: context,
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (ctx) {
-          final sheetL10n = ctx.l10n;
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textTertiary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      sheetL10n.searchLayout,
-                      style: AppText.headline,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      sheetL10n.searchLayoutBlurb,
-                      style: AppText.caption,
-                    ),
-                  ),
-                ),
-                const Divider(color: AppColors.hairline, height: 1),
-                for (final l in SearchLayout.values)
-                  ListTile(
-                    title: Text(l.localizedLabel(ctx), style: AppText.body),
-                    trailing: l == prefs.layout
-                        ? Icon(Icons.check_rounded, color: AppColors.accent)
-                        : null,
-                    onTap: () => Navigator.pop(ctx, l),
-                  ),
-                const SizedBox(height: 8),
-              ],
+      final l10n = context.l10n;
+      picked = await showSettingsOptionSheet<SearchLayout>(
+        context,
+        title: l10n.searchLayout,
+        subtitle: l10n.searchLayoutBlurb,
+        options: [
+          for (final layout in SearchLayout.values)
+            SettingsSheetOption(
+              value: layout,
+              title: layout.localizedLabel(context),
             ),
-          );
-        },
+        ],
+        current: prefs.layout,
       );
     }
     if (picked == null) return;
@@ -722,74 +620,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      picked = await showModalBottomSheet<String>(
-        context: context,
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (ctx) {
-          final sheetL10n = ctx.l10n;
-          final sheetOptions = <(String, String, String)>[
-            (
-              'classic',
-              sheetL10n.batchDownloadClassic,
-              sheetL10n.batchDownloadClassicBlurb,
-            ),
-            (
-              'minimal',
-              sheetL10n.batchDownloadMinimal,
-              sheetL10n.batchDownloadMinimalBlurb,
-            ),
-          ];
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textTertiary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      sheetL10n.batchDownloadStyle,
-                      style: AppText.headline,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      sheetL10n.batchDownloadStyleBlurb,
-                      style: AppText.caption,
-                    ),
-                  ),
-                ),
-                const Divider(color: AppColors.hairline, height: 1),
-                for (final o in sheetOptions)
-                  ListTile(
-                    title: Text(o.$2, style: AppText.body),
-                    subtitle: Text(o.$3, style: AppText.caption),
-                    trailing: o.$1 == prefs.batchDownloadStyle
-                        ? Icon(Icons.check_rounded, color: AppColors.accent)
-                        : null,
-                    onTap: () => Navigator.pop(ctx, o.$1),
-                  ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          );
-        },
+      picked = await showSettingsOptionSheet<String>(
+        context,
+        title: l10n.batchDownloadStyle,
+        subtitle: l10n.batchDownloadStyleBlurb,
+        options: [
+          SettingsSheetOption(
+            value: 'classic',
+            title: l10n.batchDownloadClassic,
+            subtitle: l10n.batchDownloadClassicBlurb,
+          ),
+          SettingsSheetOption(
+            value: 'minimal',
+            title: l10n.batchDownloadMinimal,
+            subtitle: l10n.batchDownloadMinimalBlurb,
+          ),
+        ],
+        current: prefs.batchDownloadStyle,
       );
     }
     if (picked == null) return;
@@ -804,25 +651,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// not only a locale guess.
   Future<void> _pickStreamingRegion() async {
     final current = StreamingPrefs.region;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final code in kStreamingRegions)
-              ListTile(
-                title: Text(code, style: AppText.body),
-                trailing: code == current
-                    ? Icon(Icons.check_rounded, color: AppColors.accent)
-                    : null,
-                onTap: () => Navigator.pop(ctx, code),
-              ),
-          ],
-        ),
-      ),
+    final picked = await showSettingsOptionSheet<String>(
+      context,
+      title: context.l10n.streamingRegion,
+      subtitle: context.l10n.streamingRegionSubtitle,
+      options: [
+        for (final code in kStreamingRegions)
+          SettingsSheetOption(value: code, title: code),
+      ],
+      current: current,
     );
     if (picked == null || picked == current) return;
     await StreamingPrefs.setRegion(picked);
@@ -916,23 +753,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
   );
 
-  /// A plain grey value shown at the row's trailing edge (before the chevron).
+  /// A plain muted value shown at the row's trailing edge (before the chevron).
   /// Used for e.g. "Rows", "Off", "2 linked".
-  Widget _value(String text) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        text,
-        style: AppText.caption.copyWith(color: AppColors.textSecondary),
-      ),
-      const SizedBox(width: 6),
-      const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textTertiary,
-        size: 20,
-      ),
-    ],
-  );
+  Widget _value(String text) {
+    if (_isTv) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            style: AppText.caption.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: 6),
+          const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColors.textTertiary,
+            size: 20,
+          ),
+        ],
+      );
+    }
+    return Builder(
+      builder: (context) {
+        final chevron = SettingsPresentation.chevronColor(context);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              style: AppText.body.copyWith(
+                color: SettingsPresentation.subtitleColor(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
+              color: chevron,
+              size: 20,
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   /// Live "Search settings" field — filters every setting as you type
   /// (title, description and keyword synonyms), Samsung-style. A clear (×)
@@ -1264,7 +1131,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: AppColors.accent,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.hairline),
+              border: Border.all(
+                color: _isTv
+                    ? AppColors.hairline
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.14),
+              ),
             ),
           ),
         ],

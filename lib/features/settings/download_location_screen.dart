@@ -68,34 +68,17 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
         children: [
           SettingsSectionLabel(
             context.l10n.currentLocation,
+            first: true,
             searchId: 'currentLocation',
           ),
           SettingsCard(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.folder_rounded,
-                      color: AppColors.textSecondary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        downloadDestinationLabel(
-                          keepPrivate: prefs.keepPrivate,
-                          locationLabel: prefs.locationLabel,
-                          publicFallback: context.l10n.downloadsZangetsu,
-                        ),
-                        style: AppText.body,
-                      ),
-                    ),
-                  ],
+              SettingsTile(
+                icon: Icons.folder_rounded,
+                title: downloadDestinationLabel(
+                  keepPrivate: prefs.keepPrivate,
+                  locationLabel: prefs.locationLabel,
+                  publicFallback: context.l10n.downloadsZangetsu,
                 ),
               ),
             ],
@@ -193,10 +176,14 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Text(
               context.l10n.newDownloadsSaveHere,
-              style: AppText.caption,
+              style: AppText.caption.copyWith(
+                color: useMobileSettings
+                    ? SettingsPresentation.subtitleColor(context)
+                    : AppColors.textTertiary,
+              ),
             ),
           ),
         ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
+import '../../core/theme/app_text.dart';
 import '../../core/ui/animation_prefs.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
@@ -52,19 +53,40 @@ class SettingsScaffold extends StatelessWidget {
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
-    final header = SliverAppBar.large(
-      automaticallyImplyLeading: showBack && onBack == null,
-      leading: showBack && onBack != null
-          ? BackButton(onPressed: onBack)
-          : null,
-      pinned: true,
-      expandedHeight: 116,
-      backgroundColor: scheme.surface,
-      foregroundColor: scheme.onSurface,
-      surfaceTintColor: Colors.transparent,
-      actions: actions,
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final headerTheme = theme.copyWith(
+      textTheme: theme.textTheme.copyWith(
+        headlineMedium: AppText.largeTitle.copyWith(
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.5,
+          color: scheme.onSurface,
+        ),
+        titleLarge: AppText.title.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: scheme.onSurface,
+        ),
+      ),
+    );
+    final header = Theme(
+      data: headerTheme,
+      child: SliverAppBar.large(
+        automaticallyImplyLeading: showBack && onBack == null,
+        leading: showBack && onBack != null
+            ? BackButton(onPressed: onBack)
+            : null,
+        pinned: true,
+        expandedHeight: 116,
+        scrolledUnderElevation: 0,
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        actions: actions,
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
     );
 
     return SettingsPresentation(

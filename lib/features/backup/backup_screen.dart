@@ -374,6 +374,17 @@ class _BackupScreenState extends State<BackupScreen> {
     // Transparent Material so the tile's ink/splash paints above the
     // SettingsCard's DecoratedBox background (Flutter asserts otherwise — the
     // card colour would hide the splash).
+    final mobile = SettingsPresentation.useMobile(context);
+    final cardBg = SettingsPresentation.cardColor(context);
+    final onSurface = mobile
+        ? Theme.of(context).colorScheme.onSurface
+        : AppColors.textPrimary;
+    final subtitleColor = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textSecondary;
+    final accent = mobile
+        ? SettingsPresentation.accent(context, cardBg)
+        : AppColors.accent;
     return SettingsAnchoredRow(
       id: switch (bundle) {
         BackupBundle.sources => 'sourcesAndRepos',
@@ -386,12 +397,12 @@ class _BackupScreenState extends State<BackupScreen> {
         child: CheckboxListTile(
           value: selected,
           onChanged: _busy ? null : (v) => toggle(),
-          title: Text(
-            label,
-            style: AppText.body.copyWith(color: AppColors.textPrimary),
+          title: Text(label, style: AppText.body.copyWith(color: onSurface)),
+          subtitle: Text(
+            subtitle,
+            style: AppText.caption.copyWith(color: subtitleColor),
           ),
-          subtitle: Text(subtitle, style: AppText.caption),
-          activeColor: AppColors.accent,
+          activeColor: accent,
           controlAffinity: ListTileControlAffinity.leading,
         ),
       ),
@@ -421,11 +432,17 @@ class _BackupScreenState extends State<BackupScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Text(
-                  'Save your sources, list and settings — to a file on your '
-                  'device or to your Zangetsu account. Restoring only adds '
-                  'things back; it never deletes what you already have.',
-                  style: AppText.caption,
+                child: Builder(
+                  builder: (ctx) => Text(
+                    'Save your sources, list and settings — to a file on your '
+                    'device or to your Zangetsu account. Restoring only adds '
+                    'things back; it never deletes what you already have.',
+                    style: AppText.caption.copyWith(
+                      color: SettingsPresentation.useMobile(ctx)
+                          ? SettingsPresentation.subtitleColor(ctx)
+                          : AppColors.textSecondary,
+                    ),
+                  ),
                 ),
               ),
               SettingsSectionLabel(context.l10n.includeInTheBackup),
@@ -506,9 +523,15 @@ class _BackupScreenState extends State<BackupScreen> {
                       final label = dt == null
                           ? context.l10n.never
                           : _fmtDt(dt);
-                      return Text(
-                        'Last cloud backup: $label',
-                        style: AppText.caption,
+                      return Builder(
+                        builder: (ctx) => Text(
+                          'Last cloud backup: $label',
+                          style: AppText.caption.copyWith(
+                            color: SettingsPresentation.useMobile(ctx)
+                                ? SettingsPresentation.subtitleColor(ctx)
+                                : AppColors.textSecondary,
+                          ),
+                        ),
                       );
                     },
                   ),

@@ -14,6 +14,7 @@ import '../../core/profiles/viewer_profile.dart';
 import '../../l10n/l10n.dart';
 import '../../core/ui/animation_prefs.dart';
 import '../../core/ui/detail_prefs.dart';
+import 'settings_controls.dart';
 import 'settings_scaffold.dart';
 
 /// Theme and colour: accent as preview cards (+ a Custom colour picker), the
@@ -69,37 +70,50 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     var temp = initial;
     return showDialog<Color>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(title, style: AppText.headline),
-        content: SingleChildScrollView(
-          child: ColorPicker(
-            pickerColor: temp,
-            onColorChanged: (c) => temp = c,
-            enableAlpha: false,
-            displayThumbColor: true,
-            paletteType: PaletteType.hueWheel,
-            labelTypes: const [],
-            pickerAreaBorderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              context.l10n.cancel,
-              style: TextStyle(color: AppColors.textSecondary),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final sheetBg = useMobileSettings
+            ? SettingsPresentation.sheetColor(ctx)
+            : AppColors.surface;
+        final accent = useMobileSettings
+            ? SettingsPresentation.accent(ctx, sheetBg)
+            : AppColors.accent;
+        final muted = useMobileSettings
+            ? SettingsPresentation.subtitleColor(ctx)
+            : AppColors.textSecondary;
+        return AlertDialog(
+          backgroundColor: sheetBg,
+          title: Text(
+            title,
+            style: AppText.headline.copyWith(
+              color: useMobileSettings
+                  ? scheme.onSurface
+                  : AppColors.textPrimary,
             ),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, temp),
-            child: Text(
-              context.l10n.apply,
-              style: TextStyle(color: AppColors.accent),
+          content: SingleChildScrollView(
+            child: ColorPicker(
+              pickerColor: temp,
+              onColorChanged: (c) => temp = c,
+              enableAlpha: false,
+              displayThumbColor: true,
+              paletteType: PaletteType.hueWheel,
+              labelTypes: const [],
+              pickerAreaBorderRadius: BorderRadius.circular(12),
             ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(context.l10n.cancel, style: TextStyle(color: muted)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, temp),
+              child: Text(context.l10n.apply, style: TextStyle(color: accent)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -147,6 +161,22 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final colour = hsv.toColor();
+          final scheme = Theme.of(ctx).colorScheme;
+          final sheetBg = useMobileSettings
+              ? SettingsPresentation.sheetColor(ctx)
+              : AppColors.surface;
+          final onSheet = useMobileSettings
+              ? scheme.onSurface
+              : const Color(0xFFE9E9EF);
+          final muted = useMobileSettings
+              ? SettingsPresentation.subtitleColor(ctx)
+              : AppColors.textSecondary;
+          final accent = useMobileSettings
+              ? SettingsPresentation.accent(ctx, sheetBg)
+              : AppColors.accent;
+          final border = useMobileSettings
+              ? SettingsPresentation.borderColor(ctx)
+              : AppColors.hairline;
 
           Widget trackRow(
             String label,
@@ -163,13 +193,16 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                   Text(
                     label,
                     style: AppText.body.copyWith(
-                      color: const Color(0xFFE9E9EF),
+                      color: onSheet,
                       fontWeight: FontWeight.w600,
                       fontSize: 12.5,
                     ),
                   ),
                   const Spacer(),
-                  Text(valueLabel, style: AppText.caption),
+                  Text(
+                    valueLabel,
+                    style: AppText.caption.copyWith(color: muted),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -185,7 +218,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           gradient: LinearGradient(colors: gradient),
-                          border: Border.all(color: AppColors.hairline),
+                          border: Border.all(color: border),
                         ),
                       ),
                     ),
@@ -215,9 +248,12 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           );
 
           return Dialog(
-            backgroundColor: AppColors.surface,
+            backgroundColor: sheetBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(26),
+              side: useMobileSettings
+                  ? BorderSide(color: border)
+                  : BorderSide.none,
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -226,7 +262,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Background colour', style: AppText.headline),
+                    Text(
+                      'Background colour',
+                      style: AppText.headline.copyWith(color: onSheet),
+                    ),
                     const SizedBox(height: 16),
                     // A Stack, not `color` + `gradient` in one BoxDecoration:
                     // when a gradient is present Flutter ignores the colour, so
@@ -237,7 +276,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                       decoration: BoxDecoration(
                         color: colour,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.hairline),
+                        border: Border.all(color: border),
                       ),
                       child: Stack(
                         children: [
@@ -329,24 +368,23 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                         TextButton(
                           onPressed: () =>
                               Navigator.pop(ctx, AppColors.defaultBg),
-                          child: Text(
-                            'Reset',
-                            style: TextStyle(color: AppColors.textSecondary),
-                          ),
+                          child: Text('Reset', style: TextStyle(color: muted)),
                         ),
                         const Spacer(),
                         TextButton(
                           onPressed: () => Navigator.pop(ctx),
                           child: Text(
                             context.l10n.cancel,
-                            style: TextStyle(color: AppColors.textSecondary),
+                            style: TextStyle(color: muted),
                           ),
                         ),
                         const SizedBox(width: 4),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: Colors.white,
+                            backgroundColor: accent,
+                            foregroundColor: accent.computeLuminance() > .179
+                                ? Colors.black
+                                : Colors.white,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 22,
                               vertical: 11,
@@ -495,7 +533,13 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.bg,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.hairline),
+                  border: Border.all(
+                    color: mobile
+                        ? Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.14)
+                        : AppColors.hairline,
+                  ),
                 ),
               ),
               onTap: _pickBackground,
@@ -527,9 +571,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       ],
       if (!mobile || widget.interfaceOptions) ...[
         SettingsSectionLabel(mobile ? context.l10n.font : 'Font'),
-        if (mobile)
-          SettingsCard(
-            children: [
+        SettingsCard(
+          children: [
+            if (mobile)
               _switchTile(
                 searchId: 'titleArtwork',
                 icon: Icons.title_rounded,
@@ -537,10 +581,6 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 value: ThemeController.titleLogo,
                 onChanged: ThemeController.setTitleLogo,
               ),
-            ],
-          ),
-        SettingsCard(
-          children: [
             SettingsTile(
               icon: Icons.text_fields_rounded,
               searchId: 'appFont',
@@ -575,7 +615,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 searchId: 'animationStyle',
                 title: context.l10n.animationStyle,
                 subtitle: _animStyleBlurb(context),
-                trailing: Text(_animStyleName(context), style: AppText.caption),
+                trailing: Text(
+                  _animStyleName(context),
+                  style: AppText.caption.copyWith(
+                    color: mobile
+                        ? SettingsPresentation.subtitleColor(context)
+                        : null,
+                  ),
+                ),
                 onTap: _pickAnimStyle,
               ),
           ],
@@ -641,62 +688,70 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   Future<void> _pickFont() async {
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Row(
-                  children: [Text('App font', style: AppText.headline)],
-                ),
-              ),
-              const Divider(color: AppColors.hairline, height: 1),
-              for (final f in AppFontPrefs.fonts)
-                ListTile(
-                  onTap: () => Navigator.pop(ctx, f.family),
-                  // Previewed in its OWN face — but only once it is on the
-                  // device. Naming an unfetched font in a family Flutter has
-                  // never loaded just draws the platform default, so the row
-                  // would advertise a face you aren't going to get.
-                  title: Text(
-                    f.label,
-                    style: AppText.body.copyWith(
-                      fontFamily: f.bundled ? f.family : null,
-                      color: AppColors.textPrimary,
-                      fontSize: 16,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final sheetBg = SettingsPresentation.sheetColor(ctx);
+        final accent = SettingsPresentation.accent(ctx, sheetBg);
+        final secondary = SettingsPresentation.subtitleColor(ctx);
+        return SettingsSheetSurface(
+          title: 'App font',
+          body: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              children: [
+                for (final f in AppFontPrefs.fonts)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 2,
                     ),
-                  ),
-                  subtitle: Text(
-                    AppFontPrefs.isSystem(f.family)
-                        ? "Your phone's default font"
-                        : f.bundled
-                        ? 'Watch anime, movies and series'
-                        : 'Downloads on first use',
-                    style: AppText.caption.copyWith(
-                      fontFamily: f.bundled ? f.family : null,
+                    onTap: () => Navigator.pop(ctx, f.family),
+                    title: Text(
+                      f.label,
+                      style: AppText.body.copyWith(
+                        fontFamily: f.bundled ? f.family : null,
+                        color: f.family == AppFontPrefs.family
+                            ? accent
+                            : scheme.onSurface,
+                        fontWeight: f.family == AppFontPrefs.family
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        fontSize: 16,
+                      ),
                     ),
+                    subtitle: Text(
+                      AppFontPrefs.isSystem(f.family)
+                          ? "Your phone's default font"
+                          : f.bundled
+                          ? 'Watch anime, movies and series'
+                          : 'Downloads on first use',
+                      style: AppText.body.copyWith(
+                        fontFamily: f.bundled ? f.family : null,
+                        color: secondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    trailing: f.family == AppFontPrefs.family
+                        ? Icon(Icons.check_rounded, color: accent)
+                        : (f.bundled || AppFontPrefs.isSystem(f.family)
+                              ? null
+                              : Icon(
+                                  Icons.download_outlined,
+                                  size: 18,
+                                  color: SettingsPresentation.chevronColor(ctx),
+                                )),
                   ),
-                  trailing: f.family == AppFontPrefs.family
-                      ? Icon(Icons.check, color: AppColors.accent)
-                      : (f.bundled || AppFontPrefs.isSystem(f.family)
-                            ? null
-                            : Icon(
-                                Icons.download_outlined,
-                                size: 18,
-                                color: AppColors.textTertiary,
-                              )),
-                ),
-              const SizedBox(height: 8),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (picked == null || !mounted || picked == AppFontPrefs.family) return;
     // Fetch BEFORE saving. Saving first would restart the app into a family
@@ -715,9 +770,24 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   }
 
   /// Section description under a [SettingsSectionLabel], indented to match it.
-  Widget _blurb(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(28, 0, 22, 10),
-    child: Text(text, style: AppText.caption),
+  Widget _blurb(String text) => Builder(
+    builder: (context) => Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        useMobileSettings ? 20 : 28,
+        0,
+        useMobileSettings ? 20 : 22,
+        10,
+      ),
+      child: Text(
+        text,
+        style: AppText.body.copyWith(
+          fontSize: 13,
+          color: useMobileSettings
+              ? SettingsPresentation.subtitleColor(context)
+              : AppColors.textTertiary,
+        ),
+      ),
+    ),
   );
 
   /// A [SettingsTile] with a switch. The whole row toggles, which is how the
@@ -770,41 +840,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   /// Style picker. Was three rows always on the page; a sheet keeps the screen
   /// short and matches how the other settings pickers behave.
   Future<void> _pickAnimStyle() async {
-    final picked = await showModalBottomSheet<ListAnimStyle>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Row(
-                children: [
-                  Text(context.l10n.animationStyle, style: AppText.headline),
-                ],
-              ),
-            ),
-            const Divider(color: AppColors.hairline, height: 1),
-            for (final (style, name, blurb) in _animStyles(context))
-              ListTile(
-                onTap: () => Navigator.pop(ctx, style),
-                title: Text(
-                  name,
-                  style: AppText.body.copyWith(color: AppColors.textPrimary),
-                ),
-                subtitle: Text(blurb, style: AppText.caption),
-                trailing: AnimationPrefs.style == style
-                    ? Icon(Icons.check, color: AppColors.accent)
-                    : null,
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+    final picked = await showSettingsOptionSheet<ListAnimStyle>(
+      context,
+      title: context.l10n.animationStyle,
+      options: [
+        for (final (style, name, blurb) in _animStyles(context))
+          SettingsSheetOption(value: style, title: name, subtitle: blurb),
+      ],
+      current: AnimationPrefs.style,
     );
     if (picked == null) return;
     await AnimationPrefs.setStyle(picked);
@@ -830,6 +873,22 @@ class _AccentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = SettingsPresentation.useMobile(context);
+    final scheme = Theme.of(context).colorScheme;
+    final cardBg = mobile
+        ? SettingsPresentation.cardColor(context)
+        : AppColors.surface;
+    final border = mobile
+        ? SettingsPresentation.borderColor(context)
+        : AppColors.hairline;
+    final selectedBorder = mobile
+        ? SettingsPresentation.accent(context, cardBg)
+        : color;
+    final titleColor = mobile ? scheme.onSurface : AppColors.textPrimary;
+    final mutedColor = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textSecondary;
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -837,10 +896,10 @@ class _AccentCard extends StatelessWidget {
         width: 98,
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
+            color: cardBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? color : AppColors.hairline,
+              color: selected ? selectedBorder : border,
               width: selected ? 2 : 1,
             ),
           ),
@@ -849,16 +908,14 @@ class _AccentCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(height: 58, child: _preview(color, selected)),
+              SizedBox(height: 58, child: _preview(context, color, selected)),
               const SizedBox(height: 8),
               Text(
                 isDefault ? context.l10n.defaultLabel : name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.caption.copyWith(
-                  color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
+                  color: selected ? titleColor : mutedColor,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
@@ -884,6 +941,19 @@ class _CustomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = SettingsPresentation.useMobile(context);
+    final scheme = Theme.of(context).colorScheme;
+    final cardBg = mobile
+        ? SettingsPresentation.cardColor(context)
+        : AppColors.surface;
+    final border = mobile
+        ? SettingsPresentation.borderColor(context)
+        : AppColors.hairline;
+    final titleColor = mobile ? scheme.onSurface : AppColors.textPrimary;
+    final mutedColor = mobile
+        ? SettingsPresentation.subtitleColor(context)
+        : AppColors.textSecondary;
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -891,10 +961,10 @@ class _CustomCard extends StatelessWidget {
         width: 98,
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
+            color: cardBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? currentColor : AppColors.hairline,
+              color: selected ? currentColor : border,
               width: selected ? 2 : 1,
             ),
           ),
@@ -926,12 +996,12 @@ class _CustomCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: AppColors.surface2,
+                        color: cardBg,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         selected ? Icons.check_rounded : Icons.colorize_rounded,
-                        color: AppColors.textPrimary,
+                        color: titleColor,
                         size: 18,
                       ),
                     ),
@@ -944,9 +1014,7 @@ class _CustomCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.caption.copyWith(
-                  color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
+                  color: selected ? titleColor : mutedColor,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
@@ -958,73 +1026,95 @@ class _CustomCard extends StatelessWidget {
   }
 }
 
-Widget _preview(Color color, bool selected) => Stack(
-  children: [
-    Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.surface2,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.all(9),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          Container(
-            height: 5,
-            width: 34,
-            decoration: BoxDecoration(
-              color: AppColors.textTertiary,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 13,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(7),
-                ),
+Widget _preview(BuildContext context, Color color, bool selected) {
+  final mobile = SettingsPresentation.useMobile(context);
+  final scheme = Theme.of(context).colorScheme;
+  final innerBg = mobile
+      ? scheme.onSurface.withValues(alpha: 0.07)
+      : AppColors.surface2;
+  final barMuted = mobile
+      ? scheme.onSurface.withValues(alpha: 0.28)
+      : AppColors.textTertiary;
+
+  return Stack(
+    children: [
+      Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          color: innerBg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.all(9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Container(
+              height: 5,
+              width: 34,
+              decoration: BoxDecoration(
+                color: barMuted,
+                borderRadius: BorderRadius.circular(3),
               ),
-              const SizedBox(width: 6),
-              Container(
-                width: 13,
-                height: 13,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.22),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-          Container(
-            height: 4,
-            width: 58,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(3),
             ),
-          ),
-        ],
-      ),
-    ),
-    if (selected)
-      Positioned(
-        top: 3,
-        right: 3,
-        child: Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.surface2, width: 2),
-          ),
-          child: const Icon(Icons.check_rounded, color: Colors.white, size: 11),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.22),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ),
+            Container(
+              height: 4,
+              width: 58,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
         ),
       ),
-  ],
-);
+      if (selected)
+        Positioned(
+          top: 3,
+          right: 3,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: mobile
+                    ? SettingsPresentation.cardColor(context)
+                    : AppColors.surface2,
+                width: 2,
+              ),
+            ),
+            child: Icon(
+              Icons.check_rounded,
+              color: color.computeLuminance() > 0.45
+                  ? Colors.black
+                  : Colors.white,
+              size: 11,
+            ),
+          ),
+        ),
+    ],
+  );
+}
