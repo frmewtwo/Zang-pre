@@ -176,6 +176,11 @@ void main() {
           'Keep playback buffers in native memory instead of the Java heap, so large files can buffer further without memory pressure. Use more RAM.',
         );
         expect(tester.widget<Text>(description).maxLines, isNull);
+        await tester.scrollUntilVisible(
+          find.byType(Slider),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
         final diskCard = find
             .ancestor(
               of: find.byType(Slider).last,
