@@ -286,9 +286,7 @@ class _AppIconCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppText.caption.copyWith(
-                color: selected
-                    ? (mobile ? scheme.onSurface : accent)
-                    : muted,
+                color: selected ? (mobile ? scheme.onSurface : accent) : muted,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -463,9 +461,7 @@ class _BannerStyleCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppText.caption.copyWith(
-                color: selected
-                    ? (mobile ? scheme.onSurface : accent)
-                    : muted,
+                color: selected ? (mobile ? scheme.onSurface : accent) : muted,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),

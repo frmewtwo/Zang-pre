@@ -1,4 +1,3 @@
-import 'settings_scaffold.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';

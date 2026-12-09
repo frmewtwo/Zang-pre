@@ -38,14 +38,15 @@ void main() {
       expect(find.text('Account & connectivity'), findsOneWidget);
       expect(find.text('ACCOUNT & CONNECTIVITY'), findsNothing);
 
-      final pills = tester
-          .widgetList<Container>(find.byType(Container))
-          .where((container) {
-            final deco = container.decoration;
-            return deco is BoxDecoration &&
-                deco.borderRadius == BorderRadius.circular(999);
-          })
-          .toList();
+      final all = tester.widgetList<Container>(find.byType(Container));
+      final pills = <Container>[];
+      for (final container in all) {
+        final deco = container.decoration;
+        if (deco is BoxDecoration &&
+            deco.borderRadius == BorderRadius.circular(999)) {
+          pills.add(container);
+        }
+      }
       expect(pills, hasLength(2));
       for (final pill in pills) {
         final box = pill.decoration! as BoxDecoration;
@@ -60,8 +61,7 @@ void main() {
   );
 
   testWidgets(
-    'SettingsCard separates on Pure Black AMOLED, Light theme, and indents '
-    '7% row dividers',
+    'SettingsCard separates AMOLED, Light themes, and indents 7% dividers',
     (tester) async {
       final oldAccent = AppColors.accent;
       AppColors.accent = const Color(0xFF38BDF8);
@@ -101,14 +101,11 @@ void main() {
       );
       await pumpCard(amoledTheme);
 
-      final amoledMaterial = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(SettingsCard),
-              matching: find.byType(Material),
-            )
-            .first,
+      final cardMaterials = find.descendant(
+        of: find.byType(SettingsCard),
+        matching: find.byType(Material),
       );
+      final amoledMaterial = tester.widget<Material>(cardMaterials.first);
       expect(amoledMaterial.color, const Color(0xFF131319));
       final shape = amoledMaterial.shape! as RoundedRectangleBorder;
       expect(shape.borderRadius, BorderRadius.circular(22));
@@ -138,14 +135,7 @@ void main() {
       );
 
       await pumpCard(ThemeData.light());
-      final lightMaterial = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(SettingsCard),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
+      final lightMaterial = tester.widget<Material>(cardMaterials.first);
       expect(lightMaterial.color, isNot(const Color(0xFF131319)));
     },
   );
@@ -158,12 +148,12 @@ void main() {
     AppColors.accent = customAccent;
     addTearDown(() => AppColors.accent = oldAccent);
 
-    final theme = ThemeData.dark().copyWith(
+    final baseTheme = ThemeData.dark().copyWith(
       scaffoldBackgroundColor: Colors.black,
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: theme,
+        theme: baseTheme,
         home: Scaffold(
           body: SettingsPresentation(
             child: SettingsCard(
@@ -186,14 +176,15 @@ void main() {
       ),
     );
 
-    final badges = tester
-        .widgetList<Container>(find.byType(Container))
-        .where((container) {
-          final deco = container.decoration;
-          return deco is BoxDecoration &&
-              deco.borderRadius == BorderRadius.circular(12);
-        })
-        .toList();
+    final all = tester.widgetList<Container>(find.byType(Container));
+    final badges = <Container>[];
+    for (final container in all) {
+      final deco = container.decoration;
+      if (deco is BoxDecoration &&
+          deco.borderRadius == BorderRadius.circular(12)) {
+        badges.add(container);
+      }
+    }
     expect(badges, hasLength(2));
     for (final badge in badges) {
       expect(tester.getSize(find.byWidget(badge)), const Size(40, 40));
@@ -202,14 +193,13 @@ void main() {
     final accentedBox = badges[1].decoration! as BoxDecoration;
     expect(
       neutralBox.color,
-      theme.colorScheme.onSurface.withValues(alpha: 0.08),
+      baseTheme.colorScheme.onSurface.withValues(alpha: 0.08),
     );
     expect(accentedBox.color, customAccent.withValues(alpha: 0.15));
   });
 
   testWidgets(
-    'SettingsSearchBar applies bounded sigma 20 Liquid Glass blur and '
-    'collapses smoothly on scroll',
+    'SettingsSearchBar applies sigma 20 Liquid Glass blur and collapses',
     (tester) async {
       final oldAccent = AppColors.accent;
       const customAccent = Color(0xFF38BDF8);
@@ -266,40 +256,40 @@ void main() {
         ),
       );
 
-      final backdrop = tester.widget<BackdropFilter>(
-        find.byType(BackdropFilter),
-      );
+      final blurFinder = find.byType(BackdropFilter);
+      final backdrop = tester.widget<BackdropFilter>(blurFinder);
       expect(
         backdrop.filter,
         ImageFilter.blur(sigmaX: 20, sigmaY: 20, tileMode: TileMode.clamp),
       );
-      expect(
-        find.ancestor(
-          of: find.byType(BackdropFilter),
-          matching: find.byType(ClipRRect),
-        ),
-        findsOneWidget,
-      );
-
-      final icon = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
-      expect(icon.color, customAccent);
-      expect(find.byType(TextField), findsOneWidget);
-
-      await tester.drag(find.byType(ListView), const Offset(0, -240));
-      await tester.pumpAndSettle();
-
-      expect(scroll.collapsed, isTrue);
-      expect(find.byType(TextField), findsNothing);
-      final compactClip = find.ancestor(
+      final clipFinder = find.ancestor(
         of: find.byType(BackdropFilter),
         matching: find.byType(ClipRRect),
       );
-      expect(tester.getSize(compactClip), const Size(54, 54));
+      expect(clipFinder, findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.search_rounded));
+      final icon = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
+      expect(icon.color, customAccent);
+      final field = find.byKey(const ValueKey('settings-search-field'));
+      final compact = find.byKey(const ValueKey('settings-search-expand'));
+      expect(field, findsOneWidget);
+
+      await tester.timedDrag(
+        find.byType(Scrollable).first,
+        const Offset(0, -420),
+        const Duration(milliseconds: 450),
+      );
+      await tester.pumpAndSettle();
+
+      expect(scroll.collapsed, isTrue);
+      expect(compact, findsOneWidget);
+      expect(field, findsNothing);
+      expect(tester.getSize(clipFinder), const Size(54, 54));
+
+      await tester.tap(compact);
       await tester.pumpAndSettle();
       expect(scroll.collapsed, isFalse);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(field, findsOneWidget);
     },
   );
 }

@@ -629,13 +629,12 @@ class CustomPosterSourceSectionState extends State<CustomPosterSourceSection> {
               ValueListenableBuilder<int>(
                 valueListenable: CustomPosterPrefs.revision,
                 builder: (context, _, _) {
+                  final surfaces = CustomPosterSurface.values;
                   return Column(
                     children: [
-                      for (var i = 0; i < CustomPosterSurface.values.length; i++) ...[
+                      for (var i = 0; i < surfaces.length; i++) ...[
                         if (i > 0) SettingsCard.rowDivider(context),
-                        _SurfaceToggleRow(
-                          surface: CustomPosterSurface.values[i],
-                        ),
+                        _SurfaceToggleRow(surface: surfaces[i]),
                       ],
                     ],
                   );
