@@ -307,17 +307,17 @@ class SettingsSheetSurface extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final sheetBg = SettingsPresentation.sheetColor(context);
     final secondary = SettingsPresentation.subtitleColor(context);
+    const topRadius = BorderRadius.vertical(top: Radius.circular(24));
 
     return SettingsPresentation(
       child: SettingsControls(
-        child: Container(
-          decoration: BoxDecoration(
-            color: sheetBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(
-              top: BorderSide(color: SettingsPresentation.borderColor(context)),
-            ),
+        child: Material(
+          color: sheetBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: topRadius,
+            side: BorderSide(color: SettingsPresentation.borderColor(context)),
           ),
+          clipBehavior: Clip.antiAlias,
           child: SafeArea(
             top: false,
             child: Column(

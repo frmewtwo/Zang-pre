@@ -94,6 +94,7 @@ void main() {
             ),
           ),
         );
+        await tester.pumpAndSettle();
       }
 
       final amoledTheme = ThemeData.dark().copyWith(

@@ -103,6 +103,7 @@ class SettingsScaffold extends StatelessWidget {
                           list.scrollDirection == Axis.vertical
                       ? CustomScrollView(
                           key: list.key,
+                          cacheExtent: 600,
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           slivers: [header, list.asSliver(context)],
