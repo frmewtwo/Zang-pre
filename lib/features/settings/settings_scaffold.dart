@@ -99,12 +99,13 @@ class SettingsScaffold extends StatelessWidget {
               Builder(
                 builder: (context) {
                   final list = body;
+                  const cacheExtent = ScrollCacheExtent.pixels(600);
                   final scrollView =
                       list is SettingsSearchList &&
                           list.scrollDirection == Axis.vertical
                       ? CustomScrollView(
                           key: list.key,
-                          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                          scrollCacheExtent: cacheExtent,
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           slivers: [header, list.asSliver(context)],
