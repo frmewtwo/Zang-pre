@@ -3877,6 +3877,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sectionPlayer => 'Player';
 
   @override
+  String get sectionPlayerAppearance => 'Aparência do reprodutor';
+
+  @override
   String get sectionGestures => 'Gestos';
 
   @override

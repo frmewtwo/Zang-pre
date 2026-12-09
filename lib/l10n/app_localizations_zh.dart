@@ -3749,6 +3749,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sectionPlayer => '玩家';
 
   @override
+  String get sectionPlayerAppearance => '播放器外观';
+
+  @override
   String get sectionGestures => '手势';
 
   @override
@@ -9298,6 +9301,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get sectionPlayer => '玩家';
+
+  @override
+  String get sectionPlayerAppearance => '播放器外觀';
 
   @override
   String get sectionGestures => '手勢';

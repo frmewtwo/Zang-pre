@@ -7000,6 +7000,12 @@ abstract class AppLocalizations {
   /// **'Player'**
   String get sectionPlayer;
 
+  /// No description provided for @sectionPlayerAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Player Appearance'**
+  String get sectionPlayerAppearance;
+
   /// No description provided for @sectionGestures.
   ///
   /// In en, this message translates to:

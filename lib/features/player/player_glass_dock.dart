@@ -507,21 +507,23 @@ class _GlassSurface extends StatelessWidget {
   final Widget child;
 
   static const _radius = BorderRadius.all(Radius.circular(100));
-  static final _blur = ImageFilter.blur(sigmaX: 9, sigmaY: 9);
+  static final _blur = ImageFilter.blur(
+    sigmaX: 18,
+    sigmaY: 18,
+    tileMode: TileMode.clamp,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final finish = _GlassChrome(
-      live: live,
-      pixel: 1 / MediaQuery.devicePixelRatioOf(context),
-      child: child,
-    );
+    final finish = _GlassChrome(live: live, child: child);
     return ScaleTransition(
       scale: scale,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           borderRadius: _radius,
-          boxShadow: [BoxShadow(color: Color(0x45000000), blurRadius: 4, offset: Offset(0, 1))],
+          boxShadow: [
+            BoxShadow(color: Color(0x2E000000), blurRadius: 8, offset: Offset(0, 2)),
+          ],
         ),
         child: live
             ? ClipRRect(
@@ -535,50 +537,50 @@ class _GlassSurface extends StatelessWidget {
 }
 
 class _GlassChrome extends SingleChildRenderObjectWidget {
-  const _GlassChrome({required this.live, required this.pixel, required super.child});
+  const _GlassChrome({required this.live, required super.child});
 
   final bool live;
-  final double pixel;
 
   @override
-  _GlassRim createRenderObject(BuildContext context) => _GlassRim(live, pixel);
+  _GlassRim createRenderObject(BuildContext context) => _GlassRim(live);
 
   @override
   void updateRenderObject(BuildContext context, _GlassRim renderObject) {
-    renderObject.updateFinish(live, pixel);
+    renderObject.live = live;
   }
 }
 
 /// Caches geometry and paints at layout time. Moving and fading a pill reuses
 /// its shaders and its rounded rects.
 class _GlassRim extends RenderProxyBox {
-  _GlassRim(this._live, this._pixel);
+  _GlassRim(this._live);
+
+  static const _strokeWidth = 1.2;
 
   static const _liveTint = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x88121215), Color(0xA40A0A0D)],
+    colors: [Color(0x381A1A20), Color(0x4A101014)],
   );
   static const _liteTint = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xB517171B), Color(0xCC0C0C0F)],
+    colors: [Color(0x4D24262E), Color(0x6614161C)],
   );
   static const _sheen = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x16FFFFFF), Color(0x00FFFFFF)],
-    stops: [0, .30],
+    colors: [Color(0x24FFFFFF), Color(0x00FFFFFF)],
+    stops: [0, .28],
   );
   static const _bevel = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0x7AFFFFFF), Color(0x1EFFFFFF), Color(0x18FFFFFF), Color(0x52FFFFFF)],
-    stops: [0, .45, .65, 1],
+    colors: [Color(0x8CFFFFFF), Color(0x24FFFFFF), Color(0x1FFFFFFF), Color(0x66FFFFFF)],
+    stops: [0, .40, .65, 1],
   );
 
   bool _live;
-  double _pixel;
   Size? _cachedSize;
   RRect _outline = RRect.zero;
   RRect _inset = RRect.zero;
@@ -587,16 +589,10 @@ class _GlassRim extends RenderProxyBox {
   final _sheenPaint = Paint();
   final _rimPaint = Paint()..style = PaintingStyle.stroke;
 
-  void updateFinish(bool live, double pixel) {
-    if (_live != live) {
-      _live = live;
-      markNeedsPaint();
-    }
-    if (_pixel != pixel) {
-      _pixel = pixel;
-      _cachedSize = null;
-      markNeedsLayout();
-    }
+  set live(bool value) {
+    if (_live == value) return;
+    _live = value;
+    markNeedsPaint();
   }
 
   @override
@@ -606,14 +602,14 @@ class _GlassRim extends RenderProxyBox {
     _cachedSize = size;
     if (size.isEmpty) return;
     final bounds = Offset.zero & size;
-    final bevel = bounds.deflate(_pixel / 2);
+    final bevel = bounds.deflate(_strokeWidth / 2);
     _outline = RRect.fromRectAndRadius(bounds, Radius.circular(bounds.height / 2));
     _inset = RRect.fromRectAndRadius(bevel, Radius.circular(bevel.height / 2));
     _livePaint.shader = _liveTint.createShader(bounds);
     _litePaint.shader = _liteTint.createShader(bounds);
     _sheenPaint.shader = _sheen.createShader(bounds);
     _rimPaint
-      ..strokeWidth = _pixel
+      ..strokeWidth = _strokeWidth
       ..shader = _bevel.createShader(bevel);
   }
 

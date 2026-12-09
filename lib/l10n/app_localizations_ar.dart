@@ -3881,6 +3881,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionPlayer => 'المشغّل';
 
   @override
+  String get sectionPlayerAppearance => 'مظهر المشغّل';
+
+  @override
   String get sectionGestures => 'الإيماءات';
 
   @override

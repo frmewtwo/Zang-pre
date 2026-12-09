@@ -3868,6 +3868,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sectionPlayer => 'Spieler';
 
   @override
+  String get sectionPlayerAppearance => 'Erscheinungsbild des Players';
+
+  @override
   String get sectionGestures => 'Gesten';
 
   @override

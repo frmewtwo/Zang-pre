@@ -1198,53 +1198,6 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                     if (mounted) setState(() {});
                   },
                 ),
-              // Portrait-only concept — the TV player has no "watch page" for
-              // it to sit behind. Both engines (mpv and native) read this.
-              if (!sl<AppMode>().isTv)
-                _toggleRow(
-                  icon: Icons.gradient_outlined,
-                  title: context.l10n.ambientPlayer,
-                  subtitle: context.l10n.ambientPlayerDescription,
-                  value: _prefs.ambientPlayer,
-                  onChanged: (v) async {
-                    await _prefs.setAmbientPlayer(v);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              if (!sl<AppMode>().isTv) ...[
-                PlayerUiStylePicker(
-                  title: context.l10n.playerUiStyle,
-                  currentStyle: _prefs.playerUiStyle,
-                  classicLabel: context.l10n.playerUiClassic,
-                  glassLabel: context.l10n.playerUiGlassDock,
-                  onChanged: (value) async {
-                    await _prefs.setPlayerUiStyle(value);
-                    if (mounted) setState(() {});
-                  },
-                ),
-                _playerAppearancePicker(
-                  title: context.l10n.playerGlassBlur,
-                  help: context.l10n.playerGlassBlurHelp,
-                  value: _prefs.playerGlassBlur,
-                  options: {
-                    PlaybackPrefs.playerGlassOff: context.l10n.off,
-                    PlaybackPrefs.playerGlassAuto: context.l10n.auto,
-                    PlaybackPrefs.playerGlassLive: context.l10n.playerGlassLive,
-                  },
-                  save: _prefs.setPlayerGlassBlur,
-                ),
-              ],
-              if (!sl<AppMode>().isTv)
-                SeekbarStylePicker(
-                  title: context.l10n.seekbarStyle,
-                  currentStyle: _prefs.seekbarStyle,
-                  wavyLabel: context.l10n.seekbarStyleWavy,
-                  normalLabel: context.l10n.seekbarStyleNormal,
-                  onChanged: (value) async {
-                    await _prefs.setSeekbarStyle(value);
-                    if (mounted) setState(() {});
-                  },
-                ),
               if (sl<AppMode>().isTv && !isAppleTv)
                 _toggleRow(
                   icon: Icons.tv_outlined,
@@ -1312,6 +1265,59 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
               ),
             ],
           ),
+
+          if (!sl<AppMode>().isTv) ...[
+            SettingsSearchTarget.reveal(
+              context,
+              context.l10n.sectionPlayerAppearance,
+              (_) => SettingsSectionLabel(context.l10n.sectionPlayerAppearance),
+            ),
+            SettingsCard(
+              children: [
+                PlayerUiStylePicker(
+                  title: context.l10n.playerUiStyle,
+                  currentStyle: _prefs.playerUiStyle,
+                  classicLabel: context.l10n.playerUiClassic,
+                  glassLabel: context.l10n.playerUiGlassDock,
+                  onChanged: (value) async {
+                    await _prefs.setPlayerUiStyle(value);
+                    if (mounted) setState(() {});
+                  },
+                ),
+                _playerAppearancePicker(
+                  title: context.l10n.playerGlassBlur,
+                  help: context.l10n.playerGlassBlurHelp,
+                  value: _prefs.playerGlassBlur,
+                  options: {
+                    PlaybackPrefs.playerGlassOff: context.l10n.off,
+                    PlaybackPrefs.playerGlassAuto: context.l10n.auto,
+                    PlaybackPrefs.playerGlassLive: context.l10n.playerGlassLive,
+                  },
+                  save: _prefs.setPlayerGlassBlur,
+                ),
+                SeekbarStylePicker(
+                  title: context.l10n.seekbarStyle,
+                  currentStyle: _prefs.seekbarStyle,
+                  wavyLabel: context.l10n.seekbarStyleWavy,
+                  normalLabel: context.l10n.seekbarStyleNormal,
+                  onChanged: (value) async {
+                    await _prefs.setSeekbarStyle(value);
+                    if (mounted) setState(() {});
+                  },
+                ),
+                _toggleRow(
+                  icon: Icons.gradient_outlined,
+                  title: context.l10n.ambientPlayer,
+                  subtitle: context.l10n.ambientPlayerDescription,
+                  value: _prefs.ambientPlayer,
+                  onChanged: (v) async {
+                    await _prefs.setAmbientPlayer(v);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ],
+            ),
+          ],
 
           // ── Gestures (touch-only — hidden on TV) ────────────────────────
           if (!sl<AppMode>().isTv) ...[

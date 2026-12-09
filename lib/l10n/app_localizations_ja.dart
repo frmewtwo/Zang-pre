@@ -3772,6 +3772,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sectionPlayer => 'プレーヤー';
 
   @override
+  String get sectionPlayerAppearance => 'プレーヤーの外観';
+
+  @override
   String get sectionGestures => 'ジェスチャー';
 
   @override

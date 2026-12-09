@@ -3858,6 +3858,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get sectionPlayer => 'Pemutar';
 
   @override
+  String get sectionPlayerAppearance => 'Tampilan pemutar';
+
+  @override
   String get sectionGestures => 'Gesture';
 
   @override

@@ -24,7 +24,8 @@ internal class GlassVideoBackdrop(
     private var bitmap: Bitmap? = null
     private var frozen = false
     private val staleHosts = mutableListOf<GlassHostLayout>()
-    private val effect by lazy { RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP) }
+    private var effect: RenderEffect? = null
+    private var effectRadius = 0f
     private var lastCapture = -250L
     private val layers = mutableMapOf<GlassHostLayout, Layer>()
     private val videoLocation = IntArray(2)
@@ -82,6 +83,12 @@ internal class GlassVideoBackdrop(
         if (runCatching { view.getBitmap(buffer) }.getOrNull() == null) {
             stop()
             return
+        }
+        val radius = 18f * view.resources.displayMetrics.density
+        if (effectRadius != radius || effect == null) {
+            effectRadius = radius
+            effect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+            for (layer in layers.values) layer.setRenderEffect(effect)
         }
         view.getLocationOnScreen(videoLocation)
         staleHosts.clear()

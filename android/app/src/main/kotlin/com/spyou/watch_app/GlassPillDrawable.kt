@@ -1,5 +1,6 @@
 package com.spyou.watch_app
 
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
@@ -17,7 +18,7 @@ internal class GlassPillDrawable : Drawable() {
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1f
+        strokeWidth = 1.2f * Resources.getSystem().displayMetrics.density
     }
     private var liteTint: Shader? = null
     private var liveTint: Shader? = null
@@ -32,18 +33,19 @@ internal class GlassPillDrawable : Drawable() {
     override fun onBoundsChange(bounds: Rect) {
         shape.set(bounds)
         bevel.set(shape)
-        bevel.inset(.5f, .5f)
+        val halfStroke = rim.strokeWidth / 2f
+        bevel.inset(halfStroke, halfStroke)
         if (shape.isEmpty || bevel.isEmpty) return
         fun vertical(top: Int, bottom: Int, end: Float = shape.bottom) =
             LinearGradient(0f, shape.top, 0f, end, top, bottom, Shader.TileMode.CLAMP)
-        liveTint = vertical(0x88121215.toInt(), 0xA40A0A0D.toInt())
-        liteTint = vertical(0xB517171B.toInt(), 0xCC0C0C0F.toInt())
+        liveTint = vertical(0x381A1A20, 0x4A101014)
+        liteTint = vertical(0x4D24262E, 0x6614161C)
         tint.shader = if (live) liveTint else liteTint
-        sheen.shader = vertical(0x16FFFFFF, 0x00FFFFFF, shape.top + shape.height() * .30f)
+        sheen.shader = vertical(0x24FFFFFF, 0x00FFFFFF, shape.top + shape.height() * .28f)
         rim.shader = LinearGradient(
             bevel.left, bevel.top, bevel.right, bevel.bottom,
-            intArrayOf(0x7AFFFFFF, 0x1EFFFFFF, 0x18FFFFFF, 0x52FFFFFF),
-            floatArrayOf(0f, .45f, .65f, 1f), Shader.TileMode.CLAMP,
+            intArrayOf(0x8CFFFFFF.toInt(), 0x24FFFFFF, 0x1FFFFFFF, 0x66FFFFFF),
+            floatArrayOf(0f, .40f, .65f, 1f), Shader.TileMode.CLAMP,
         )
     }
 

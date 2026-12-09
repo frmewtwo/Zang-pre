@@ -3853,6 +3853,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sectionPlayer => 'Oynatıcı';
 
   @override
+  String get sectionPlayerAppearance => 'Oynatıcı görünümü';
+
+  @override
   String get sectionGestures => 'Hareketler';
 
   @override

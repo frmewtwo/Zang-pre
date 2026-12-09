@@ -245,6 +245,11 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.sectionPlayerAppearance,
+    keywords: 'player look visual controls',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.playerUiStyle,
     keywords: 'classic nuvio larp glass dock player UI',
   ),

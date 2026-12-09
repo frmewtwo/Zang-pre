@@ -3866,6 +3866,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sectionPlayer => 'Jugador';
 
   @override
+  String get sectionPlayerAppearance => 'Apariencia del reproductor';
+
+  @override
   String get sectionGestures => 'Gestos';
 
   @override

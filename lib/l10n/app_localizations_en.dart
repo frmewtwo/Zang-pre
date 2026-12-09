@@ -3840,6 +3840,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionPlayer => 'Player';
 
   @override
+  String get sectionPlayerAppearance => 'Player Appearance';
+
+  @override
   String get sectionGestures => 'Gestures';
 
   @override
