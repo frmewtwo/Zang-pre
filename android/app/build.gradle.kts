@@ -179,6 +179,7 @@ android {
                 signingConfigs.getByName("debug")
         }
         release {
+            if (isNightly) applicationIdSuffix = ".nightly"
             signingConfig = if (hasReleaseKeystore)
                 signingConfigs.getByName("release")
             else
