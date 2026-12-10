@@ -155,8 +155,9 @@ class _SymbolPathParser {
   double _number() {
     _skipSeparators();
     final match = _numberPattern.matchAsPrefix(source, _index);
-    if (match == null)
+    if (match == null) {
       throw FormatException('Expected SVG number', source, _index);
+    }
     _index = match.end;
     return double.parse(match.group(0)!);
   }
@@ -189,8 +190,9 @@ class _SymbolPathParser {
         command = next;
         _index++;
       }
-      if (command == null)
+      if (command == null) {
         throw FormatException('Expected SVG command', source, _index);
+      }
       final upper = command.toUpperCase();
       final relative = command != upper;
       final origin = relative ? current : Offset.zero;
