@@ -202,8 +202,32 @@ void main() {
   testWidgets('mobile groups expose their destination rows', (tester) async {
     await _pumpSettings(tester);
 
-    // The grouped hub exposes destinations directly.
-    for (final section in const [
+    // The grouped hub exposes destinations in section order.
+    const sections = [
+      'Account & connectivity',
+      'Content & media',
+      'Personalisation',
+      'Reading',
+      'Playback & player',
+      'General',
+    ];
+    var previousTop = -1.0;
+    for (final section in sections) {
+      final finder = find.text(section);
+      expect(finder, findsOneWidget, reason: 'category: $section');
+      final top = tester.getTopLeft(finder).dy;
+      expect(top, greaterThan(previousTop), reason: 'order: $section');
+      previousTop = top;
+    }
+    expect(
+      tester.getTopLeft(find.text('Player appearance')).dy,
+      greaterThan(tester.getTopLeft(find.text('Personalisation')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Player appearance')).dy,
+      lessThan(tester.getTopLeft(find.text('Reading')).dy),
+    );
+    for (final destination in const [
       'Connected services',
       'Sources',
       'Playback',
@@ -212,7 +236,11 @@ void main() {
       'Privacy & advanced',
       'About',
     ]) {
-      expect(find.text(section), findsOneWidget, reason: 'category: $section');
+      expect(
+        find.text(destination),
+        findsOneWidget,
+        reason: 'destination: $destination',
+      );
     }
     // Profile and login are two separate rows.
     expect(find.text('Home'), findsOneWidget);

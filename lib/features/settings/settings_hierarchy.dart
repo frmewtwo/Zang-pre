@@ -58,18 +58,18 @@ enum SettingsGroup {
     SettingsPageId.history,
     SettingsPageId.downloads,
   ]),
+  personalisation([
+    SettingsPageId.appearance,
+    SettingsPageId.playerAppearance,
+    SettingsPageId.interface,
+    SettingsPageId.posters,
+  ]),
+  reading([SettingsPageId.manga, SettingsPageId.novel]),
   playback([
     SettingsPageId.playback,
-    SettingsPageId.playerAppearance,
     SettingsPageId.playerGestures,
     SettingsPageId.subtitles,
     SettingsPageId.playerEngine,
-  ]),
-  reading([SettingsPageId.manga, SettingsPageId.novel]),
-  personalisation([
-    SettingsPageId.appearance,
-    SettingsPageId.interface,
-    SettingsPageId.posters,
   ]),
   general([
     SettingsPageId.notifications,

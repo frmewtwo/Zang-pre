@@ -156,7 +156,6 @@ class _RootShellState extends State<RootShell>
   /// Double-back-to-exit: timestamp of the last root Back press. A second Back
   /// within 2s exits the app; the first just shows the "press back again" toast.
   DateTime? _lastBackPress;
-  DateTime? _lastProfileTap;
   final GlobalKey _profileDockKey = GlobalKey();
   bool _deferTabsForPicker = false;
   late final _homePage = HomeScreen(activeDockTab: _selectedTab);
@@ -301,24 +300,15 @@ class _RootShellState extends State<RootShell>
 
   void _onTabSelected(DockTab tab, [BuildContext? originContext]) {
     if (tab == DockTab.profile) {
-      final now = DateTime.now();
-      final lastTap = _lastProfileTap;
-      _lastProfileTap = now;
-      if (lastTap != null &&
-          now.difference(lastTap) < const Duration(milliseconds: 350)) {
-        _lastProfileTap = null;
-        final tapContext = originContext ?? _profileDockKey.currentContext;
-        final originRect = tapContext != null && tapContext.mounted
-            ? settingsNavigatorOriginRect(tapContext)
-            : null;
-        pushSettingsRoute<void>(
-          context,
-          SettingsScreen.route(showBackButton: true, originRect: originRect),
-        );
-        return;
-      }
-    } else {
-      _lastProfileTap = null;
+      final tapContext = originContext ?? _profileDockKey.currentContext;
+      final originRect = tapContext != null && tapContext.mounted
+          ? settingsNavigatorOriginRect(tapContext)
+          : null;
+      pushSettingsRoute<void>(
+        context,
+        SettingsScreen.route(showBackButton: true, originRect: originRect),
+      );
+      return;
     }
     if (tab == _tab) return; // Re-tapping the current tab: no transition.
     DockScrollCollapse.reset();

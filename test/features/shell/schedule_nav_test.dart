@@ -36,7 +36,7 @@ import 'package:watch_app/core/playback/search_source_prefs.dart';
 import 'package:watch_app/core/profiles/profile_shell_scope.dart';
 import 'package:watch_app/core/profiles/viewer_profile.dart';
 import 'package:watch_app/features/profiles/viewer_profiles_screen.dart';
-import 'package:watch_app/features/profiles/viewer_profile_home_screen.dart';
+import 'package:watch_app/features/home/my_list_screen.dart';
 import 'package:watch_app/core/provider/cloudstream_provider.dart';
 import 'package:watch_app/core/provider/provider_manager.dart';
 import 'package:watch_app/core/provider/provider_registry.dart';
@@ -544,45 +544,37 @@ void main() {
     expect(dockLabel('Sources'), findsOneWidget);
   });
 
-  testWidgets('the phone Profile tab opens the viewer overview', (
-    tester,
-  ) async {
-    sl.registerSingleton<AppMode>(const AppMode(isTv: false));
-    await tester.pumpWidget(wrap(const RootShell()));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'single-tapping the phone Profile tab opens Settings without switching tabs',
+    (tester) async {
+      sl.registerSingleton<AppMode>(const AppMode(isTv: false));
+      await tester.pumpWidget(wrap(const RootShell()));
+      await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(dockLabel('Profile'));
-    await tester.pumpAndSettle();
+      await tester.tap(dockLabel('My List'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MyListScreen), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsNothing);
 
-    expect(find.byType(ViewerProfileHomeScreen), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
-    expect(find.text('About'), findsNothing);
-  });
+      await tester.tap(dockLabel('Profile'));
+      await tester.pump(const Duration(milliseconds: 500));
 
-  testWidgets('double-tapping the phone Profile tab opens Settings', (
-    tester,
-  ) async {
-    sl.registerSingleton<AppMode>(const AppMode(isTv: false));
-    await tester.pumpWidget(wrap(const RootShell()));
-    await tester.pump(const Duration(milliseconds: 250));
+      final settings = tester.element(
+        find.byType(SettingsScreen, skipOffstage: false),
+      );
+      expect(ModalRoute.of(settings)?.isCurrent, isTrue);
+      expect(find.text('Profiles'), findsOneWidget);
+      expect(
+        tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+        isTrue,
+      );
 
-    expect(find.byType(SettingsScreen), findsNothing);
-
-    await tester.tap(dockLabel('Profile'));
-    await tester.pump();
-    expect(find.byType(ViewerProfileHomeScreen), findsOneWidget);
-    expect(
-      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
-      isFalse,
-    );
-    await tester.tap(dockLabel('Profile'));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    final settings = tester.element(
-      find.byType(SettingsScreen, skipOffstage: false),
-    );
-    expect(ModalRoute.of(settings)?.isCurrent, isTrue);
-  });
+      await tester.pageBack();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.byType(MyListScreen), findsOneWidget);
+    },
+  );
 
   testWidgets('profile launch gate hides the entire phone shell', (
     tester,
@@ -805,43 +797,43 @@ void main() {
       ),
     );
     await pumpHomeAnimations(tester);
-    final profile = find.byType(ViewerProfileHomeScreen, skipOffstage: false);
-    expect(profile, findsNothing);
+    final myList = find.byType(MyListScreen, skipOffstage: false);
+    expect(myList, findsNothing);
 
     await tester.pumpWidget(
       wrap(const ProfileShellScope(deferContent: false, child: RootShell())),
     );
     await pumpHomeAnimations(tester);
-    expect(profile, findsNothing);
+    expect(myList, findsNothing);
 
-    await tester.tap(dockLabel('Profile'));
+    await tester.tap(dockLabel('My List'));
     await pumpHomeAnimations(tester);
-    final profileElement = tester.element(profile);
+    final myListElement = tester.element(myList);
 
     await tester.tap(dockLabel('Home'));
     await pumpHomeAnimations(tester);
-    expect(tester.element(profile), same(profileElement));
+    expect(tester.element(myList), same(myListElement));
   });
 
-  testWidgets('switching tabs reuses the mounted Home and Profile widgets', (
+  testWidgets('switching tabs reuses the mounted Home and My List widgets', (
     tester,
   ) async {
     sl.registerSingleton<AppMode>(const AppMode(isTv: false));
     await tester.pumpWidget(wrap(const RootShell()));
     await pumpHomeAnimations(tester);
     final home = find.byType(HomeScreen, skipOffstage: false);
-    final profile = find.byType(ViewerProfileHomeScreen, skipOffstage: false);
+    final myList = find.byType(MyListScreen, skipOffstage: false);
     final homeWidget = tester.widget(home);
 
-    await tester.tap(dockLabel('Profile'));
+    await tester.tap(dockLabel('My List'));
     await pumpHomeAnimations(tester);
     expect(tester.widget(home), same(homeWidget));
-    final profileWidget = tester.widget(profile);
+    final myListWidget = tester.widget(myList);
 
     await tester.tap(dockLabel('Home'));
     await pumpHomeAnimations(tester);
     expect(tester.widget(home), same(homeWidget));
-    expect(tester.widget(profile), same(profileWidget));
+    expect(tester.widget(myList), same(myListWidget));
   });
 
   testWidgets('Search fits a short screen with the keyboard open', (

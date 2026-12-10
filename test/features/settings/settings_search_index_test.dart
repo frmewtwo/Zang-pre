@@ -56,7 +56,10 @@ void main() {
           (leaf) => leaf.anchor == 'seekbarStyle',
         );
         expect(seekbar.page, SettingsPageId.playerAppearance);
-        expect(seekbar.breadcrumb, contains('Player appearance'));
+        expect(
+          seekbar.breadcrumb,
+          startsWith('Personalisation › Player appearance'),
+        );
         expect(
           leaves
               .where((leaf) => leaf.matches('PiP'))

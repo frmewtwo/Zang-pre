@@ -1,7 +1,6 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:watch_app/core/theme/app_colors.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
 import 'package:watch_app/features/settings/settings_search_bar.dart';
@@ -200,7 +199,7 @@ void main() {
   });
 
   testWidgets(
-    'SettingsSearchBar applies sigma 20 Liquid Glass blur and collapses',
+    'SettingsSearchBar renders Liquid Glass pill and collapses to GlassButton',
     (tester) async {
       final oldAccent = AppColors.accent;
       const customAccent = Color(0xFF38BDF8);
@@ -257,17 +256,8 @@ void main() {
         ),
       );
 
-      final blurFinder = find.byType(BackdropFilter);
-      final backdrop = tester.widget<BackdropFilter>(blurFinder);
-      expect(
-        backdrop.filter,
-        ImageFilter.blur(sigmaX: 20, sigmaY: 20, tileMode: TileMode.clamp),
-      );
-      final clipFinder = find.ancestor(
-        of: find.byType(BackdropFilter),
-        matching: find.byType(ClipRRect),
-      );
-      expect(clipFinder, findsOneWidget);
+      expect(find.byType(GlassContainer), findsOneWidget);
+      expect(tester.getSize(find.byType(GlassContainer)).height, 54);
 
       final icon = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
       expect(icon.color, customAccent);
@@ -284,13 +274,15 @@ void main() {
 
       expect(scroll.collapsed, isTrue);
       expect(compact, findsOneWidget);
+      expect(find.byType(GlassButton), findsOneWidget);
       expect(field, findsNothing);
-      expect(tester.getSize(clipFinder), const Size(54, 54));
+      expect(tester.getSize(compact), const Size(54, 54));
 
       await tester.tap(compact);
       await tester.pumpAndSettle();
       expect(scroll.collapsed, isFalse);
       expect(field, findsOneWidget);
+      expect(find.byType(GlassContainer), findsOneWidget);
     },
   );
 }

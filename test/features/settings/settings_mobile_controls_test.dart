@@ -62,35 +62,43 @@ void main() {
     });
   }
 
-  testWidgets('a precision step updates the control and commits exactly once', (
-    tester,
-  ) async {
-    final changes = <double>[];
-    final commits = <double>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SettingsScaffold(
-          title: 'Settings',
-          body: SettingsSearchList(
-            children: [
-              SettingsSlider(
-                title: 'Buffer length',
-                value: 15,
-                min: 5,
-                max: 30,
-                divisions: 5,
-                step: 5,
-                format: (seconds) => '${seconds.toInt()} s',
-                onChanged: changes.add,
-                onChangeEnd: commits.add,
-              ),
-            ],
+  testWidgets(
+    'compact slider renders single-line title, readout, and commits on drag',
+    (tester) async {
+      final changes = <double>[];
+      final commits = <double>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScaffold(
+            title: 'Settings',
+            body: SettingsSearchList(
+              children: [
+                SettingsSlider(
+                  title: 'Buffer length',
+                  value: 15,
+                  min: 5,
+                  max: 30,
+                  divisions: 5,
+                  step: 5,
+                  format: (seconds) => '${seconds.toInt()} s',
+                  onChanged: changes.add,
+                  onChangeEnd: commits.add,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.byIcon(Icons.add_rounded));
-    expect(changes, [20]);
-    expect(commits, [20]);
-  });
+      );
+      expect(find.byIcon(Icons.add_rounded), findsNothing);
+      expect(find.byIcon(Icons.remove_rounded), findsNothing);
+      expect(tester.widget<Text>(find.text('Buffer length')).maxLines, 1);
+      expect(find.text('15 s'), findsOneWidget);
+
+      await tester.drag(find.byType(Slider), const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(changes, isNotEmpty);
+      expect(commits, hasLength(1));
+      expect(commits.single, greaterThan(15));
+    },
+  );
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_text.dart';
 import '../../core/ui/settings_widgets.dart';
-import '../../l10n/l10n.dart';
 
 /// Applies the mobile control colors together so related enable, focus, and
 /// selected states share a palette across Settings screens and modal sheets.
@@ -27,9 +26,9 @@ class SettingsControls extends StatelessWidget {
           inactiveTrackColor: scheme.onSurface.withValues(alpha: 0.14),
           thumbColor: accent,
           overlayColor: accent.withValues(alpha: 0.16),
-          trackHeight: 5,
+          trackHeight: 4.5,
           trackShape: const RoundedRectSliderTrackShape(),
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.5),
         ),
         switchTheme: theme.switchTheme.copyWith(
           trackColor: WidgetStateProperty.resolveWith((states) {
@@ -142,14 +141,8 @@ class SettingsSlider extends StatelessWidget {
     final secondary = SettingsPresentation.subtitleColor(context);
     final enabled = onChanged != null;
 
-    void adjust(double delta) {
-      final next = (value + delta).clamp(min, max);
-      onChanged?.call(next);
-      onChangeEnd?.call(next);
-    }
-
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 16, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -158,58 +151,25 @@ class SettingsSlider extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppText.headline.copyWith(
                     color: enabled ? scheme.onSurface : secondary,
-                    fontSize: 15.5,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: enabled
-                        ? accent.withValues(alpha: 0.15)
-                        : SettingsPresentation.iconBadgeFill(context),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    format(value),
-                    style: AppText.caption.copyWith(
-                      color: enabled ? accent : secondary,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+              Text(
+                format(value),
+                style: AppText.caption.copyWith(
+                  color: enabled ? accent : secondary,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              if (step case final increment?) ...[
-                IconButton(
-                  tooltip: context.l10n.watchSeeLess,
-                  onPressed: onChanged == null || value <= min
-                      ? null
-                      : () => adjust(-increment),
-                  icon: Icon(
-                    Icons.remove_rounded,
-                    color: SettingsPresentation.iconBadgeForeground(context),
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.l10n.more,
-                  onPressed: onChanged == null || value >= max
-                      ? null
-                      : () => adjust(increment),
-                  icon: Icon(
-                    Icons.add_rounded,
-                    color: SettingsPresentation.iconBadgeForeground(context),
-                  ),
-                ),
-              ],
             ],
           ),
           if (description case final text?) ...[
@@ -224,17 +184,28 @@ class SettingsSlider extends StatelessWidget {
               ),
             ),
           ],
-          Directionality(
-            textDirection: trackDirection ?? Directionality.of(context),
-            child: Slider(
-              value: value,
-              min: min,
-              max: max,
-              divisions: divisions,
-              label: format(value),
-              semanticFormatterCallback: format,
-              onChanged: onChanged,
-              onChangeEnd: onChangeEnd,
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: accent,
+              inactiveTrackColor: scheme.onSurface.withValues(alpha: 0.14),
+              thumbColor: accent,
+              overlayColor: accent.withValues(alpha: 0.16),
+              trackHeight: 4.5,
+              trackShape: const RoundedRectSliderTrackShape(),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.5),
+            ),
+            child: Directionality(
+              textDirection: trackDirection ?? Directionality.of(context),
+              child: Slider(
+                value: value,
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: format(value),
+                semanticFormatterCallback: format,
+                onChanged: onChanged,
+                onChangeEnd: onChangeEnd,
+              ),
             ),
           ),
         ],
