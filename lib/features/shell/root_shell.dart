@@ -1536,7 +1536,6 @@ Future<void> _switchProfile(
 /// the gear used to.
 class _ProfileDockItem extends StatelessWidget {
   const _ProfileDockItem({
-    super.key,
     required this.selected,
     required this.onTap,
     this.labelOpacity = 1,
