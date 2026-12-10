@@ -1596,173 +1596,173 @@ class _HomeViewState extends State<_HomeView> {
                       return false;
                     },
                     child: CustomScrollView(
-                    slivers: [
-                      // ── Hero + floating header (first sliver) ─────────────────
-                      SliverToBoxAdapter(
-                        child: Builder(
-                          builder: (context) {
-                            final heroItems = _sourceCatalogueSelected
-                                ? _sourceCatalogueHeroItems
-                                : state.heroItems;
-                            final hasHero = heroItems.isNotEmpty;
-                            if (hasHero) _prewarmHeroMeta(heroItems);
-                            // No hero (loading / empty / no source): clear any
-                            // wash left over from the last poster.
-                            if (!hasHero || noSourceForMode) {
-                              _clearHeroTintSoon();
-                            }
+                      slivers: [
+                        // ── Hero + floating header (first sliver) ─────────────────
+                        SliverToBoxAdapter(
+                          child: Builder(
+                            builder: (context) {
+                              final heroItems = _sourceCatalogueSelected
+                                  ? _sourceCatalogueHeroItems
+                                  : state.heroItems;
+                              final hasHero = heroItems.isNotEmpty;
+                              if (hasHero) _prewarmHeroMeta(heroItems);
+                              // No hero (loading / empty / no source): clear any
+                              // wash left over from the last poster.
+                              if (!hasHero || noSourceForMode) {
+                                _clearHeroTintSoon();
+                              }
 
-                            return HomeBannerHeader(
-                              bannerStyle: BannerStyle.current,
-                              hasHero: hasHero && !noSourceForMode,
-                              loading:
-                                  showSkeletons &&
-                                  !noSourceForMode &&
-                                  !_sourceCatalogueSelected,
-                              bannerBuilder: (bannerId) {
-                                final activeDockTab = widget.activeDockTab;
-                                if (activeDockTab == null) {
-                                  return _featuredBanner(
-                                    bannerId,
-                                    heroItems,
-                                    widget.isTabActive,
+                              return HomeBannerHeader(
+                                bannerStyle: BannerStyle.current,
+                                hasHero: hasHero && !noSourceForMode,
+                                loading:
+                                    showSkeletons &&
+                                    !noSourceForMode &&
+                                    !_sourceCatalogueSelected,
+                                bannerBuilder: (bannerId) {
+                                  final activeDockTab = widget.activeDockTab;
+                                  if (activeDockTab == null) {
+                                    return _featuredBanner(
+                                      bannerId,
+                                      heroItems,
+                                      widget.isTabActive,
+                                    );
+                                  }
+                                  return ValueListenableBuilder<DockTab>(
+                                    valueListenable: activeDockTab,
+                                    builder: (_, tab, _) => _featuredBanner(
+                                      bannerId,
+                                      heroItems,
+                                      tab == DockTab.home,
+                                    ),
                                   );
-                                }
-                                return ValueListenableBuilder<DockTab>(
-                                  valueListenable: activeDockTab,
-                                  builder: (_, tab, _) => _featuredBanner(
-                                    bannerId,
-                                    heroItems,
-                                    tab == DockTab.home,
-                                  ),
-                                );
-                              },
-                              headerBuilder: (edgeBanner) =>
-                                  _buildHeader(edgeBanner: edgeBanner),
-                            );
-                          },
-                        ),
-                      ),
-
-                      // ── Reconnect banner (session lapsed → sync is off) ───────
-                      if (needsReconnect)
-                        SliverToBoxAdapter(child: _reconnectBanner()),
-
-                      // ── The arrangement ─────────────────────────────────────
-                      // state.rows is the merged view of this load: the local
-                      // Continue row, the tracker rows the user enabled, and the
-                      // provider sections, in the saved order (Settings →
-                      // Interface → Appearance → Home rows). ContinueSection renders wherever
-                      // the layout puts it — the same widgets as before, just
-                      // arranged. Before the first merge lands (rows null), the
-                      // ContinueSection keeps its old spot above the skeletons
-                      // so the loading screen is exactly today's.
-                      if (state.rows case final rows?)
-                        if (_sourceCatalogueSelected)
-                          ..._sourceCatalogueHomeSlivers(rows)
-                        else
-                          ...homeRowsSlivers(
-                            rows,
-                            rowBuilder: _homeRowContent,
-                            continueBuilder: () =>
-                                _homeRowSliver(const LocalContinueHomeRow()),
-                          )
-                      else ...[
-                        ContinueSection(
-                          onResume: _resume,
-                          onLongPress: _showContinueInfo,
-                          onSeeAll: _openHistory,
-                          onResumeReading: _resumeReading,
-                          onLongPressReading: _showContinueReadingInfo,
-                          exitingIds: {
-                            ..._exitingWatch.keys,
-                            ..._exitingReading.keys,
-                          },
-                          ghostWatch: _exitingWatch.values.toList(),
-                          ghostReading: _exitingReading.values.toList(),
-                          hiddenIds: _goneContinue,
-                          pendingIds: _pendingContinue.keys.toSet(),
-                          onExited: _commitContinueExit,
-                        ),
-                        if (_sourceCatalogueSelected)
-                          _sourceCatalogueHomeSliver(),
-                      ],
-
-                      // ── Skeletons while the first load runs / empty states ───
-                      // The provider rows themselves are part of state.rows
-                      // above; this branch only owns the loading placeholders
-                      // and the "nothing came back" views.
-                      if (!_sourceCatalogueSelected &&
-                          showSkeletons &&
-                          !noSourceForMode)
-                        ...List.generate(
-                          3,
-                          (_) => const SliverToBoxAdapter(child: RowSkeleton()),
-                        )
-                      else if (!_sourceCatalogueSelected &&
-                          (noSourceForMode || loadedEmpty))
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: HomeLoadedEmptyView(
-                            offline: state.offline,
-                            mode: sl<ContentModeCubit>().state,
-                            // Name whatever ACTUALLY answered: in Z Mode the
-                            // rows come from AniList/MAL/TMDB/Simkl, not the
-                            // active source, so blaming the source was simply
-                            // pointing at the wrong thing. The router hands
-                            // back the right name in either mode.
-                            sourceName: _repo.displayName(_repo.sourceId),
-                            // A metadata catalogue, not an installed source —
-                            // the "switch source at the top" advice does not
-                            // apply to it.
-                            isMetadataProvider:
-                                _repo.sourceId == ZmodeIds.sourceId,
-                            rateLimitedSeconds: state.rateLimitedSeconds,
-                            onRetry: () =>
-                                context.read<HomeCubit>().load(reset: true),
-                            // No-source guide points at the Providers hub (all
-                            // ecosystems); the source-returned-nothing case
-                            // (_SourceUnavailable) keeps its retry.
-                            onInstallSources: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ProvidersHubScreen(),
-                              ),
-                            ),
-                            // Cloudflare-blocked source: solve, then reload after
-                            // the user closes the WebView.
-                            cloudflareUrl: state.cloudflareUrl,
-                            onSolveCloudflare: state.cloudflareUrl == null
-                                ? null
-                                : () async {
-                                    if (_repo.sourceId.startsWith('mg:')) {
-                                      await MangayomiCloudflare.solve(
-                                        state.cloudflareUrl!,
-                                      );
-                                    } else {
-                                      await MihonExtensionService.solveCloudflare(
-                                        state.cloudflareUrl!,
-                                      );
-                                    }
-                                    if (context.mounted) {
-                                      context.read<HomeCubit>().load(
-                                        reset: true,
-                                      );
-                                    }
-                                  },
+                                },
+                                headerBuilder: (edgeBanner) =>
+                                    _buildHeader(edgeBanner: edgeBanner),
+                              );
+                            },
                           ),
                         ),
 
-                      // ── Bottom padding ────────────────────────────────────────
-                      // Clear the floating dock, which overlays content (the
-                      // shell's extendBody reserves it no space of its own).
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: MediaQuery.paddingOf(context).bottom,
+                        // ── Reconnect banner (session lapsed → sync is off) ───────
+                        if (needsReconnect)
+                          SliverToBoxAdapter(child: _reconnectBanner()),
+
+                        // ── The arrangement ─────────────────────────────────────
+                        // state.rows is the merged view of this load: the local
+                        // Continue row, the tracker rows the user enabled, and the
+                        // provider sections, in the saved order (Settings →
+                        // Interface → Appearance → Home rows). ContinueSection renders wherever
+                        // the layout puts it — the same widgets as before, just
+                        // arranged. Before the first merge lands (rows null), the
+                        // ContinueSection keeps its old spot above the skeletons
+                        // so the loading screen is exactly today's.
+                        if (state.rows case final rows?)
+                          if (_sourceCatalogueSelected)
+                            ..._sourceCatalogueHomeSlivers(rows)
+                          else
+                            ...homeRowsSlivers(
+                              rows,
+                              rowBuilder: _homeRowContent,
+                              continueBuilder: () =>
+                                  _homeRowSliver(const LocalContinueHomeRow()),
+                            )
+                        else ...[
+                          ContinueSection(
+                            onResume: _resume,
+                            onLongPress: _showContinueInfo,
+                            onSeeAll: _openHistory,
+                            onResumeReading: _resumeReading,
+                            onLongPressReading: _showContinueReadingInfo,
+                            exitingIds: {
+                              ..._exitingWatch.keys,
+                              ..._exitingReading.keys,
+                            },
+                            ghostWatch: _exitingWatch.values.toList(),
+                            ghostReading: _exitingReading.values.toList(),
+                            hiddenIds: _goneContinue,
+                            pendingIds: _pendingContinue.keys.toSet(),
+                            onExited: _commitContinueExit,
+                          ),
+                          if (_sourceCatalogueSelected)
+                            _sourceCatalogueHomeSliver(),
+                        ],
+
+                        // ── Skeletons while the first load runs / empty states ───
+                        // The provider rows themselves are part of state.rows
+                        // above; this branch only owns the loading placeholders
+                        // and the "nothing came back" views.
+                        if (!_sourceCatalogueSelected &&
+                            showSkeletons &&
+                            !noSourceForMode)
+                          ...List.generate(
+                            3,
+                            (_) => const SliverToBoxAdapter(child: RowSkeleton()),
+                          )
+                        else if (!_sourceCatalogueSelected &&
+                            (noSourceForMode || loadedEmpty))
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: HomeLoadedEmptyView(
+                              offline: state.offline,
+                              mode: sl<ContentModeCubit>().state,
+                              // Name whatever ACTUALLY answered: in Z Mode the
+                              // rows come from AniList/MAL/TMDB/Simkl, not the
+                              // active source, so blaming the source was simply
+                              // pointing at the wrong thing. The router hands
+                              // back the right name in either mode.
+                              sourceName: _repo.displayName(_repo.sourceId),
+                              // A metadata catalogue, not an installed source —
+                              // the "switch source at the top" advice does not
+                              // apply to it.
+                              isMetadataProvider:
+                                  _repo.sourceId == ZmodeIds.sourceId,
+                              rateLimitedSeconds: state.rateLimitedSeconds,
+                              onRetry: () =>
+                                  context.read<HomeCubit>().load(reset: true),
+                              // No-source guide points at the Providers hub (all
+                              // ecosystems); the source-returned-nothing case
+                              // (_SourceUnavailable) keeps its retry.
+                              onInstallSources: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ProvidersHubScreen(),
+                                ),
+                              ),
+                              // Cloudflare-blocked source: solve, then reload after
+                              // the user closes the WebView.
+                              cloudflareUrl: state.cloudflareUrl,
+                              onSolveCloudflare: state.cloudflareUrl == null
+                                  ? null
+                                  : () async {
+                                      if (_repo.sourceId.startsWith('mg:')) {
+                                        await MangayomiCloudflare.solve(
+                                          state.cloudflareUrl!,
+                                        );
+                                      } else {
+                                        await MihonExtensionService.solveCloudflare(
+                                          state.cloudflareUrl!,
+                                        );
+                                      }
+                                      if (context.mounted) {
+                                        context.read<HomeCubit>().load(
+                                          reset: true,
+                                        );
+                                      }
+                                    },
+                            ),
+                          ),
+
+                        // ── Bottom padding ────────────────────────────────────────
+                        // Clear the floating dock, which overlays content (the
+                        // shell's extendBody reserves it no space of its own).
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: MediaQuery.paddingOf(context).bottom,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
+                      ],
+                    ),
+                  );
                 },
               ),
             ),

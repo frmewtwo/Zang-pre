@@ -396,14 +396,11 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                             valueListenable: _scrollOffset,
                             builder: (context, offset, _) =>
                                 FloatingGlassTopScrim(
-                                  scrollProgress: (offset / 48.0).clamp(
-                                    0.0,
-                                    1.0,
-                                  ),
-                                  height: 18,
-                                  featherOnly: true,
-                                  color: AppColors.bg,
-                                ),
+                              scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
+                              height: 18,
+                              featherOnly: true,
+                              color: AppColors.bg,
+                            ),
                           ),
                         ),
                       ],

@@ -64,10 +64,7 @@ FloatingGlassStyle resolveFloatingGlassStyle(
           baseGlass.glassColor,
           (effectiveVisibility * 0.45).clamp(0.0, 0.45),
         )!
-      : Color.alphaBlend(
-          accent.withValues(alpha: 0.06),
-          baseGlass.glassColor,
-        );
+      : Color.alphaBlend(accent.withValues(alpha: 0.06), baseGlass.glassColor);
   return FloatingGlassStyle(
     settings: baseGlass.copyWith(glassColor: tintedColor),
     quality: glassQuality,
@@ -86,22 +83,16 @@ Listenable _glassListenable() {
   ]);
 }
 
-class FloatingGlassActionClusterScope extends InheritedWidget {
-  const FloatingGlassActionClusterScope({
-    super.key,
-    required this.scrollProgress,
-    required super.child,
-  });
+class _GlassClusterScope extends InheritedWidget {
+  const _GlassClusterScope({required this.scrollProgress, required super.child});
 
   final double scrollProgress;
 
-  static FloatingGlassActionClusterScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<
-        FloatingGlassActionClusterScope
-      >();
+  static _GlassClusterScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GlassClusterScope>();
 
   @override
-  bool updateShouldNotify(FloatingGlassActionClusterScope oldWidget) =>
+  bool updateShouldNotify(_GlassClusterScope oldWidget) =>
       scrollProgress != oldWidget.scrollProgress;
 }
 
@@ -275,7 +266,7 @@ class FloatingGlassClusterAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cluster = FloatingGlassActionClusterScope.maybeOf(context);
+    final cluster = _GlassClusterScope.maybeOf(context);
     if (cluster == null) {
       return FloatingGlassCircleButton(
         buttonKey: buttonKey,
@@ -346,7 +337,7 @@ class FloatingGlassActionGroup extends StatelessWidget {
           context,
           scrollProgress: scrollProgress,
         );
-        return FloatingGlassActionClusterScope(
+        return _GlassClusterScope(
           scrollProgress: scrollProgress,
           child: GlassContainer(
             useOwnLayer: true,
