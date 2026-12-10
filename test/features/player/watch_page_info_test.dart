@@ -376,7 +376,7 @@ void main() {
         isNull,
       );
 
-      // Moderate (10..35) uses 500ms EMA.
+      // Moderate (10..35) uses 750ms EMA.
       const moderate = (
         left: Color(0xFF584040),
         right: Color(0xFF404040),

@@ -1,0 +1,72 @@
+name: Landscape Ambient Check
+
+on:
+  push:
+    branches:
+      - "feat/landscape-ambient-v2"
+  workflow_dispatch:
+
+concurrency:
+  group: ambient-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ambient-check:
+    name: Format, Analyze & Ambient Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ZANGETSU_NO_DISCORD: "1"
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run l10n codegen
+        run: flutter gen-l10n
+
+      - name: Check Dart formatting
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            lib/features/player/landscape_ambient_glow.dart \
+            lib/features/player/watch_page_info.dart \
+            lib/features/player/engine/z_player.dart \
+            lib/features/player/engine/spyou_z_player.dart \
+            test/features/player/landscape_ambient_glow_test.dart \
+            test/features/player/watch_page_info_test.dart
+
+      - name: Run Flutter analyzer
+        run: flutter analyze
+
+      - name: Run landscape ambient Flutter tests
+        run: |
+          flutter test \
+            test/features/player/landscape_ambient_glow_test.dart \
+            test/features/player/watch_page_info_test.dart
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Run landscape ambient Android unit tests
+        working-directory: android
+        run: |
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > local.properties
+          ./gradlew :app:testDebugUnitTest \
+            --tests "com.spyou.watch_app.AmbientGlowTest" \
+            --tests "com.spyou.watch_app.PhonePlayerLayoutTest"

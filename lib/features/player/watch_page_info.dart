@@ -204,7 +204,7 @@ typedef AmbientEdgeColors = ({
 const int kLandscapeDeadbandDelta = 10;
 const int kLandscapeSceneCutDelta = 36;
 const double kLandscapeEmaFactor = 0.35;
-const Duration kLandscapeAmbientFadeDuration = Duration(milliseconds: 500);
+const Duration kLandscapeAmbientFadeDuration = Duration(milliseconds: 750);
 const Duration kLandscapeAmbientSceneCutFadeDuration = Duration(
   milliseconds: 480,
 );
@@ -410,7 +410,7 @@ int maxAmbientEdgeDelta(AmbientEdgeColors a, AmbientEdgeColors b) {
   ].reduce((x, y) => x > y ? x : y);
 }
 
-/// Applies deadband (<10 ignored), EMA smoothing (10..35 over 500ms), or fast
+/// Applies deadband (<10 ignored), EMA smoothing (10..35 over 750ms), or fast
 /// scene-cut snap (>=36 over 480ms) relative to [currentTarget].
 ({AmbientEdgeColors colors, Duration duration})? resolveAmbientEdgeTransition(
   AmbientEdgeColors currentTarget,

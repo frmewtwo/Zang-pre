@@ -16,8 +16,8 @@ import kotlin.math.roundToInt
 
 const val LANDSCAPE_AMBIENT_INTERVAL_MS = 300L
 const val LANDSCAPE_AMBIENT_LOW_RAM_INTERVAL_MS = 1_200L
-const val LANDSCAPE_AMBIENT_FADE_MS = 500L
-const val LANDSCAPE_AMBIENT_SCENE_CUT_FADE_MS = 420L
+const val LANDSCAPE_AMBIENT_FADE_MS = 750L
+const val LANDSCAPE_AMBIENT_SCENE_CUT_FADE_MS = 480L
 const val LANDSCAPE_SAMPLE_WIDTH = 16
 const val LANDSCAPE_SAMPLE_HEIGHT = 10
 const val LANDSCAPE_DEADBAND_DELTA = 10
@@ -271,8 +271,8 @@ fun maxAmbientEdgeDelta(a: AmbientEdgeColors, b: AmbientEdgeColors): Int {
 }
 
 /**
- * Applies deadband (<10 ignored), EMA smoothing (10..35 over 500ms), or fast
- * scene-cut snap (>=36 over 420ms) relative to [currentTarget].
+ * Applies deadband (<10 ignored), EMA smoothing (10..35 over 750ms), or fast
+ * scene-cut snap (>=36 over 480ms) relative to [currentTarget].
  */
 fun resolveAmbientEdgeTransition(
     currentTarget: AmbientEdgeColors,
@@ -335,11 +335,11 @@ fun shouldRunLandscapeAmbient(
         resumed
 
 /**
- * Cinema-toned wave-like multi-zone ambient glow for landscape fullscreen.
- * Anchors overlapping soft elliptical radial waves along left-top, left-bottom,
- * right-top, right-bottom, top, and bottom video borders peaking around
- * ~38–44% alpha and feathering organically into `#000000` toward the outer
- * bezel and corners, with zero GPU blur passes.
+ * Cinema-toned multi-zone ambient glow for landscape fullscreen.
+ * Anchors wide, smoothly overlapping soft elliptical radial glows along
+ * left-top, left-bottom, right-top, right-bottom, top, and bottom video
+ * borders, feathering with a soft 6-stop Gaussian falloff into `#000000`
+ * toward the outer bezel and corners, with zero GPU blur passes.
  */
 class LandscapeAmbientDrawable : Drawable() {
     private val bgPaint = Paint().apply { color = Color.BLACK }
@@ -382,12 +382,14 @@ class LandscapeAmbientDrawable : Drawable() {
         0f,
         1f,
         intArrayOf(
-            withAlpha(color, 96),
-            withAlpha(color, 80),
-            withAlpha(color, 26),
+            withAlpha(color, 87),
+            withAlpha(color, 66),
+            withAlpha(color, 43),
+            withAlpha(color, 23),
+            withAlpha(color, 8),
             withAlpha(color, 0),
         ),
-        floatArrayOf(0f, 0.28f, 0.64f, 1f),
+        floatArrayOf(0f, 0.18f, 0.38f, 0.60f, 0.82f, 1f),
         Shader.TileMode.CLAMP,
     )
 
@@ -420,12 +422,12 @@ class LandscapeAmbientDrawable : Drawable() {
 
     private fun updateGeometry() {
         if (bounds.width() <= 0 || bounds.height() <= 0) return
-        placeRadial(leftTopShader, 0.145f, 0.33f, 0.195f, 0.38f)
-        placeRadial(leftBottomShader, 0.145f, 0.67f, 0.195f, 0.38f)
-        placeRadial(rightTopShader, 0.855f, 0.33f, 0.195f, 0.38f)
-        placeRadial(rightBottomShader, 0.855f, 0.67f, 0.195f, 0.38f)
-        placeRadial(topShader, 0.50f, 0.145f, 0.58f, 0.195f)
-        placeRadial(bottomShader, 0.50f, 0.855f, 0.58f, 0.195f)
+        placeRadial(leftTopShader, 0.14f, 0.30f, 0.44f, 0.72f)
+        placeRadial(leftBottomShader, 0.14f, 0.70f, 0.44f, 0.72f)
+        placeRadial(rightTopShader, 0.86f, 0.30f, 0.44f, 0.72f)
+        placeRadial(rightBottomShader, 0.86f, 0.70f, 0.44f, 0.72f)
+        placeRadial(topShader, 0.50f, 0.14f, 0.85f, 0.40f)
+        placeRadial(bottomShader, 0.50f, 0.86f, 0.85f, 0.40f)
     }
 
     override fun onBoundsChange(bounds: Rect) {

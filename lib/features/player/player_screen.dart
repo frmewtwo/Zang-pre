@@ -2224,7 +2224,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playingSub = _c.player.stream.playing.listen((_) => _syncWakelock());
     _c.onUserSeek = _triggerSeekAmbientSample;
     unawaited(
-      _c.videoController.waitUntilFirstFrameRendered.then((_) {
+      _c.player.firstFrame.then((_) {
         if (mounted) _triggerImmediateAmbientSample();
       }),
     );

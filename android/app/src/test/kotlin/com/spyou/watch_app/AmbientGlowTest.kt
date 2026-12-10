@@ -164,8 +164,8 @@ class AmbientGlowTest {
     fun `landscape sampling cadence, 16x10 crop rect, cinema tone, and deadband-scene-cut behave as tuned`() {
         assertEquals(300L, landscapeAmbientIntervalMs(isLowRamDevice = false))
         assertEquals(1_200L, landscapeAmbientIntervalMs(isLowRamDevice = true))
-        assertEquals(500L, LANDSCAPE_AMBIENT_FADE_MS)
-        assertEquals(420L, LANDSCAPE_AMBIENT_SCENE_CUT_FADE_MS)
+        assertEquals(750L, LANDSCAPE_AMBIENT_FADE_MS)
+        assertEquals(480L, LANDSCAPE_AMBIENT_SCENE_CUT_FADE_MS)
         assertEquals(16, LANDSCAPE_SAMPLE_WIDTH)
         assertEquals(10, LANDSCAPE_SAMPLE_HEIGHT)
 
@@ -192,8 +192,8 @@ class AmbientGlowTest {
         assertTrue(((cropped.leftBottom shr 8) and 0xFF) > ((cropped.leftBottom shr 16) and 0xFF))
         assertTrue((cropped.right and 0xFF) > ((cropped.right shr 16) and 0xFF))
 
-        // Deadband (<10) ignored; moderate change (10..35) smoothed via 0.35 EMA over 500ms;
-        // scene cut (>=36) snapped directly over 420ms.
+        // Deadband (<10) ignored; moderate change (10..35) smoothed via 0.35 EMA over 750ms;
+        // scene cut (>=36) snapped directly over 480ms.
         val base = AmbientEdgeColors(
             left = 0xFF404040.toInt(),
             right = 0xFF404040.toInt(),
@@ -205,13 +205,13 @@ class AmbientGlowTest {
 
         val moderate = base.copy(left = 0xFF584040.toInt()) // delta = 24
         val modTransition = resolveAmbientEdgeTransition(base, moderate, ready = true)!!
-        assertEquals(500L, modTransition.durationMs)
+        assertEquals(750L, modTransition.durationMs)
         // 0x40 (64) + (0x58 (88) - 64) * 0.35 = 72
         assertEquals(72, (modTransition.colors.left shr 16) and 0xFF)
 
         val sceneCut = base.copy(left = 0xFFB04040.toInt()) // delta = 112
         val cutTransition = resolveAmbientEdgeTransition(base, sceneCut, ready = true)!!
-        assertEquals(420L, cutTransition.durationMs)
+        assertEquals(480L, cutTransition.durationMs)
         assertEquals(0xFFB04040.toInt(), cutTransition.colors.left)
     }
 }

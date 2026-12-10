@@ -55,11 +55,11 @@ class _EllipticalGradientTransform extends GradientTransform {
   }
 }
 
-/// Cinema-toned wave-like multi-zone ambient glow rendered behind the video in
-/// landscape fullscreen. Anchors six overlapping elliptical radial waves along
-/// left-top, left-bottom, right-top, right-bottom, top, and bottom borders
-/// peaking around ~38–44% alpha and feathering organically into `#000000` with
-/// zero real-time blur passes.
+/// Cinema-toned multi-zone ambient glow rendered behind the video in
+/// landscape fullscreen. Anchors six wide, smoothly overlapping elliptical
+/// radial glows along left-top, left-bottom, right-top, right-bottom, top,
+/// and bottom borders, feathering with a soft 6-stop Gaussian falloff into
+/// `#000000` with zero real-time blur passes.
 class LandscapeAmbientGlow extends StatefulWidget {
   const LandscapeAmbientGlow({
     super.key,
@@ -214,11 +214,13 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
           gradient: RadialGradient(
             center: center,
             radius: 1.0,
-            stops: const [0.0, 0.28, 0.64, 1.0],
+            stops: const [0.0, 0.18, 0.38, 0.60, 0.82, 1.0],
             colors: [
-              color.withValues(alpha: 0.38),
-              color.withValues(alpha: 0.31),
-              color.withValues(alpha: 0.10),
+              color.withValues(alpha: 0.34),
+              color.withValues(alpha: 0.26),
+              color.withValues(alpha: 0.17),
+              color.withValues(alpha: 0.09),
+              color.withValues(alpha: 0.03),
               Colors.transparent,
             ],
             transform: _EllipticalGradientTransform(
@@ -253,44 +255,44 @@ class _LandscapeAmbientGlowState extends State<LandscapeAmbientGlow>
                     _edgeLayer(
                       layerKey: 'landscape-ambient-left-top',
                       color: c.leftTop,
-                      center: const Alignment(-0.71, -0.34),
-                      scaleX: 0.195,
-                      scaleY: 0.38,
+                      center: const Alignment(-0.72, -0.30),
+                      scaleX: 0.44,
+                      scaleY: 0.72,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-left-bottom',
                       color: c.leftBottom,
-                      center: const Alignment(-0.71, 0.34),
-                      scaleX: 0.195,
-                      scaleY: 0.38,
+                      center: const Alignment(-0.72, 0.30),
+                      scaleX: 0.44,
+                      scaleY: 0.72,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-right-top',
                       color: c.rightTop,
-                      center: const Alignment(0.71, -0.34),
-                      scaleX: 0.195,
-                      scaleY: 0.38,
+                      center: const Alignment(0.72, -0.30),
+                      scaleX: 0.44,
+                      scaleY: 0.72,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-right-bottom',
                       color: c.rightBottom,
-                      center: const Alignment(0.71, 0.34),
-                      scaleX: 0.195,
-                      scaleY: 0.38,
+                      center: const Alignment(0.72, 0.30),
+                      scaleX: 0.44,
+                      scaleY: 0.72,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-top',
                       color: c.top,
-                      center: const Alignment(0.0, -0.71),
-                      scaleX: 0.58,
-                      scaleY: 0.195,
+                      center: const Alignment(0.0, -0.72),
+                      scaleX: 0.85,
+                      scaleY: 0.40,
                     ),
                     _edgeLayer(
                       layerKey: 'landscape-ambient-bottom',
                       color: c.bottom,
-                      center: const Alignment(0.0, 0.71),
-                      scaleX: 0.58,
-                      scaleY: 0.195,
+                      center: const Alignment(0.0, 0.72),
+                      scaleX: 0.85,
+                      scaleY: 0.40,
                     ),
                   ],
                 );

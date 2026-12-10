@@ -69,9 +69,9 @@ void main() {
       expect(eval(fit: BoxFit.fill), isFalse);
     });
 
-    test('uses 900ms sampling cadence, 480/500ms crossfade, and #000000 base tokens', () {
+    test('uses 900ms sampling cadence, 480/750ms crossfade, and #000000 base tokens', () {
       expect(kLandscapeAmbientInterval, const Duration(milliseconds: 900));
-      expect(kLandscapeAmbientFadeDuration, const Duration(milliseconds: 500));
+      expect(kLandscapeAmbientFadeDuration, const Duration(milliseconds: 750));
       expect(
         kLandscapeAmbientSceneCutFadeDuration,
         const Duration(milliseconds: 480),
@@ -132,8 +132,12 @@ void main() {
       ]) {
         final box = tester.widget<DecoratedBox>(find.byKey(ValueKey(edgeKey)));
         final gradient = (box.decoration as BoxDecoration).gradient! as RadialGradient;
-        expect(gradient.colors.first.a, closeTo(0.38, 0.02));
-        expect(gradient.colors[1].a, closeTo(0.31, 0.02));
+        expect(gradient.stops, const [0.0, 0.18, 0.38, 0.60, 0.82, 1.0]);
+        expect(gradient.colors.first.a, closeTo(0.34, 0.02));
+        expect(gradient.colors[1].a, closeTo(0.26, 0.02));
+        expect(gradient.colors[2].a, closeTo(0.17, 0.02));
+        expect(gradient.colors[3].a, closeTo(0.09, 0.02));
+        expect(gradient.colors[4].a, closeTo(0.03, 0.02));
         expect(gradient.colors.last, Colors.transparent);
       }
 
