@@ -545,11 +545,16 @@ void main() {
   });
 
   testWidgets(
-    'single-tapping the phone Profile tab opens Settings without switching tabs',
+    'tapping the phone Profile tab opens Settings in-place without push',
     (tester) async {
       sl.registerSingleton<AppMode>(const AppMode(isTv: false));
       await tester.pumpWidget(wrap(const RootShell()));
       await tester.pump(const Duration(milliseconds: 250));
+
+      expect(
+        find.byKey(const ValueKey('shell-universal-search')),
+        findsOneWidget,
+      );
 
       await tester.tap(dockLabel('My List'));
       await tester.pump(const Duration(milliseconds: 300));
@@ -557,22 +562,74 @@ void main() {
       expect(find.byType(SettingsScreen), findsNothing);
 
       await tester.tap(dockLabel('Profile'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
 
-      final settings = tester.element(
-        find.byType(SettingsScreen, skipOffstage: false),
+      final settings = tester.widget<SettingsScreen>(
+        find.byType(SettingsScreen),
       );
-      expect(ModalRoute.of(settings)?.isCurrent, isTrue);
+      expect(settings.showBackButton, isFalse);
       expect(find.text('Profiles'), findsOneWidget);
+      expect(find.byType(GlassTabBar), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shell-universal-search')),
+        findsNothing,
+      );
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
-        isTrue,
+        isFalse,
       );
 
-      await tester.pageBack();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(SettingsScreen), findsNothing);
+      await tester.tap(dockLabel('My List'));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(MyListScreen), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shell-universal-search')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'universal search bar morphs to bottom-left 56x56 on 360dp scroll',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(DockScrollCollapse.reset);
+
+      sl.registerSingleton<AppMode>(const AppMode(isTv: false));
+      await tester.runAsync(() => ZModePrefs.setEnabled(true));
+      await tester.pumpWidget(wrap(const RootShell()));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final searchFinder = find.byKey(const ValueKey('shell-universal-search'));
+      final barFinder = find.byType(GlassTabBar);
+      final menuFinder = find.byType(GlassMenu);
+      expect(searchFinder, findsOneWidget);
+      expect(barFinder, findsOneWidget);
+      expect(menuFinder, findsOneWidget);
+      expect(tester.getSize(searchFinder), const Size(336, 54));
+      expect(
+        tester.getRect(searchFinder).bottom,
+        lessThan(tester.getRect(barFinder).top),
+      );
+
+      dockCollapsedByScroll.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final searchRect = tester.getRect(searchFinder);
+      final barRect = tester.getRect(barFinder);
+      final menuRect = tester.getRect(menuFinder);
+      expect(searchRect.size, const Size(56, 56));
+      expect(menuRect.size, const Size(56, 56));
+      expect(searchRect.right, lessThanOrEqualTo(barRect.left + 0.1));
+      expect(barRect.right, lessThanOrEqualTo(menuRect.left + 0.1));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(searchFinder);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SearchScreen), findsOneWidget);
     },
   );
 
