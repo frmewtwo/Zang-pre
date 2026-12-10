@@ -248,6 +248,21 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.sectionPlayerAppearance,
+    keywords: 'player look visual controls',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => l.playerUiStyle,
+    keywords: 'classic nuvio larp glass dock player UI',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => l.playerGlassBlur,
+    keywords: 'glass blur lite auto live',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.seekbarStyle,
     keywords: 'wavy normal seek bar progress',
   ),
@@ -439,6 +454,7 @@ final settingsLeaves = <SettingsLeaf>[
   ),
 
   SettingsLeaf(LeafParent.reader, (l) => l.showPageNumber),
+  SettingsLeaf(LeafParent.reader, (l) => l.paperPageTurn),
   SettingsLeaf(LeafParent.reader, (l) => l.mangaTranslationSettings),
   SettingsLeaf(LeafParent.reader, (l) => l.mangaTranslationAppearance),
 
@@ -784,6 +800,8 @@ List<_MobileLeafGroup> _mobileLeafGroups(AppLocalizations l) => [
     l.display,
     null,
     [
+      ('playerUiStyle', l.playerUiStyle, 'classic nuvio larp glass dock'),
+      ('playerGlassBlur', l.playerGlassBlur, 'frosted auto live off'),
       ('seekbarStyle', l.seekbarStyle, 'wavy normal seek bar progress'),
       ('playerControls', l.playerControls, 'buttons reorder hide bar'),
       (

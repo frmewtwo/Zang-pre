@@ -519,6 +519,33 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
 
   /// A boolean row rendered as a [SwitchListTile.adaptive] styled to sit
   /// inside a [SettingsCard] alongside the [SettingsTile] picker rows.
+  Widget _playerAppearancePicker({
+    required String title,
+    String? help,
+    required String value,
+    required Map<String, String> options,
+    required Future<void> Function(String) save,
+  }) => SettingsSearchTarget.reveal(
+    context,
+    title,
+    (_) => ListTile(
+      title: Text(title),
+      subtitle: help == null ? null : Text(help),
+      trailing: DropdownButton<String>(
+        value: value,
+        items: [
+          for (final option in options.entries)
+            DropdownMenuItem(value: option.key, child: Text(option.value)),
+        ],
+        onChanged: (value) async {
+          if (value == null) return;
+          await save(value);
+          if (mounted) setState(() {});
+        },
+      ),
+    ),
+  );
+
   Widget _nextEpisodeCountdownRow() {
     double val = _prefs.nextEpisodeCountdownSeconds.toDouble();
     final slider = StatefulBuilder(
@@ -821,6 +848,8 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
         (
           label: l.display,
           ids: const [
+            'playerUiStyle',
+            'playerGlassBlur',
             'seekbarStyle',
             'playerControls',
             'portraitVideoEdgeToEdge',
@@ -1406,6 +1435,35 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                   await _prefs.setAmbientPlayer(v);
                   if (mounted) setState(() {});
                 },
+              ),
+            ),
+          if (!sl<AppMode>().isTv)
+            SettingsAnchoredRow(
+              id: 'playerUiStyle',
+              child: PlayerUiStylePicker(
+                title: context.l10n.playerUiStyle,
+                currentStyle: _prefs.playerUiStyle,
+                classicLabel: context.l10n.playerUiClassic,
+                glassLabel: context.l10n.playerUiGlassDock,
+                onChanged: (value) async {
+                  await _prefs.setPlayerUiStyle(value);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          if (!sl<AppMode>().isTv)
+            SettingsAnchoredRow(
+              id: 'playerGlassBlur',
+              child: _playerAppearancePicker(
+                title: context.l10n.playerGlassBlur,
+                help: context.l10n.playerGlassBlurHelp,
+                value: _prefs.playerGlassBlur,
+                options: {
+                  PlaybackPrefs.playerGlassOff: context.l10n.off,
+                  PlaybackPrefs.playerGlassAuto: context.l10n.auto,
+                  PlaybackPrefs.playerGlassLive: context.l10n.playerGlassLive,
+                },
+                save: _prefs.setPlayerGlassBlur,
               ),
             ),
           if (!sl<AppMode>().isTv)
