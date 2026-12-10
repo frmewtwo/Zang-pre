@@ -1041,10 +1041,7 @@ class _HomeViewState extends State<_HomeView> {
 
   /// Bell → Notifications screen inside the Liquid Glass cluster. The accent
   /// dot shows while any announcement is unseen and clears itself reactively.
-  Widget _notificationBell(
-    BuildContext context, {
-    double scrollProgress = 0.0,
-  }) {
+  Widget _notificationBell(BuildContext context, {double scrollProgress = 0.0}) {
     void openNotifications() => Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const SubscriptionsScreen()),
     );
@@ -1697,7 +1694,9 @@ class _HomeViewState extends State<_HomeView> {
                             !noSourceForMode)
                           ...List.generate(
                             3,
-                            (_) => const SliverToBoxAdapter(child: RowSkeleton()),
+                            (_) => const SliverToBoxAdapter(
+                              child: RowSkeleton(),
+                            ),
                           )
                         else if (!_sourceCatalogueSelected &&
                             (noSourceForMode || loadedEmpty))
@@ -1723,26 +1722,25 @@ class _HomeViewState extends State<_HomeView> {
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const ProvidersHubScreen(),
-                                ),
-                              ),
+                              onInstallSources: () =>
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const ProvidersHubScreen(),
+                                    ),
+                                  ),
                               // Cloudflare-blocked source: solve, then reload after
                               // the user closes the WebView.
                               cloudflareUrl: state.cloudflareUrl,
                               onSolveCloudflare: state.cloudflareUrl == null
                                   ? null
                                   : () async {
-                                      if (_repo.sourceId.startsWith('mg:')) {
-                                        await MangayomiCloudflare.solve(
-                                          state.cloudflareUrl!,
-                                        );
-                                      } else {
-                                        await MihonExtensionService.solveCloudflare(
-                                          state.cloudflareUrl!,
-                                        );
-                                      }
+                                      final solve =
+                                          _repo.sourceId.startsWith('mg:')
+                                          ? MangayomiCloudflare.solve
+                                          : MihonExtensionService
+                                                .solveCloudflare;
+                                      await solve(state.cloudflareUrl!);
                                       if (context.mounted) {
                                         context.read<HomeCubit>().load(
                                           reset: true,

@@ -84,7 +84,10 @@ Listenable _glassListenable() {
 }
 
 class _GlassClusterScope extends InheritedWidget {
-  const _GlassClusterScope({required this.scrollProgress, required super.child});
+  const _GlassClusterScope({
+    required this.scrollProgress,
+    required super.child,
+  });
 
   final double scrollProgress;
 

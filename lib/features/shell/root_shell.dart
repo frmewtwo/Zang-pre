@@ -489,8 +489,7 @@ class _RootShellState extends State<RootShell>
             builder: (context, _) {
               // Slide the dock away only when a Settings section is open AND the
               // Profile tab is showing — every other tab keeps its dock.
-              final hide =
-                  dockHiddenBySection.value && _tab == DockTab.profile;
+              final hide = dockHiddenBySection.value && _tab == DockTab.profile;
               final modesEnabled =
                   ZModePrefs.enabled &&
                   !(HomeCataloguePrefs.stremioSelected &&
@@ -544,16 +543,8 @@ class _RootShellState extends State<RootShell>
                     // Collapse late and expand early, so the slide below has
                     // its space for the whole of its travel either way.
                     curve: hide
-                        ? const Interval(
-                            0.88,
-                            1,
-                            curve: Curves.easeOutCubic,
-                          )
-                        : const Interval(
-                            0,
-                            0.12,
-                            curve: Curves.easeOutCubic,
-                          ),
+                        ? const Interval(0.88, 1, curve: Curves.easeOutCubic)
+                        : const Interval(0, 0.12, curve: Curves.easeOutCubic),
                     builder: (context, factor, child) {
                       final aligned = Align(
                         alignment: Alignment.topCenter,
@@ -587,15 +578,12 @@ class _RootShellState extends State<RootShell>
                                 glassTint: _navPrefs.glassTint,
                                 glassVisibility: _navPrefs.glassVisibility,
                                 glassQuality: _navPrefs.glassQuality,
-                                glassBlurEnabled:
-                                    _navPrefs.glassBlurEnabled,
+                                glassBlurEnabled: _navPrefs.glassBlurEnabled,
                                 onSelected: _onTabSelected,
                                 modesEnabled: modesEnabled,
                                 onModeSelected: (mode, kind) async {
                                   await ZModePrefs.setStreamKind(kind);
-                                  await sl<ContentModeCubit>().setMode(
-                                    mode,
-                                  );
+                                  await sl<ContentModeCubit>().setMode(mode);
                                   if (mode != ContentMode.anime) {
                                     sl<HomeCubit>().load(reset: true);
                                   }

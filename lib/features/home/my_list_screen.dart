@@ -394,13 +394,15 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                           right: 0,
                           child: ValueListenableBuilder<double>(
                             valueListenable: _scrollOffset,
-                            builder: (context, offset, _) =>
-                                FloatingGlassTopScrim(
-                              scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
-                              height: 18,
-                              featherOnly: true,
-                              color: AppColors.bg,
-                            ),
+                            builder: (context, offset, _) {
+                              final progress = (offset / 48.0).clamp(0.0, 1.0);
+                              return FloatingGlassTopScrim(
+                                scrollProgress: progress,
+                                height: 18,
+                                featherOnly: true,
+                                color: AppColors.bg,
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -1526,10 +1528,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
             child: FractionallySizedBox(
               widthFactor: _stackedCoverScale,
               heightFactor: _stackedCoverScale,
-              child: SeriesStackedCover(
-                covers: entry.memberItems,
-                child: card,
-              ),
+              child: SeriesStackedCover(covers: entry.memberItems, child: card),
             ),
           )
         : card;
