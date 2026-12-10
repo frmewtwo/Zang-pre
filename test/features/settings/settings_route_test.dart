@@ -362,7 +362,7 @@ void main() {
 
         // Reverse collapse: shrinks back into capturedOrigin, rounds corners
         // 0 -> 20, and dissolves backdrop before dragging across lower rows.
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 70));
 

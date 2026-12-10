@@ -5,6 +5,7 @@ import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/animation_prefs.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
 import 'settings_controls.dart';
@@ -17,45 +18,80 @@ bool settingsAnimationsEnabled(BuildContext context) =>
 
 /// The mobile header shares the scroll position of the body, including
 /// reorderable lists. TV callers keep their original scaffold.
-class SettingsScaffold extends StatelessWidget {
+class SettingsScaffold extends StatefulWidget {
   const SettingsScaffold({
     super.key,
     required this.title,
     required this.body,
     this.actions,
+    this.glassActions,
+    this.topOverlay,
     this.showBack = true,
     this.onBack,
     this.backgroundColor,
-    this.bottom,
     this.onScroll,
   });
 
   final String title;
   final Widget body;
   final List<Widget>? actions;
+  final List<Widget>? glassActions;
+  final Widget? topOverlay;
   final bool showBack;
   final VoidCallback? onBack;
   final Color? backgroundColor;
-  final Widget? bottom;
   final NotificationListenerCallback<ScrollNotification>? onScroll;
+
+  @override
+  State<SettingsScaffold> createState() => _SettingsScaffoldState();
+}
+
+class _SettingsScaffoldState extends State<SettingsScaffold> {
+  final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _scrollOffset.dispose();
+    super.dispose();
+  }
+
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
+      final next = notification.metrics.pixels.clamp(0.0, 120.0);
+      if (next != _scrollOffset.value) {
+        _scrollOffset.value = next;
+      }
+    }
+    return widget.onScroll?.call(notification) ?? false;
+  }
+
+  double _trailingReservedWidth() {
+    final glassCount = widget.glassActions?.length ?? 0;
+    if (glassCount > 0) return glassCount * 40.0 + 24.0;
+    final actionCount = widget.actions?.length ?? 0;
+    if (actionCount > 0) return actionCount == 1 ? 84.0 : 148.0;
+    return 0;
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!useMobileSettings) {
       return Scaffold(
-        backgroundColor: backgroundColor,
+        backgroundColor: widget.backgroundColor,
         appBar: settingsAppBar(
-          title,
-          actions: actions,
-          showBack: showBack,
-          onBack: onBack,
+          widget.title,
+          actions: widget.actions,
+          showBack: widget.showBack,
+          onBack: widget.onBack,
         ),
-        body: body,
+        body: widget.body,
       );
     }
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final searchActive = widget.topOverlay != null;
     final headerTheme = theme.copyWith(
       textTheme: theme.textTheme.copyWith(
         headlineMedium: AppText.largeTitle.copyWith(
@@ -72,22 +108,15 @@ class SettingsScaffold extends StatelessWidget {
         ),
       ),
     );
-    final header = Theme(
-      data: headerTheme,
-      child: SliverAppBar.large(
-        automaticallyImplyLeading: showBack && onBack == null,
-        leading: showBack && onBack != null
-            ? BackButton(onPressed: onBack)
-            : null,
-        pinned: true,
-        expandedHeight: 116,
-        scrolledUnderElevation: 0,
-        backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
-        surfaceTintColor: Colors.transparent,
-        actions: actions,
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+    final trailingReserve = _trailingReservedWidth();
+    final header = _SettingsHeaderSliver(
+      scrollOffset: _scrollOffset,
+      searchActive: searchActive,
+      headerTheme: headerTheme,
+      scheme: scheme,
+      title: widget.title,
+      leadingWidth: widget.showBack ? 68 : 16,
+      trailingReserve: trailingReserve,
     );
 
     return SettingsPresentation(
@@ -96,49 +125,195 @@ class SettingsScaffold extends StatelessWidget {
           backgroundColor: scheme.surface,
           body: Stack(
             children: [
-              Builder(
-                builder: (context) {
-                  final list = body;
-                  const cacheExtent = ScrollCacheExtent.pixels(600);
-                  final scrollView =
-                      list is SettingsSearchList &&
-                          list.scrollDirection == Axis.vertical
-                      ? CustomScrollView(
-                          key: list.key,
-                          scrollCacheExtent: cacheExtent,
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          slivers: [header, list.asSliver(context)],
-                        )
-                      : NestedScrollView(
-                          headerSliverBuilder: (_, _) => [header],
-                          body: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 720),
-                              child: body,
+              NotificationListener<ScrollNotification>(
+                onNotification: _handleScroll,
+                child: Builder(
+                  builder: (context) {
+                    final list = widget.body;
+                    const cacheExtent = ScrollCacheExtent.pixels(600);
+                    return list is SettingsSearchList &&
+                            list.scrollDirection == Axis.vertical
+                        ? CustomScrollView(
+                            key: list.key,
+                            scrollCacheExtent: cacheExtent,
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            slivers: [header, list.asSliver(context)],
+                          )
+                        : NestedScrollView(
+                            headerSliverBuilder: (_, _) => [header],
+                            body: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 720,
+                                ),
+                                child: widget.body,
+                              ),
                             ),
-                          ),
-                        );
-                  final listener = onScroll;
-                  return listener == null
-                      ? scrollView
-                      : NotificationListener<ScrollNotification>(
-                          onNotification: listener,
-                          child: scrollView,
-                        );
-                },
-              ),
-              if (bottom != null)
-                PositionedDirectional(
-                  start: 16,
-                  end: 16,
-                  bottom: 0,
-                  child: bottom!,
+                          );
+                  },
                 ),
+              ),
+              Positioned(
+                top: topInset + kToolbarHeight,
+                left: 0,
+                right: 0,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _scrollOffset,
+                  builder: (_, offset, _) => FloatingGlassTopScrim(
+                    scrollProgress: searchActive
+                        ? 1.0
+                        : (offset / 48.0).clamp(0.0, 1.0),
+                    height: 22,
+                    featherOnly: true,
+                    color: scheme.surface,
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                    child:
+                        widget.topOverlay ??
+                        ValueListenableBuilder<double>(
+                          valueListenable: _scrollOffset,
+                          builder: (_, offset, _) {
+                            final progress = (offset / 48.0).clamp(0.0, 1.0);
+                            return _SettingsFloatingControls(
+                              showBack: widget.showBack,
+                              onBack: widget.onBack,
+                              actions: widget.actions,
+                              glassActions: widget.glassActions,
+                              scrollProgress: progress,
+                            );
+                          },
+                        ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsHeaderSliver extends StatelessWidget {
+  const _SettingsHeaderSliver({
+    required this.scrollOffset,
+    required this.searchActive,
+    required this.headerTheme,
+    required this.scheme,
+    required this.title,
+    required this.leadingWidth,
+    required this.trailingReserve,
+  });
+
+  final ValueNotifier<double> scrollOffset;
+  final bool searchActive;
+  final ThemeData headerTheme;
+  final ColorScheme scheme;
+  final String title;
+  final double leadingWidth;
+  final double trailingReserve;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: scrollOffset,
+    builder: (context, offset, _) {
+      final progress = searchActive ? 1.0 : (offset / 48.0).clamp(0.0, 1.0);
+      final bg = progress <= 0.001
+          ? Colors.transparent
+          : scheme.surface.withValues(alpha: 0.94 * progress);
+      if (searchActive) {
+        return SliverAppBar(
+          automaticallyImplyLeading: false,
+          pinned: true,
+          toolbarHeight: kToolbarHeight,
+          scrolledUnderElevation: 0,
+          backgroundColor: bg,
+          surfaceTintColor: Colors.transparent,
+        );
+      }
+      return Theme(
+        data: headerTheme,
+        child: SliverAppBar.large(
+          automaticallyImplyLeading: false,
+          leading: const SizedBox.shrink(),
+          leadingWidth: leadingWidth,
+          actions: trailingReserve > 0
+              ? [SizedBox(width: trailingReserve)]
+              : null,
+          pinned: true,
+          expandedHeight: 116,
+          scrolledUnderElevation: 0,
+          backgroundColor: bg,
+          foregroundColor: scheme.onSurface,
+          surfaceTintColor: Colors.transparent,
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
+    },
+  );
+}
+
+class _SettingsFloatingControls extends StatelessWidget {
+  const _SettingsFloatingControls({
+    required this.showBack,
+    required this.onBack,
+    required this.actions,
+    required this.glassActions,
+    required this.scrollProgress,
+  });
+
+  final bool showBack;
+  final VoidCallback? onBack;
+  final List<Widget>? actions;
+  final List<Widget>? glassActions;
+  final double scrollProgress;
+
+  @override
+  Widget build(BuildContext context) {
+    final backTooltip = MaterialLocalizations.of(context).backButtonTooltip;
+    final hasGlassActions = glassActions != null && glassActions!.isNotEmpty;
+    final hasRawActions = actions != null && actions!.isNotEmpty;
+    if (!showBack && !hasGlassActions && !hasRawActions) {
+      return const SizedBox.shrink();
+    }
+    return FloatingGlassMotion(
+      scrollProgress: scrollProgress,
+      child: Row(
+        children: [
+          if (showBack)
+            FloatingGlassCircleButton(
+              icon: Icons.arrow_back_ios_new_rounded,
+              iconSize: 19,
+              tooltip: backTooltip,
+              scrollProgress: scrollProgress,
+              onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+            ),
+          const Spacer(),
+          if (hasGlassActions)
+            FloatingGlassActionGroup(
+              scrollProgress: scrollProgress,
+              children: glassActions!,
+            )
+          else if (hasRawActions)
+            FloatingGlassPill(
+              height: 48,
+              borderRadius: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              scrollProgress: scrollProgress,
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+            ),
+        ],
       ),
     );
   }

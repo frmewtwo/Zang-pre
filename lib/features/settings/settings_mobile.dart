@@ -65,14 +65,23 @@ extension _MobileSettings on _SettingsScreenState {
     bloc: _settingsCubit,
     listener: (_, state) => _syncShellBackIntercept(state: state),
     builder: (context, state) => ListenableBuilder(
-      listenable: Listenable.merge([_mobileUpdates, _mobileSearchLayout]),
+      listenable: Listenable.merge([
+        _mobileUpdates,
+        _mobileSearchLayout,
+        _searchCtrl,
+      ]),
       builder: (context, _) {
         final entries = _mobileEntries(context);
         final query = state.query;
         final editing = _mobileSearchFocus.hasFocus;
+        final searchActive = _mobileSearching || query.isNotEmpty || editing;
         final l = context.l10n;
+        final accent = SettingsPresentation.accent(
+          context,
+          Theme.of(context).colorScheme.surface,
+        );
         return PopScope(
-          canPop: query.isEmpty && !editing,
+          canPop: !searchActive,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             if (_mobileSearchFocus.hasFocus) {
@@ -84,29 +93,31 @@ extension _MobileSettings on _SettingsScreenState {
           child: SettingsScaffold(
             title: l.settingsTitle,
             showBack: widget.showBackButton,
-            onBack: widget.showBackButton && (editing || query.isNotEmpty)
+            onBack: widget.showBackButton && searchActive
                 ? (editing ? _mobileSearchFocus.unfocus : _clearMobileSearch)
                 : null,
-            bottom: SettingsSearchBar(
-              controller: _searchCtrl,
-              focusNode: _mobileSearchFocus,
-              scroll: _mobileSearchScroll,
-              onChanged: (value) => _settingsCubit.setQuery(value.trim()),
-              onClear: _clearMobileSearch,
-            ),
-            onScroll: (notification) {
-              if (query.isEmpty && !editing) {
-                _mobileSearchScroll.update(notification);
-              }
-              return false;
-            },
+            glassActions: searchActive
+                ? null
+                : [
+                    FloatingGlassClusterAction(
+                      buttonKey: const ValueKey('settings-search-button'),
+                      icon: Icons.search_rounded,
+                      iconSize: 21,
+                      tooltip: l.settingsSearchHint,
+                      iconColor: accent,
+                      onPressed: _openMobileSearch,
+                    ),
+                  ],
+            topOverlay: searchActive
+                ? _buildMobileSearchTopBar(context, l, accent)
+                : null,
             body: SettingsSearchList(
               key: PageStorageKey(
                 query.isEmpty ? 'settings-browse' : 'settings-results',
               ),
               padding: EdgeInsets.only(
                 bottom:
-                    SettingsSearchBar.space +
+                    (widget.showBackButton ? 28.0 : kDockClearance) +
                     MediaQuery.paddingOf(context).bottom,
               ),
               children: query.isEmpty
@@ -119,10 +130,110 @@ extension _MobileSettings on _SettingsScreenState {
     ),
   );
 
+  void _openMobileSearch() {
+    if (_mobileSearching) {
+      _mobileSearchFocus.requestFocus();
+      return;
+    }
+    _mobileSearching = true;
+    _syncShellBackIntercept();
+    _mobileSearchLayout.value++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mobileSearchFocus.requestFocus();
+    });
+  }
+
   void _clearMobileSearch() {
     _searchCtrl.clear();
     _settingsCubit.setQuery('');
     _mobileSearchFocus.unfocus();
+    if (_mobileSearching) {
+      _mobileSearching = false;
+      _syncShellBackIntercept();
+      _mobileSearchLayout.value++;
+    }
+  }
+
+  Widget _buildMobileSearchTopBar(
+    BuildContext context,
+    AppLocalizations l,
+    Color accent,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: FloatingGlassPill(
+            height: 44,
+            borderRadius: 22,
+            scrollProgress: 1,
+            child: Row(
+              children: [
+                const SizedBox(width: 14),
+                Icon(Icons.search_rounded, size: 20, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('settings-search-field'),
+                    controller: _searchCtrl,
+                    focusNode: _mobileSearchFocus,
+                    autofocus: true,
+                    onChanged: (value) => _settingsCubit.setQuery(value.trim()),
+                    onSubmitted: (_) => _mobileSearchFocus.unfocus(),
+                    textInputAction: TextInputAction.search,
+                    cursorColor: accent,
+                    style: AppText.body.copyWith(
+                      fontSize: 15,
+                      color: scheme.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: l.settingsSearchHint,
+                      hintStyle: AppText.body.copyWith(
+                        fontSize: 15,
+                        color: scheme.onSurface.withValues(alpha: 0.68),
+                      ),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                if (_searchCtrl.text.isNotEmpty)
+                  IconButton(
+                    tooltip: l.clear,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 36,
+                      height: 36,
+                    ),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      _settingsCubit.setQuery('');
+                      _mobileSearchFocus.requestFocus();
+                      _mobileSearchLayout.value++;
+                    },
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: scheme.onSurface.withValues(alpha: 0.72),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FloatingGlassCircleButton(
+          buttonKey: const ValueKey('settings-search-close'),
+          icon: Icons.close_rounded,
+          iconSize: 20,
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          scrollProgress: 1,
+          onPressed: _clearMobileSearch,
+        ),
+      ],
+    );
   }
 
   _SettingsEntry? _findMobileEntry(List<_SettingsEntry> entries, String id) =>

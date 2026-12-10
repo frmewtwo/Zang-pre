@@ -81,10 +81,10 @@ import '../../core/ui/team_section.dart';
 import '../auth/account_screen.dart';
 import '../backup/backup_screen.dart';
 import 'discord_settings_screen.dart';
+import '../../core/ui/floating_glass_header.dart';
 import 'settings_hierarchy.dart';
 import 'settings_page_sections.dart';
 import 'settings_scaffold.dart';
-import 'settings_search_bar.dart';
 import 'settings_controls.dart';
 import 'contributors_screen.dart';
 import 'donate_screen.dart';
@@ -149,7 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _mobileSearchFocus = FocusNode();
-  final SettingsSearchScroll _mobileSearchScroll = SettingsSearchScroll();
+  bool _mobileSearching = false;
   final ValueNotifier<int> _mobileRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _mobileSearchLayout = ValueNotifier<int>(0);
   late final Listenable _mobileUpdates = Listenable.merge([
@@ -218,7 +218,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     MetadataProviderPrefs.revision.removeListener(_onProviderChanged);
     _mobileSearchFocus.removeListener(_mobileFocusChanged);
     _mobileSearchFocus.dispose();
-    _mobileSearchScroll.dispose();
     _mobileRevision.dispose();
     _mobileSearchLayout.dispose();
     _searchCtrl.dispose();
@@ -340,10 +339,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         s.openSection != null ||
         s.query.isNotEmpty ||
         nestedCanPop ||
-        (!_isTv && _mobileSearchFocus.hasFocus);
+        (!_isTv && (_mobileSearching || _mobileSearchFocus.hasFocus));
     if (!_isTv) {
       dockHiddenBySection.value =
-          s.openSection != null || _mobileSearchFocus.hasFocus;
+          s.openSection != null ||
+          _mobileSearching ||
+          _mobileSearchFocus.hasFocus;
     }
   }
 

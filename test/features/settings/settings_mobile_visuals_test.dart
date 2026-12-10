@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:watch_app/core/theme/app_colors.dart';
+import 'package:watch_app/core/ui/floating_glass_header.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
-import 'package:watch_app/features/settings/settings_search_bar.dart';
-import 'package:watch_app/l10n/app_localizations.dart';
 
 void main() {
   testWidgets(
@@ -199,90 +198,89 @@ void main() {
   });
 
   testWidgets(
-    'SettingsSearchBar renders Liquid Glass pill and collapses to GlassButton',
+    'FloatingGlassHeaderBar renders 44x44 Liquid Glass buttons and scrim',
     (tester) async {
       final oldAccent = AppColors.accent;
       const customAccent = Color(0xFF38BDF8);
       AppColors.accent = customAccent;
       addTearDown(() => AppColors.accent = oldAccent);
 
-      final controller = TextEditingController();
-      final focusNode = FocusNode();
-      final scroll = SettingsSearchScroll();
-      addTearDown(() {
-        controller.dispose();
-        focusNode.dispose();
-        scroll.dispose();
-      });
+      final scrollProgress = ValueNotifier<double>(0.0);
+      addTearDown(scrollProgress.dispose);
 
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           theme: ThemeData.dark().copyWith(
             scaffoldBackgroundColor: Colors.black,
           ),
           home: Scaffold(
-            body: SettingsPresentation(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  scroll.update(notification);
-                  return false;
-                },
-                child: Stack(
-                  children: [
-                    ListView.builder(
-                      itemCount: 30,
-                      itemBuilder: (context, index) =>
-                          ListTile(title: Text('Row $index')),
+            body: ValueListenableBuilder<double>(
+              valueListenable: scrollProgress,
+              builder: (context, progress, _) => Stack(
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: FloatingGlassTopScrim(scrollProgress: progress),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: FloatingGlassHeaderBar(
+                      title: 'Settings',
+                      showBack: true,
+                      scrollProgress: progress,
+                      onBack: () {},
+                      actions: [
+                        FloatingGlassClusterAction(
+                          buttonKey: const ValueKey('test-glass-search'),
+                          icon: Icons.search_rounded,
+                          iconColor: customAccent,
+                          tooltip: 'Search',
+                          onPressed: () {},
+                        ),
+                      ],
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: SettingsSearchBar(
-                        controller: controller,
-                        focusNode: focusNode,
-                        scroll: scroll,
-                        onChanged: (_) {},
-                        onClear: controller.clear,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       );
 
-      expect(find.byType(GlassContainer), findsOneWidget);
-      expect(tester.getSize(find.byType(GlassContainer)).height, 54);
-
-      final icon = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
-      expect(icon.color, customAccent);
-      final field = find.byKey(const ValueKey('settings-search-field'));
-      final compact = find.byKey(const ValueKey('settings-search-expand'));
-      expect(field, findsOneWidget);
-
-      await tester.timedDrag(
-        find.byType(Scrollable).first,
-        const Offset(0, -420),
-        const Duration(milliseconds: 450),
+      expect(find.byType(GlassContainer), findsNWidgets(2));
+      expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+      final searchIcon = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
+      expect(searchIcon.color, customAccent);
+      expect(
+        tester.getSize(
+          find.ancestor(
+            of: find.byIcon(Icons.arrow_back_ios_new_rounded),
+            matching: find.byType(GlassContainer),
+          ),
+        ),
+        const Size(44, 44),
       );
-      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const ValueKey('test-glass-search'))),
+        const Size(40, 42),
+      );
 
-      expect(scroll.collapsed, isTrue);
-      expect(compact, findsOneWidget);
-      expect(find.byType(GlassButton), findsOneWidget);
-      expect(field, findsNothing);
-      expect(tester.getSize(compact), const Size(54, 54));
+      final scrimFinder = find.byType(FloatingGlassTopScrim);
+      expect(
+        find.descendant(of: scrimFinder, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
 
-      await tester.tap(compact);
+      scrollProgress.value = 1.0;
       await tester.pumpAndSettle();
-      expect(scroll.collapsed, isFalse);
-      expect(field, findsOneWidget);
-      expect(find.byType(GlassContainer), findsOneWidget);
+      expect(
+        find.descendant(of: scrimFinder, matching: find.byType(DecoratedBox)),
+        findsOneWidget,
+      );
     },
   );
 }

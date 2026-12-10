@@ -265,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
     expect(find.text('Settings'), findsWidgets);
     expect(find.text('Settings.'), findsNothing);
 
@@ -497,7 +497,12 @@ void main() {
     final prefs = GetIt.instance<PlaybackPrefs>();
     final original = prefs.autoSkipEd;
 
-    await tester.enterText(find.byType(TextField), 'auto skip ending');
+    await tester.tap(find.byKey(const ValueKey('settings-search-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search-field')),
+      'auto skip ending',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Auto-skip ending'));
     await tester.pumpAndSettle();
@@ -527,7 +532,12 @@ void main() {
   ) async {
     await _pumpSettings(tester);
 
-    await tester.enterText(find.byType(TextField), 'backup');
+    await tester.tap(find.byKey(const ValueKey('settings-search-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search-field')),
+      'backup',
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Backup & Restore'), findsWidgets);
@@ -541,24 +551,27 @@ void main() {
   });
 
   testWidgets(
-    'mobile search collapses while scrolling and opens from the compact button',
+    'mobile search opens from floating glass search button and closes cleanly',
     (tester) async {
       await _pumpSettings(tester);
       await tester.binding.setSurfaceSize(const Size(390, 720));
       await tester.pumpAndSettle();
 
+      final searchButton = find.byKey(const ValueKey('settings-search-button'));
       final field = find.byKey(const ValueKey('settings-search-field'));
-      final compact = find.byKey(const ValueKey('settings-search-expand'));
-      expect(field, findsOneWidget);
+      final close = find.byKey(const ValueKey('settings-search-close'));
+      expect(searchButton, findsOneWidget);
+      expect(field, findsNothing);
+
       await tester.timedDrag(
         find.byType(Scrollable).first,
         const Offset(0, -420),
         const Duration(milliseconds: 450),
       );
       await tester.pumpAndSettle();
-      expect(compact, findsOneWidget);
+      expect(searchButton, findsOneWidget);
 
-      await tester.tap(compact);
+      await tester.tap(searchButton);
       await tester.pumpAndSettle();
       expect(field, findsOneWidget);
       await tester.enterText(field, 'seekbar');
@@ -567,6 +580,11 @@ void main() {
         find.widgetWithText(SettingsTile, 'Seekbar style'),
         findsOneWidget,
       );
+
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(searchButton, findsOneWidget);
     },
   );
 
@@ -575,6 +593,8 @@ void main() {
     (tester) async {
       await _pumpSettings(tester);
       await tester.binding.setSurfaceSize(const Size(390, 720));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-search-button')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('settings-search-field')),
