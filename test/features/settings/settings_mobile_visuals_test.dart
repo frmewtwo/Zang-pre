@@ -6,6 +6,83 @@ import 'package:watch_app/core/ui/floating_glass_header.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
 
 void main() {
+  testWidgets('mobile page toolbar keeps search, tabs, actions, and back', (
+    tester,
+  ) async {
+    var query = '';
+    var refreshes = 0;
+    const firstItem = ValueKey('first-page-item');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(padding: const EdgeInsets.only(top: 24)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => DefaultTabController(
+                    length: 1,
+                    child: Scaffold(
+                      appBar: floatingGlassPageAppBar(
+                        AppBar(
+                          title: TextField(onChanged: (value) => query = value),
+                          actions: [
+                            IconButton(
+                              tooltip: 'Refresh',
+                              icon: const Icon(Icons.refresh_rounded),
+                              onPressed: () => refreshes++,
+                            ),
+                          ],
+                          bottom: const TabBar(tabs: [Tab(text: 'Installed')]),
+                        ),
+                      ),
+                      body: const Align(
+                        alignment: Alignment.topLeft,
+                        child: Text('First item', key: firstItem),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('Open page'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open page'));
+    await tester.pumpAndSettle();
+
+    final search = find.descendant(
+      of: find.byType(FloatingGlassPill),
+      matching: find.byType(TextField),
+    );
+    final refresh = find.descendant(
+      of: find.byType(FloatingGlassActionGroup),
+      matching: find.byTooltip('Refresh'),
+    );
+    final back = find.byType(FloatingGlassCircleButton);
+    expect(back, findsOneWidget);
+    expect(tester.getTopLeft(back).dy, greaterThanOrEqualTo(24));
+    expect(
+      tester.getTopLeft(find.byKey(firstItem)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.byType(TabBar)).dy),
+    );
+
+    await tester.enterText(search, 'example');
+    expect(query, 'example');
+    await tester.tap(refresh);
+    expect(refreshes, 1);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.text('Open page'), findsOneWidget);
+  });
+
   testWidgets(
     'SettingsSectionLabel renders 3.5x16 dynamic accent pill and w600 title',
     (tester) async {

@@ -1718,7 +1718,10 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     if (page == null) {
       return Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: settingsAppBar(context.l10n.playback),
+        appBar: floatingGlassPageAppBar(
+          settingsAppBar(context.l10n.playback),
+          keepBottom: false,
+        ),
         body: body,
       );
     }

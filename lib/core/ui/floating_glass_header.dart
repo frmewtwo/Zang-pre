@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../app_mode.dart';
@@ -347,7 +348,10 @@ class FloatingGlassActionGroup extends StatelessWidget {
             quality: style.quality,
             settings: style.settings,
             shape: LiquidRoundedSuperellipse(borderRadius: height / 2),
-            child: Row(mainAxisSize: MainAxisSize.min, children: children),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Row(mainAxisSize: MainAxisSize.min, children: children),
+            ),
           ),
         );
       },
@@ -403,15 +407,17 @@ class FloatingGlassHeaderBar extends StatelessWidget {
   const FloatingGlassHeaderBar({
     super.key,
     this.title,
+    this.titleContent,
     this.leading,
     this.showBack = false,
     this.onBack,
     this.actions = const [],
     this.scrollProgress = 0.0,
     this.padding = const EdgeInsets.fromLTRB(16, 6, 16, 6),
-  });
+  }) : assert(title == null || titleContent == null);
 
   final String? title;
+  final Widget? titleContent;
   final Widget? leading;
   final bool showBack;
   final VoidCallback? onBack;
@@ -422,6 +428,7 @@ class FloatingGlassHeaderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = MaterialLocalizations.of(context);
+    final hasTitle = title != null || titleContent != null;
     final leadingWidget =
         leading ??
         (showBack
@@ -443,26 +450,27 @@ class FloatingGlassHeaderBar extends StatelessWidget {
           child: Row(
             children: [
               ?leadingWidget,
-              if (leadingWidget != null && title != null)
-                const SizedBox(width: 12),
-              if (title != null)
+              if (leadingWidget != null && hasTitle) const SizedBox(width: 12),
+              if (hasTitle)
                 Expanded(
-                  child: Text(
-                    title!,
-                    style: AppText.barTitle.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child:
+                      titleContent ??
+                      Text(
+                        title!,
+                        style: AppText.barTitle.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                 )
               else
                 const Spacer(),
               if (actions.isNotEmpty) ...[
-                if (title != null) const SizedBox(width: 12),
+                if (hasTitle) const SizedBox(width: 12),
                 FloatingGlassActionGroup(
                   scrollProgress: scrollProgress,
                   children: actions,
@@ -471,6 +479,109 @@ class FloatingGlassHeaderBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Reuses a screen's toolbar contents in a safe-area glass header. Keeping
+/// the toolbar in Scaffold's app-bar slot reserves space above the body,
+/// including space for an existing tab bar.
+PreferredSizeWidget floatingGlassPageAppBar(
+  PreferredSizeWidget toolbar, {
+  bool keepBottom = true,
+}) {
+  if (!useMobileGlassHeader || toolbar is! AppBar) return toolbar;
+  return _FloatingGlassPageAppBar(toolbar, keepBottom: keepBottom);
+}
+
+class _FloatingGlassPageAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  const _FloatingGlassPageAppBar(this.toolbar, {required this.keepBottom});
+
+  final AppBar toolbar;
+  final bool keepBottom;
+
+  PreferredSizeWidget? get _bottom => keepBottom ? toolbar.bottom : null;
+
+  @override
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (_bottom?.preferredSize.height ?? 0));
+
+  Widget _glassAction(Widget action) {
+    if (action is IconButton && action.icon is Icon) {
+      final icon = action.icon as Icon;
+      if (icon.icon != null) {
+        return FloatingGlassClusterAction(
+          key: action.key,
+          icon: icon.icon,
+          tooltip: action.tooltip,
+          onPressed: action.onPressed,
+          iconColor: icon.color ?? action.color,
+          iconSize: icon.size ?? action.iconSize ?? 21,
+        );
+      }
+    }
+    return action;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = toolbar.title;
+    final leading = toolbar.leading;
+    final showBack =
+        toolbar.automaticallyImplyLeading &&
+        (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final leadingButton = leading is IconButton
+        ? FloatingGlassCircleButton(
+            buttonKey: leading.key,
+            icon: Icons.arrow_back_ios_new_rounded,
+            tooltip:
+                leading.tooltip ??
+                MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: leading.onPressed,
+          )
+        : leading;
+
+    final theme = Theme.of(context);
+    final darkBackground =
+        ThemeData.estimateBrightnessForColor(
+          toolbar.backgroundColor ?? theme.scaffoldBackgroundColor,
+        ) ==
+        Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value:
+          toolbar.systemOverlayStyle ??
+          theme.appBarTheme.systemOverlayStyle ??
+          (darkBackground
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingGlassHeaderBar(
+            showBack: showBack,
+            leading: leadingButton,
+            titleContent: switch (title) {
+              TextField() => FloatingGlassPill(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: title,
+              ),
+              Text() => DefaultTextStyle.merge(
+                style: AppText.barTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                child: title,
+              ),
+              _ => title,
+            },
+            actions: [
+              for (final action in toolbar.actions ?? const <Widget>[])
+                _glassAction(action),
+            ],
+          ),
+          ?_bottom,
+        ],
       ),
     );
   }

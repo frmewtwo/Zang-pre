@@ -1,4 +1,5 @@
 import '../settings/settings_scaffold.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/settings_search_target.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -696,9 +697,12 @@ class _ViewerProfilesScreenState extends State<ViewerProfilesScreen>
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(
-        'Profiles',
-        onBack: widget.selectionOnly ? _closeProfileManager : null,
+      appBar: floatingGlassPageAppBar(
+        settingsAppBar(
+          'Profiles',
+          onBack: widget.selectionOnly ? _closeProfileManager : null,
+        ),
+        keepBottom: false,
       ),
       body: ValueListenableBuilder<int>(
         valueListenable: _profiles.revision,

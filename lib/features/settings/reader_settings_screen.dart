@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/app_toast.dart';
 import '../../l10n/l10n.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/settings_search_target.dart';
 import '../reader/manga_page_translation_settings_sheet.dart';
@@ -792,7 +793,10 @@ class _ReaderSettingsScreenState extends State<ReaderSettingsScreen> {
     if (page == null) {
       return Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: settingsAppBar(context.l10n.reader),
+        appBar: floatingGlassPageAppBar(
+          settingsAppBar(context.l10n.reader),
+          keepBottom: false,
+        ),
         body: body,
       );
     }
