@@ -545,7 +545,11 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
 
   Widget _liquidPreviewIcon(DockTab tab, {required bool selected}) {
     final color = selected ? AppColors.accent : AppColors.textPrimary;
-    return Icon(dockIconFor(tab), size: 16, color: color);
+    return Icon(
+      dockIconFor(tab),
+      size: dockIconSizeFor(tab) * 16 / 23,
+      color: color,
+    );
   }
 
   IconData _glassQualityIcon(GlassQuality quality) =>
@@ -714,7 +718,13 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
       children: [
         SizedBox(
           height: 19,
-          child: Center(child: Icon(dockIconFor(t), size: 18, color: color)),
+          child: Center(
+            child: Icon(
+              dockIconFor(t),
+              size: dockIconSizeFor(t) * 18 / 23,
+              color: color,
+            ),
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -852,7 +862,11 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
                         : SettingsPresentation.iconBadgeFill(ctx),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(dockIconFor(t), size: 20, color: tint),
+                  child: Icon(
+                    dockIconFor(t),
+                    size: dockIconSizeFor(t) * 20 / 23,
+                    color: tint,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -913,7 +927,11 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
                   color: SettingsPresentation.iconBadgeFill(ctx),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(dockIconFor(t), size: 20, color: tint),
+                child: Icon(
+                  dockIconFor(t),
+                  size: dockIconSizeFor(t) * 20 / 23,
+                  color: tint,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

@@ -257,6 +257,31 @@ void main() {
     expect(find.text('Backup & Restore'), findsNothing);
   });
 
+  testWidgets('Player appearance summary follows the Player UI style', (
+    tester,
+  ) async {
+    final prefs = GetIt.instance<PlaybackPrefs>();
+    await prefs.setPlayerUiStyle(PlaybackPrefs.playerUiGlassDock);
+    await _pumpSettings(tester);
+    final row = find.byKey(const ValueKey('settings-page-playerAppearance'));
+
+    expect(
+      find.descendant(of: row, matching: find.text('Nuvio Larp')),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classic'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: row, matching: find.text('Classic')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('route-pushed Settings shows a visible back button', (
     tester,
   ) async {

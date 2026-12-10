@@ -6,7 +6,6 @@ import '../app_mode.dart';
 import '../di/injector.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_controller.dart';
-import 'animation_prefs.dart';
 import 'liquid_nav_glass.dart';
 import 'ming_cute_icon.dart';
 import 'nav_prefs.dart';
@@ -14,9 +13,6 @@ import 'settings_widgets.dart';
 
 bool get useMobileGlassHeader =>
     !sl.isRegistered<AppMode>() || !sl<AppMode>().isTv;
-
-bool floatingGlassAnimationsEnabled(BuildContext context) =>
-    AnimationPrefs.listAnimations && !MediaQuery.disableAnimationsOf(context);
 
 class FloatingGlassStyle {
   const FloatingGlassStyle({
@@ -43,11 +39,9 @@ FloatingGlassStyle resolveFloatingGlassStyle(
   final glassVisibility = navPrefs?.glassVisibility ?? 0.0;
   final glassQuality = navPrefs?.glassQuality ?? NavPrefs.defaultGlassQuality;
   final glassBlurEnabled = navPrefs?.glassBlurEnabled ?? true;
-  final progress = scrollProgress.clamp(0.0, 1.0);
-  final effectiveVisibility = (glassVisibility + 0.14 * progress).clamp(
-    0.0,
-    1.0,
-  );
+  // Keep the shader settings identical within each scroll state.
+  final scrollTint = scrollProgress >= 0.5 ? 0.14 : 0.0;
+  final effectiveVisibility = (glassVisibility + scrollTint).clamp(0.0, 1.0);
   final baseGlass = liquidNavGlassSettings(
     glassTint,
     extraBlur: glassBlurEnabled,
@@ -78,11 +72,7 @@ FloatingGlassStyle resolveFloatingGlassStyle(
 
 Listenable _glassListenable() {
   final navPrefs = sl.isRegistered<NavPrefs>() ? sl<NavPrefs>() : null;
-  return Listenable.merge([
-    ?navPrefs,
-    ThemeController.revision,
-    AnimationPrefs.revision,
-  ]);
+  return Listenable.merge([?navPrefs, ThemeController.revision]);
 }
 
 class _GlassClusterScope extends InheritedWidget {
@@ -165,20 +155,10 @@ class FloatingGlassMotion extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final progress = scrollProgress.clamp(0.0, 1.0);
-    final duration = floatingGlassAnimationsEnabled(context)
-        ? const Duration(milliseconds: 180)
-        : Duration.zero;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: progress),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      builder: (context, value, content) =>
-          Transform.translate(offset: Offset(0, -1.5 * value), child: content),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Transform.translate(
+    offset: Offset(0, -1.5 * scrollProgress.clamp(0.0, 1.0)),
+    child: child,
+  );
 }
 
 /// Circular 44x44 Liquid Glass icon or widget button for floating top bars.

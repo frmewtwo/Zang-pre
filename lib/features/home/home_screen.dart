@@ -1795,8 +1795,8 @@ class _HomeViewState extends State<_HomeView> {
                       child: ClipOval(
                         child: Image.asset(
                           'assets/icon/logo_mark.png',
-                          width: 26,
-                          height: 26,
+                          width: 31,
+                          height: 31,
                           fit: BoxFit.contain,
                         ),
                       ),

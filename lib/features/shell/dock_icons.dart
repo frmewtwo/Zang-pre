@@ -13,3 +13,10 @@ IconData dockIconFor(DockTab tab) => switch (tab) {
   DockTab.search => MingCuteIcons.mgc_search_2_fill,
   DockTab.profile => MingCuteIcons.mgc_user_3_fill,
 };
+
+/// Balances the visible silhouette inside MingCute's common font box.
+double dockIconSizeFor(DockTab tab) => switch (tab) {
+  DockTab.myList => 21.0,
+  DockTab.sources => 23.5,
+  _ => 22.5,
+};

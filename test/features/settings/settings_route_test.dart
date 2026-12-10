@@ -108,66 +108,20 @@ Finder _scoped(Type type, Finder? scope) => scope == null
     ? find.byType(type)
     : find.descendant(of: scope, matching: find.byType(type));
 
-RRect _foregroundClipRRect(WidgetTester tester, {Finder? scope}) {
-  final clipFinder = find.descendant(
-    of: _scoped(SettingsContainerForegroundTransition, scope),
-    matching: find.byType(ClipRRect),
-  );
-  final clip = tester.widget<ClipRRect>(clipFinder.first);
-  return clip.clipper!.getClip(tester.getSize(clipFinder.first));
-}
-
-Rect _foregroundRect(WidgetTester tester, {Finder? scope}) =>
-    _foregroundClipRRect(tester, scope: scope).outerRect;
-
-double _foregroundCornerRadius(WidgetTester tester, {Finder? scope}) =>
-    _foregroundClipRRect(tester, scope: scope).tlRadiusX;
-
-double _foregroundFadeOpacity(WidgetTester tester, {Finder? scope}) {
-  final backdrop = find
+T _foregroundWidget<T extends Widget>(WidgetTester tester) => tester.widget<T>(
+  find
       .descendant(
-        of: _scoped(SettingsContainerForegroundTransition, scope),
-        matching: find.byType(ColoredBox),
+        of: find.byType(SettingsContainerForegroundTransition),
+        matching: find.byType(T),
       )
-      .first;
-  final fade = tester.widget<FadeTransition>(
-    find.descendant(of: backdrop, matching: find.byType(FadeTransition)).first,
-  );
-  return fade.opacity.value;
-}
+      .first,
+);
 
-double _foregroundBackdropOpacity(WidgetTester tester, {Finder? scope}) {
-  final backdrop = tester.widget<ColoredBox>(
-    find
-        .descendant(
-          of: _scoped(SettingsContainerForegroundTransition, scope),
-          matching: find.byType(ColoredBox),
-        )
-        .first,
-  );
-  return backdrop.color.a;
-}
+double _foregroundFadeOpacity(WidgetTester tester) =>
+    _foregroundWidget<FadeTransition>(tester).opacity.value;
 
-double _foregroundTransformScale(WidgetTester tester, {Finder? scope}) {
-  final contentFade = find
-      .descendant(
-        of: _scoped(SettingsContainerForegroundTransition, scope),
-        matching: find.byType(FadeTransition),
-      )
-      .first;
-  final transform = tester.widget<Transform>(
-    find
-        .ancestor(
-          of: contentFade,
-          matching: find.descendant(
-            of: _scoped(SettingsContainerForegroundTransition, scope),
-            matching: find.byType(Transform),
-          ),
-        )
-        .first,
-  );
-  return transform.transform.storage[0];
-}
+double _foregroundTransformScale(WidgetTester tester) =>
+    _foregroundWidget<ScaleTransition>(tester).scale.value;
 
 double _backgroundScale(WidgetTester tester, {Finder? scope}) {
   final transform = tester.widget<Transform>(
@@ -200,7 +154,7 @@ double _backgroundScrimOpacity(WidgetTester tester, {Finder? scope}) {
 void main() {
   group('SettingsContainerExpandRoute', () {
     testWidgets(
-      'expands from originRect with CueMotion springs, GPU-only compositing, RepaintBoundary, and collapses back cleanly',
+      'composites an origin-aligned slide, scale and fade without clipping the page',
       (tester) async {
         final theme = buildAppTheme();
         late Rect capturedOrigin;
@@ -251,13 +205,29 @@ void main() {
           ),
           findsNothing,
         );
-        expect(_foregroundRect(tester), capturedOrigin);
-        expect(_foregroundCornerRadius(tester), 20.0);
+        final foreground = find.byType(SettingsContainerForegroundTransition);
+        final clip = find.descendant(
+          of: foreground,
+          matching: find.byType(ClipRRect),
+        );
+        expect(clip, findsNothing);
+        expect(_foregroundTransformScale(tester), 0.95);
         expect(_foregroundFadeOpacity(tester), 0.0);
-        expect(_foregroundBackdropOpacity(tester), 0.0);
+        expect(
+          _foregroundWidget<ScaleTransition>(tester).alignment,
+          Alignment(
+            2 * capturedOrigin.center.dx / 800 - 1,
+            2 * capturedOrigin.center.dy / 600 - 1,
+          ),
+        );
+        final startOffset = _foregroundWidget<SlideTransition>(
+          tester,
+        ).position.value;
+        expect(startOffset.dx, closeTo(0, 0.001));
+        expect(startOffset.dy, greaterThan(0));
         expect(
           find.descendant(
-            of: find.byType(SettingsContainerForegroundTransition),
+            of: foreground,
             matching: find.byType(RepaintBoundary),
           ),
           findsWidgets,
@@ -270,123 +240,34 @@ void main() {
           findsWidgets,
         );
 
-        // Mid-expand (70ms): expands beyond origin via paint-only ClipRRect,
-        // corners round toward 0, content fades in, background recedes cleanly
-        // beneath a dark composited scrim.
         await tester.pump(const Duration(milliseconds: 70));
-        final midRect = _foregroundRect(tester);
-        expect(midRect.height, greaterThan(capturedOrigin.height));
-        expect(midRect.height, lessThan(600.0));
+        expect(_foregroundTransformScale(tester), inExclusiveRange(0.95, 1.0));
+        expect(_foregroundFadeOpacity(tester), inExclusiveRange(0.0, 1.0));
         expect(
-          _foregroundCornerRadius(tester),
-          allOf(greaterThan(0.0), lessThan(20.0)),
+          _foregroundWidget<SlideTransition>(tester).position.value.dy,
+          inExclusiveRange(0.0, startOffset.dy),
         );
-        expect(
-          _foregroundFadeOpacity(tester),
-          allOf(greaterThan(0.0), lessThan(1.0)),
-        );
-        expect(
-          _backgroundScale(tester),
-          allOf(greaterThan(0.96), lessThan(1.0)),
-        );
-        expect(
-          _backgroundScrimOpacity(tester),
-          allOf(greaterThan(0.0), lessThan(0.35)),
-        );
-
-        final shellBackdrop = tester.widgetList<ColoredBox>(
-          find.descendant(
-            of: find.byType(SettingsContainerForegroundTransition),
-            matching: find.byType(ColoredBox),
-          ),
-        );
-        final fgClip = tester.widget<ClipRRect>(
-          find.descendant(
-            of: find.byType(SettingsContainerForegroundTransition),
-            matching: find.byType(ClipRRect),
-          ),
-        );
-        expect(fgClip.clipBehavior, Clip.antiAlias);
-        expect(
-          find.ancestor(
-            of: find.byWidget(fgClip),
-            matching: find.descendant(
-              of: find.byType(SettingsContainerForegroundTransition),
-              matching: find.byType(FadeTransition),
-            ),
-          ),
-          findsNothing,
-        );
-        final contentFade = find
-            .descendant(
-              of: find.byType(SettingsContainerForegroundTransition),
-              matching: find.byType(FadeTransition),
-            )
-            .first;
-        expect(
-          find.ancestor(
-            of: contentFade,
-            matching: find.descendant(
-              of: find.byType(SettingsContainerForegroundTransition),
-              matching: find.byType(Transform),
-            ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          shellBackdrop.map((b) => b.color),
-          contains(theme.scaffoldBackgroundColor),
-        );
-
-        // Peak underdamped M3 spring overshoot (~1.5% settle) runs safely with
-        // strictly clamped opacity/corner radii before settling to 1.0.
-        await tester.pump(const Duration(milliseconds: 230));
-        expect(_foregroundTransformScale(tester), greaterThan(1.0));
-        expect(_foregroundFadeOpacity(tester), 1.0);
-        expect(_foregroundBackdropOpacity(tester), 1.0);
-        expect(_foregroundCornerRadius(tester), 0.0);
-        expect(tester.takeException(), isNull);
+        expect(_backgroundScale(tester), inExclusiveRange(0.97, 1.0));
+        expect(_backgroundScrimOpacity(tester), inExclusiveRange(0.0, 0.35));
+        expect(clip, findsNothing);
 
         await tester.pumpAndSettle();
         expect(find.text('Subpage'), findsOneWidget);
         expect(find.text('Open'), findsNothing);
-        expect(_foregroundCornerRadius(tester), 0.0);
-        final settledClip = tester.widget<ClipRRect>(
-          find.descendant(
-            of: find.byType(SettingsContainerForegroundTransition),
-            matching: find.byType(ClipRRect),
-          ),
+        expect(_foregroundTransformScale(tester), 1.0);
+        expect(_foregroundFadeOpacity(tester), 1.0);
+        expect(
+          _foregroundWidget<SlideTransition>(tester).position.value,
+          Offset.zero,
         );
-        expect(settledClip.clipBehavior, Clip.none);
-        expect(tester.takeException(), isNull);
 
-        // Reverse collapse: shrinks back into capturedOrigin, rounds corners
-        // 0 -> 20, and dissolves backdrop before dragging across lower rows.
         await tester.tap(find.byType(BackButton));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 70));
-
-        final revRect = _foregroundRect(tester);
-        expect(revRect.height, greaterThan(capturedOrigin.height));
-        expect(revRect.height, lessThan(600.0));
-        expect(
-          _foregroundCornerRadius(tester),
-          allOf(greaterThan(0.0), lessThan(20.0)),
-        );
-        expect(
-          _foregroundFadeOpacity(tester),
-          allOf(greaterThan(0.0), lessThan(1.0)),
-        );
-        expect(
-          _backgroundScale(tester),
-          allOf(greaterThan(0.96), lessThan(1.0)),
-        );
-
-        // Past ~72% reverse: both content and backdrop are faded out so no
-        // empty black box slices across neighboring rows before settle.
-        await tester.pump(const Duration(milliseconds: 70));
-        expect(_foregroundFadeOpacity(tester), 0.0);
-        expect(_foregroundBackdropOpacity(tester), 0.0);
+        expect(_foregroundTransformScale(tester), inExclusiveRange(0.95, 1.0));
+        expect(_foregroundFadeOpacity(tester), inExclusiveRange(0.0, 1.0));
+        expect(_backgroundScale(tester), inExclusiveRange(0.97, 1.0));
+        expect(clip, findsNothing);
 
         await tester.pumpAndSettle();
         expect(find.text('Open'), findsOneWidget);
@@ -509,23 +390,12 @@ void main() {
           _foregroundFadeOpacity(tester),
           allOf(greaterThan(0.0), lessThan(1.0)),
         );
-        final fgTransform = tester.widget<Transform>(
-          find
-              .descendant(
-                of: find.byType(SettingsContainerForegroundTransition),
-                matching: find.byType(Transform),
-              )
-              .first,
-        );
-        expect(fgTransform.alignment, Alignment.center);
         expect(
-          fgTransform.transform.storage[0],
-          allOf(greaterThan(0.92), lessThan(1.0)),
+          _foregroundWidget<ScaleTransition>(tester).alignment,
+          Alignment.center,
         );
-        expect(
-          _backgroundScale(tester),
-          allOf(greaterThan(0.96), lessThan(1.0)),
-        );
+        expect(_foregroundTransformScale(tester), inExclusiveRange(0.95, 1.0));
+        expect(_backgroundScale(tester), inExclusiveRange(0.97, 1.0));
 
         await tester.pumpAndSettle();
         expect(find.text('Centered'), findsOneWidget);
@@ -577,7 +447,7 @@ void main() {
       await drag.moveBy(const Offset(150, 0));
       await tester.pump();
       expect(route.animation!.value, inExclusiveRange(0.0, 1.0));
-      expect(_foregroundRect(tester).width, lessThan(800));
+      expect(_foregroundTransformScale(tester), inExclusiveRange(0.95, 1.0));
       await drag.cancel();
       await tester.pumpAndSettle();
       expect(route.animation!.status, AnimationStatus.completed);
@@ -689,7 +559,15 @@ void main() {
 
         await tester.pump();
         await tester.pump();
-        expect(_foregroundRect(tester), expectedOverlayRect);
+        final alignment = _foregroundWidget<ScaleTransition>(tester).alignment;
+        final overlay = tester.getSize(find.byType(Overlay).first);
+        expect(
+          alignment,
+          Alignment(
+            2 * expectedOverlayRect.center.dx / overlay.width - 1,
+            2 * expectedOverlayRect.center.dy / overlay.height - 1,
+          ),
+        );
 
         // Advance partway forward so content opacity is strictly in-flight,
         // then interrupt with Back and confirm no snap down to 0 on frame 1.

@@ -7,6 +7,48 @@ import 'package:watch_app/core/ui/floating_glass_header.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
 
 void main() {
+  testWidgets(
+    'floating glass settings only change tint at the scroll threshold',
+    (tester) async {
+      late BuildContext headerContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              headerContext = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      final top = resolveFloatingGlassStyle(headerContext);
+      final before = resolveFloatingGlassStyle(
+        headerContext,
+        scrollProgress: 0.49,
+      );
+      final after = resolveFloatingGlassStyle(
+        headerContext,
+        scrollProgress: 0.5,
+      );
+      final fullyScrolled = resolveFloatingGlassStyle(
+        headerContext,
+        scrollProgress: 1,
+      );
+
+      expect(before.settings.glassColor, top.settings.glassColor);
+      expect(after.settings.glassColor, isNot(top.settings.glassColor));
+      expect(fullyScrolled.settings.glassColor, after.settings.glassColor);
+      expect(fullyScrolled.settings.blur, top.settings.blur);
+      expect(
+        fullyScrolled.settings.refractiveIndex,
+        top.settings.refractiveIndex,
+      );
+      expect(fullyScrolled.settings.thickness, top.settings.thickness);
+      expect(fullyScrolled.quality, top.quality);
+    },
+  );
+
   testWidgets('mobile page toolbar keeps search, tabs, actions, and back', (
     tester,
   ) async {

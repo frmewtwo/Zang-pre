@@ -61,73 +61,79 @@ extension _MobileSettings on _SettingsScreenState {
         connectedCount: ConnectedServicesScreen.connectedTrackerCount,
       );
 
-  Widget _buildMobileHub() => BlocConsumer<SettingsCubit, SettingsState>(
-    bloc: _settingsCubit,
-    listener: (_, state) => _syncShellBackIntercept(state: state),
-    builder: (context, state) => ListenableBuilder(
-      listenable: Listenable.merge([
-        _mobileUpdates,
-        _mobileSearchLayout,
-        _searchCtrl,
-      ]),
-      builder: (context, _) {
-        final entries = _mobileEntries(context);
-        final query = state.query;
-        final editing = _mobileSearchFocus.hasFocus;
-        final searchActive = _mobileSearching || query.isNotEmpty || editing;
-        final l = context.l10n;
-        final accent = SettingsPresentation.accent(
-          context,
-          Theme.of(context).colorScheme.surface,
-        );
-        return PopScope(
-          canPop: !searchActive,
-          onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            if (_mobileSearchFocus.hasFocus) {
-              _mobileSearchFocus.unfocus();
-            } else {
-              _clearMobileSearch();
-            }
+  Widget _buildMobileHub() => ListenableBuilder(
+    listenable: _mobileUpdates,
+    builder: (context, _) {
+      final entries = _mobileEntries(context);
+      final browse = _mobileBrowse(context, entries);
+      return BlocConsumer<SettingsCubit, SettingsState>(
+        bloc: _settingsCubit,
+        listener: (_, state) => _syncShellBackIntercept(state: state),
+        buildWhen: (previous, current) => previous.query != current.query,
+        builder: (context, state) => ListenableBuilder(
+          listenable: Listenable.merge([_mobileSearchLayout, _searchCtrl]),
+          builder: (context, _) {
+            final query = state.query;
+            final editing = _mobileSearchFocus.hasFocus;
+            final searchActive =
+                _mobileSearching || query.isNotEmpty || editing;
+            final l = context.l10n;
+            final accent = SettingsPresentation.accent(
+              context,
+              Theme.of(context).colorScheme.surface,
+            );
+            return PopScope(
+              canPop: !searchActive,
+              onPopInvokedWithResult: (didPop, _) {
+                if (didPop) return;
+                if (_mobileSearchFocus.hasFocus) {
+                  _mobileSearchFocus.unfocus();
+                } else {
+                  _clearMobileSearch();
+                }
+              },
+              child: SettingsScaffold(
+                title: l.settingsTitle,
+                showBack: widget.showBackButton,
+                onBack: widget.showBackButton && searchActive
+                    ? (editing
+                          ? _mobileSearchFocus.unfocus
+                          : _clearMobileSearch)
+                    : null,
+                glassActions: searchActive
+                    ? null
+                    : [
+                        FloatingGlassClusterAction(
+                          buttonKey: const ValueKey('settings-search-button'),
+                          icon: Icons.search_rounded,
+                          iconSize: 21,
+                          tooltip: l.settingsSearchHint,
+                          iconColor: accent,
+                          onPressed: _openMobileSearch,
+                        ),
+                      ],
+                topOverlay: searchActive
+                    ? _buildMobileSearchTopBar(context, l, accent)
+                    : null,
+                body: SettingsSearchList(
+                  key: PageStorageKey(
+                    query.isEmpty ? 'settings-browse' : 'settings-results',
+                  ),
+                  padding: EdgeInsets.only(
+                    bottom:
+                        (widget.showBackButton ? 28.0 : kDockClearance) +
+                        MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: query.isEmpty
+                      ? browse
+                      : _mobileResults(context, entries, query),
+                ),
+              ),
+            );
           },
-          child: SettingsScaffold(
-            title: l.settingsTitle,
-            showBack: widget.showBackButton,
-            onBack: widget.showBackButton && searchActive
-                ? (editing ? _mobileSearchFocus.unfocus : _clearMobileSearch)
-                : null,
-            glassActions: searchActive
-                ? null
-                : [
-                    FloatingGlassClusterAction(
-                      buttonKey: const ValueKey('settings-search-button'),
-                      icon: Icons.search_rounded,
-                      iconSize: 21,
-                      tooltip: l.settingsSearchHint,
-                      iconColor: accent,
-                      onPressed: _openMobileSearch,
-                    ),
-                  ],
-            topOverlay: searchActive
-                ? _buildMobileSearchTopBar(context, l, accent)
-                : null,
-            body: SettingsSearchList(
-              key: PageStorageKey(
-                query.isEmpty ? 'settings-browse' : 'settings-results',
-              ),
-              padding: EdgeInsets.only(
-                bottom:
-                    (widget.showBackButton ? 28.0 : kDockClearance) +
-                    MediaQuery.paddingOf(context).bottom,
-              ),
-              children: query.isEmpty
-                  ? _mobileBrowse(context, entries)
-                  : _mobileResults(context, entries, query),
-            ),
-          ),
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 
   void _openMobileSearch() {
@@ -295,9 +301,10 @@ extension _MobileSettings on _SettingsScreenState {
             prefs.doubleTapSeconds,
           ),
           SettingsPageId.playerAppearance =>
-            prefs.seekbarStyle == 'wavy'
-                ? l.seekbarStyleWavy
-                : l.seekbarStyleNormal,
+            PlaybackPrefs.normalizePlayerUiStyle(prefs.playerUiStyle) ==
+                    PlaybackPrefs.playerUiGlassDock
+                ? l.playerUiGlassDock
+                : l.playerUiClassic,
           SettingsPageId.sources => l.providersEnabledCount(
             _registry.getAll().where((source) => source.enabled).length,
           ),
