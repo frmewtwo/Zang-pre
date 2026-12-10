@@ -1075,7 +1075,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(SolarIconsBold.roundedMagnifier));
+    await tester.tap(find.byIcon(SolarIconsOutline.roundedMagnifier));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '59');
     await tester.tap(find.text('Go'));
@@ -1119,7 +1119,7 @@ void main() {
           await tester.tap(find.byIcon(SolarIconsBold.widget));
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.byIcon(SolarIconsBold.roundedMagnifier));
+        await tester.tap(find.byIcon(SolarIconsOutline.roundedMagnifier));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), '75');
         await tester.tap(find.text('Go'));

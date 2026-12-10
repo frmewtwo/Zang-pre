@@ -1635,7 +1635,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               const Spacer(),
               if (!widget.isMovie) ...[
                 _roundBtn(
-                  SolarIconsBold.roundedMagnifier,
+                  SolarIconsOutline.roundedMagnifier,
                   l10n.findEpisode,
                   () => _openJumpDialog(l10n),
                 ),

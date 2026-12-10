@@ -356,7 +356,7 @@ void main() {
                       actions: [
                         FloatingGlassClusterAction(
                           buttonKey: const ValueKey('test-glass-search'),
-                          icon: SolarIconsBold.roundedMagnifier,
+                          icon: SolarIconsOutline.roundedMagnifier,
                           iconColor: customAccent,
                           tooltip: 'Search',
                           onPressed: () {},
@@ -374,7 +374,7 @@ void main() {
       expect(find.byType(GlassContainer), findsNWidgets(2));
       expect(find.byIcon(SolarIconsBold.altArrowLeft), findsOneWidget);
       final searchIcon = tester.widget<Icon>(
-        find.byIcon(SolarIconsBold.roundedMagnifier),
+        find.byIcon(SolarIconsOutline.roundedMagnifier),
       );
       expect(searchIcon.color, customAccent);
       expect(

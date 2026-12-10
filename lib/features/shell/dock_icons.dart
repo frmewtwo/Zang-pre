@@ -9,14 +9,13 @@ IconData dockIconFor(DockTab tab) => switch (tab) {
   DockTab.myList => SolarIconsBold.bookmark,
   DockTab.downloads => SolarIconsBold.download,
   DockTab.history => SolarIconsBold.history,
-  DockTab.sources => SolarIconsBold.plugCircle,
-  DockTab.search => SolarIconsBold.roundedMagnifier,
+  DockTab.sources => SolarIconsBold.widget,
+  DockTab.search => SolarIconsOutline.roundedMagnifier,
   DockTab.profile => SolarIconsBold.userRounded,
 };
 
 /// Balances the visible silhouette inside Solar Bold's common font box.
 double dockIconSizeFor(DockTab tab) => switch (tab) {
   DockTab.myList => 21.0,
-  DockTab.sources => 23.5,
   _ => 22.5,
 };

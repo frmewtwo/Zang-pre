@@ -176,7 +176,11 @@ extension _MobileSettings on _SettingsScreenState {
             child: Row(
               children: [
                 const SizedBox(width: 14),
-                Icon(SolarIconsBold.roundedMagnifier, size: 20, color: accent),
+                Icon(
+                  SolarIconsOutline.roundedMagnifier,
+                  size: 20,
+                  color: accent,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(

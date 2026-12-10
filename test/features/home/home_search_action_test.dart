@@ -67,7 +67,7 @@ void main() {
   testWidgets('Z Mode off: the search icon shows', (tester) async {
     expect(ZModePrefs.enabled, isFalse);
     await pumpAction(tester);
-    expect(find.byIcon(SolarIconsBold.roundedMagnifier), findsOneWidget);
+    expect(find.byIcon(SolarIconsOutline.roundedMagnifier), findsOneWidget);
   });
 
   testWidgets('Z Mode on: the search icon still shows', (tester) async {
@@ -75,7 +75,7 @@ void main() {
     // binding without runAsync — same gotcha as home_browse_sources_action's.
     await tester.runAsync(() => ZModePrefs.setEnabled(true));
     await pumpAction(tester);
-    expect(find.byIcon(SolarIconsBold.roundedMagnifier), findsOneWidget);
+    expect(find.byIcon(SolarIconsOutline.roundedMagnifier), findsOneWidget);
   });
 
   testWidgets('tapping it pushes SearchScreen', (tester) async {
@@ -84,7 +84,7 @@ void main() {
     final before = observer.pushed.length;
 
     // No pump() after this tap on purpose — see _RecordingNavigatorObserver.
-    await tester.tap(find.byIcon(SolarIconsBold.roundedMagnifier));
+    await tester.tap(find.byIcon(SolarIconsOutline.roundedMagnifier));
     expect(observer.pushed.length, before + 1);
 
     final pushedRoute = observer.pushed.last as MaterialPageRoute;
@@ -100,7 +100,7 @@ void main() {
     final observer = await pumpAction(tester, fixedSourceId: 'cs:selected');
     final before = observer.pushed.length;
 
-    await tester.tap(find.byIcon(SolarIconsBold.roundedMagnifier));
+    await tester.tap(find.byIcon(SolarIconsOutline.roundedMagnifier));
 
     final pushedRoute = observer.pushed[before] as MaterialPageRoute;
     final pushedWidget =
@@ -118,7 +118,7 @@ void main() {
     });
 
     await pumpAction(tester);
-    expect(find.byIcon(SolarIconsBold.roundedMagnifier), findsNothing);
+    expect(find.byIcon(SolarIconsOutline.roundedMagnifier), findsNothing);
   });
 }
 

@@ -397,7 +397,7 @@ class _AudioSubsSheetState extends State<_AudioSubsSheet> {
               if (!widget.castMode) ...[
                 _SheetRow(
                   label: context.l10n.searchSubtitlesOnline,
-                  icon: SolarIconsBold.roundedMagnifier,
+                  icon: SolarIconsOutline.roundedMagnifier,
                   active: false,
                   onTap: widget.onSearchOnline,
                 ),
@@ -620,7 +620,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
               decoration: InputDecoration(
                 hintText: context.l10n.movieOrShowTitle,
                 prefixIcon: const Icon(
-                  SolarIconsBold.roundedMagnifier,
+                  SolarIconsOutline.roundedMagnifier,
                   size: 20,
                 ),
                 suffixIcon: IconButton(

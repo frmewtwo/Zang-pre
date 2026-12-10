@@ -1073,7 +1073,7 @@ class _SearchViewState extends State<_SearchView>
           child: Padding(
             padding: EdgeInsets.all(meta ? 0 : 8),
             child: const Icon(
-              SolarIconsBold.roundedMagnifier,
+              SolarIconsOutline.roundedMagnifier,
               size: 20,
               color: AppColors.textTertiary,
             ),

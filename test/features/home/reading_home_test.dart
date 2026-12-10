@@ -679,7 +679,9 @@ void main() {
       expect(tester.getSize(find.byTooltip('Search…')), const Size(36, 36));
       expect(
         tester.widget<Icon>(find.byIcon(SolarIconsBold.menuDots)).size,
-        tester.widget<Icon>(find.byIcon(SolarIconsBold.roundedMagnifier)).size,
+        tester
+            .widget<Icon>(find.byIcon(SolarIconsOutline.roundedMagnifier))
+            .size,
       );
 
       final menuStyle = menuAnchor.style;

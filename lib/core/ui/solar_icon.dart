@@ -41,7 +41,7 @@ IconData solarIcon(IconData icon) => switch (icon) {
   Icons.update_rounded => SolarIconsBold.stopwatchPlay,
   Icons.hourglass_bottom_rounded ||
   Icons.timelapse_rounded => SolarIconsBold.hourglass,
-  Icons.search || Icons.search_rounded => SolarIconsBold.roundedMagnifier,
+  Icons.search || Icons.search_rounded => SolarIconsOutline.roundedMagnifier,
   Icons.search_off_rounded => SolarIconsBold.magnifierBug,
   Icons.filter_list_rounded ||
   Icons.filter_list_outlined => SolarIconsBold.filter,
@@ -66,8 +66,7 @@ IconData solarIcon(IconData icon) => switch (icon) {
   Icons.groups_2_outlined ||
   Icons.people_outline_rounded => SolarIconsBold.usersGroupRounded,
   Icons.manage_accounts_outlined => SolarIconsBold.userId,
-  Icons.extension_outlined ||
-  Icons.extension_rounded => SolarIconsBold.plugCircle,
+  Icons.extension_outlined || Icons.extension_rounded => SolarIconsBold.widget,
   Icons.play_arrow_rounded => SolarIconsBold.play,
   Icons.play_circle_outline ||
   Icons.smart_display_outlined ||

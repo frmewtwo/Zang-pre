@@ -454,7 +454,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       child: Row(
         children: [
           Icon(
-            SolarIconsBold.roundedMagnifier,
+            SolarIconsOutline.roundedMagnifier,
             size: 18,
             color: AppColors.textSecondary,
           ),
@@ -572,7 +572,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                       _pillIcon(
                         _searching
                             ? Icons.close_rounded
-                            : SolarIconsBold.roundedMagnifier,
+                            : SolarIconsOutline.roundedMagnifier,
                         l10n.search2,
                         _toggleSearch,
                         active: _query.isNotEmpty,
