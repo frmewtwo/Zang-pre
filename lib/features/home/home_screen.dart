@@ -1724,8 +1724,8 @@ class _HomeViewState extends State<_HomeView> {
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () => Navigator.of(context)
-                                  .push(
+                              onInstallSources: () =>
+                                  Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
                                           const ProvidersHubScreen(),
