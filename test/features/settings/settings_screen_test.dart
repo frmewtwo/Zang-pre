@@ -261,7 +261,9 @@ void main() {
     tester,
   ) async {
     final prefs = GetIt.instance<PlaybackPrefs>();
-    await prefs.setPlayerUiStyle(PlaybackPrefs.playerUiGlassDock);
+    await tester.runAsync(
+      () => prefs.setPlayerUiStyle(PlaybackPrefs.playerUiGlassDock),
+    );
     await _pumpSettings(tester);
     final row = find.byKey(const ValueKey('settings-page-playerAppearance'));
 
@@ -271,7 +273,10 @@ void main() {
     );
     await tester.tap(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Classic'));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Classic'));
+      await Hive.box(PlaybackPrefs.boxName).flush();
+    });
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
