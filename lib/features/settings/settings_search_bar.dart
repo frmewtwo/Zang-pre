@@ -107,12 +107,14 @@ class SettingsSearchBar extends StatelessWidget {
               scroll,
               focusNode,
               controller,
-              if (navPrefs != null) navPrefs,
+              ?navPrefs,
             ]),
             builder: (context, _) {
-              final glassTint = navPrefs?.glassTint ?? NavPrefs.defaultGlassTint;
+              final glassTint =
+                  navPrefs?.glassTint ?? NavPrefs.defaultGlassTint;
               final glassVisibility = navPrefs?.glassVisibility ?? 0.0;
-              final glassQuality = navPrefs?.glassQuality ?? NavPrefs.defaultGlassQuality;
+              final glassQuality =
+                  navPrefs?.glassQuality ?? NavPrefs.defaultGlassQuality;
               final glassBlurEnabled = navPrefs?.glassBlurEnabled ?? true;
               final baseGlass = liquidNavGlassSettings(
                 glassTint,
