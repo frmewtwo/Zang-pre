@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:watch_app/core/theme/app_colors.dart';
 import 'package:watch_app/core/ui/floating_glass_header.dart';
@@ -77,9 +77,7 @@ void main() {
                           actions: [
                             IconButton(
                               tooltip: 'Refresh',
-                              icon: const Icon(
-                                MingCuteIcons.mgc_refresh_1_line,
-                              ),
+                              icon: const Icon(SolarIconsBold.refresh),
                               onPressed: () => refreshes++,
                             ),
                           ],
@@ -358,7 +356,7 @@ void main() {
                       actions: [
                         FloatingGlassClusterAction(
                           buttonKey: const ValueKey('test-glass-search'),
-                          icon: MingCuteIcons.mgc_search_2_fill,
+                          icon: SolarIconsBold.roundedMagnifier,
                           iconColor: customAccent,
                           tooltip: 'Search',
                           onPressed: () {},
@@ -374,15 +372,15 @@ void main() {
       );
 
       expect(find.byType(GlassContainer), findsNWidgets(2));
-      expect(find.byIcon(MingCuteIcons.mgc_left_line), findsOneWidget);
+      expect(find.byIcon(SolarIconsBold.altArrowLeft), findsOneWidget);
       final searchIcon = tester.widget<Icon>(
-        find.byIcon(MingCuteIcons.mgc_search_2_fill),
+        find.byIcon(SolarIconsBold.roundedMagnifier),
       );
       expect(searchIcon.color, customAccent);
       expect(
         tester.getSize(
           find.ancestor(
-            of: find.byIcon(MingCuteIcons.mgc_left_line),
+            of: find.byIcon(SolarIconsBold.altArrowLeft),
             matching: find.byType(GlassContainer),
           ),
         ),

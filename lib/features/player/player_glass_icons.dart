@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 // Google Material Symbols Rounded, Apache-2.0.
 // Source: https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/
@@ -111,24 +111,24 @@ class GlassSymbolIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Icon(switch (symbol) {
     GlassSymbol.back when Directionality.of(context) == TextDirection.rtl =>
-      MingCuteIcons.mgc_arrow_right_line,
-    GlassSymbol.pip => MingCuteIcons.mgc_layout_4_fill,
-    GlassSymbol.rotate => MingCuteIcons.mgc_rotate_to_horizontal_fill,
-    GlassSymbol.cast => MingCuteIcons.mgc_airplay_fill,
-    GlassSymbol.settings => MingCuteIcons.mgc_settings_3_fill,
-    GlassSymbol.lock => MingCuteIcons.mgc_lock_fill,
-    GlassSymbol.back => MingCuteIcons.mgc_arrow_left_line,
-    GlassSymbol.rewind10 => MingCuteIcons.mgc_rewind_backward_10_fill,
-    GlassSymbol.forward10 => MingCuteIcons.mgc_rewind_forward_10_fill,
-    GlassSymbol.play => MingCuteIcons.mgc_play_fill,
-    GlassSymbol.pause => MingCuteIcons.mgc_pause_fill,
-    GlassSymbol.next => MingCuteIcons.mgc_skip_forward_fill,
-    GlassSymbol.fit => MingCuteIcons.mgc_fullscreen_fill,
-    GlassSymbol.cc => MingCuteIcons.mgc_subtitle_fill,
-    GlassSymbol.headphones => MingCuteIcons.mgc_headphone_fill,
-    GlassSymbol.layers => MingCuteIcons.mgc_layers_fill,
-    GlassSymbol.more => MingCuteIcons.mgc_more_2_fill,
-    GlassSymbol.groups => MingCuteIcons.mgc_group_3_fill,
+      SolarIconsBold.arrowRight,
+    GlassSymbol.pip => SolarIconsBold.pip,
+    GlassSymbol.rotate => SolarIconsBold.smartphoneRotateOrientation,
+    GlassSymbol.cast => SolarIconsBold.screencast,
+    GlassSymbol.settings => SolarIconsBold.settings,
+    GlassSymbol.lock => SolarIconsBold.lock,
+    GlassSymbol.back => SolarIconsBold.arrowLeft,
+    GlassSymbol.rewind10 => SolarIconsBold.rewind10SecondsBack,
+    GlassSymbol.forward10 => SolarIconsBold.rewind10SecondsForward,
+    GlassSymbol.play => SolarIconsBold.play,
+    GlassSymbol.pause => SolarIconsBold.pause,
+    GlassSymbol.next => SolarIconsBold.skipNext,
+    GlassSymbol.fit => SolarIconsBold.fullScreen,
+    GlassSymbol.cc => SolarIconsBold.subtitles,
+    GlassSymbol.headphones => SolarIconsBold.headphonesRound,
+    GlassSymbol.layers => SolarIconsBold.layers,
+    GlassSymbol.more => SolarIconsBold.menuDots,
+    GlassSymbol.groups => SolarIconsBold.usersGroupRounded,
   }, size: size);
 }
 

@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, TargetPlatform, listEquals;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/material.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart' as preview;
@@ -331,7 +331,7 @@ class _DetailCloudflareBlockedState extends State<_DetailCloudflareBlocked> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                MingCuteIcons.mgc_safe_shield_fill,
+                SolarIconsBold.shieldCheck,
                 size: 40,
                 color: _cloudflareOrange,
               ),
@@ -369,7 +369,7 @@ class _DetailCloudflareBlockedState extends State<_DetailCloudflareBlocked> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(MingCuteIcons.mgc_safe_shield_fill, size: 20),
+                  : const Icon(SolarIconsBold.shieldCheck, size: 20),
               label: Text(context.l10n.solveCloudflare),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _cloudflareOrange,
@@ -2632,8 +2632,8 @@ class _DetailViewState extends State<_DetailView>
                     final offline = state.error == 'offline';
                     return EmptyState(
                       icon: offline
-                          ? MingCuteIcons.mgc_wifi_off_fill
-                          : MingCuteIcons.mgc_warning_fill,
+                          ? SolarIconsBold.cloudCross
+                          : SolarIconsBold.dangerTriangle,
                       message: offline
                           ? '${context.l10n.offlineTitle}\n${context.l10n.offlineBody}'
                           : _limitSeconds(state.error) != null
@@ -3035,10 +3035,7 @@ class _DetailViewState extends State<_DetailView>
           hasScheduledVideos: detail.hasScheduledVideos,
         ),
         // ── Comments: not built yet ─────────────────────────────────────────
-        _emptyTab(
-          MingCuteIcons.mgc_message_3_fill,
-          context.l10n.watchComingSoon,
-        ),
+        _emptyTab(SolarIconsBold.chatRound, context.l10n.watchComingSoon),
       ],
     );
 
@@ -3222,8 +3219,8 @@ class _DetailViewState extends State<_DetailView>
                               loading: state.episodesLoading,
                               label: buttonLabel,
                               icon: isReading
-                                  ? MingCuteIcons.mgc_book_2_fill
-                                  : MingCuteIcons.mgc_play_fill,
+                                  ? SolarIconsBold.book
+                                  : SolarIconsBold.play,
                               onPressed: eps.isNotEmpty
                                   ? () => _openPlayer(
                                       eps,
@@ -3303,8 +3300,8 @@ class _DetailViewState extends State<_DetailView>
                     children: [
                       _IconAction(
                         icon: _inMyList
-                            ? MingCuteIcons.mgc_bookmark_fill
-                            : MingCuteIcons.mgc_bookmark_add_fill,
+                            ? SolarIconsBold.bookmark
+                            : SolarIconsBold.bookmarkOpened,
                         active: _inMyList,
                         // Reading-aware: a manga on your list is "Reading", not
                         // "Watching". Display only — the stored status is still
@@ -3324,8 +3321,8 @@ class _DetailViewState extends State<_DetailView>
                               (!state.episodesLoading && eps.isNotEmpty)))
                         _IconAction(
                           icon: _subscribed
-                              ? MingCuteIcons.mgc_notification_newdot_fill
-                              : MingCuteIcons.mgc_notification_fill,
+                              ? SolarIconsBold.bellBing
+                              : SolarIconsBold.bell,
                           active: _subscribed,
                           label: context.l10n.notify,
                           tooltip: _subscribed
@@ -3338,8 +3335,8 @@ class _DetailViewState extends State<_DetailView>
                       if (_trackingAvailable(detail))
                         _IconAction(
                           icon: _tracked
-                              ? MingCuteIcons.mgc_check_circle_fill
-                              : MingCuteIcons.mgc_refresh_2_line,
+                              ? SolarIconsBold.checkCircle
+                              : SolarIconsBold.restart,
                           active: _tracked,
                           label: context.l10n.tracking,
                           tooltip: _tracked
@@ -3348,13 +3345,13 @@ class _DetailViewState extends State<_DetailView>
                           onTap: () => _openTrackingSheet(detail),
                         ),
                       _IconAction(
-                        icon: MingCuteIcons.mgc_share_forward_fill,
+                        icon: SolarIconsBold.share,
                         label: context.l10n.share,
                         tooltip: context.l10n.share,
                         onTap: () => _share(detail, sourceName),
                       ),
                       _IconAction(
-                        icon: MingCuteIcons.mgc_earth_fill,
+                        icon: SolarIconsBold.global,
                         label: context.l10n.web,
                         tooltip: context.l10n.openSourceSite,
                         onTap: _openSourceSite,
@@ -3363,7 +3360,7 @@ class _DetailViewState extends State<_DetailView>
                       // there's nothing to put in an EPUB.
                       if (detail.type == ProviderType.novel)
                         _IconAction(
-                          icon: MingCuteIcons.mgc_align_bottom_fill,
+                          icon: SolarIconsBold.screenShare,
                           label: context.l10n.epub,
                           tooltip: context.l10n.exportAsEpub,
                           onTap: () => showEpubExportSheet(
@@ -3395,7 +3392,7 @@ class _DetailViewState extends State<_DetailView>
                                 : context.l10n.episodes),
                     ],
                     trailingLabel: context.l10n.watchComments,
-                    trailingIcon: MingCuteIcons.mgc_message_3_fill,
+                    trailingIcon: SolarIconsBold.chatRound,
                   ),
                   tint: ThemeController.adaptiveColour ? _tint : null,
                 ),
@@ -3502,15 +3499,15 @@ class _LoadFailureBannerState extends State<_LoadFailureBanner> {
     // not describe an AniList outage two different ways depending on where you
     // happen to be standing.
     final (icon, title, body) = offline
-        ? (MingCuteIcons.mgc_wifi_off_fill, l10n.offlineTitle, l10n.offlineBody)
+        ? (SolarIconsBold.cloudCross, l10n.offlineTitle, l10n.offlineBody)
         : secs != null
         ? (
-            MingCuteIcons.mgc_sandglass_fill,
+            SolarIconsBold.hourglass,
             l10n.providerNeedsBreather(widget.service),
             l10n.providerNeedsBreatherBody(secs),
           )
         : (
-            MingCuteIcons.mgc_cloud_lightning_fill,
+            SolarIconsBold.cloudBolt,
             widget.isMetadataProvider
                 ? l10n.providerHavingAMoment(widget.service)
                 : l10n.sourceNotAnswering(widget.service),
@@ -3574,7 +3571,7 @@ class _LoadFailureBannerState extends State<_LoadFailureBanner> {
                         width: 32,
                         height: 32,
                       ),
-                      icon: const Icon(MingCuteIcons.mgc_close_line, size: 18),
+                      icon: const Icon(SolarIconsBold.closeCircle, size: 18),
                       color: AppColors.textTertiary,
                       onPressed: () {
                         _hide?.cancel();

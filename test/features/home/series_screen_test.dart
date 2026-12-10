@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:watch_app/core/di/injector.dart';
 import 'package:watch_app/core/models/media_item.dart';
 import 'package:watch_app/core/models/provider_info.dart';
@@ -170,7 +170,7 @@ void main() {
     final store = _MemorySeriesGroupStore();
     await _pump(t, store);
 
-    await t.tap(find.byIcon(MingCuteIcons.mgc_edit_2_fill));
+    await t.tap(find.byIcon(SolarIconsBold.pen));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'Renamed');
     await t.tap(find.text('Save'));
@@ -183,7 +183,7 @@ void main() {
     final store = _MemorySeriesGroupStore();
     await _pump(t, store);
 
-    await t.tap(find.byIcon(MingCuteIcons.mgc_delete_2_fill));
+    await t.tap(find.byIcon(SolarIconsBold.trashBin2));
     await t.pumpAndSettle();
     await t.tap(find.text('Delete'));
     await t.pumpAndSettle();

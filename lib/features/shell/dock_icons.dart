@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import '../../core/ui/nav_prefs.dart';
 
 /// Mobile dock and Settings preview use the same filled glyph in both states.
 IconData dockIconFor(DockTab tab) => switch (tab) {
-  DockTab.home => MingCuteIcons.mgc_home_3_fill,
-  DockTab.myList => MingCuteIcons.mgc_bookmark_fill,
-  DockTab.downloads => MingCuteIcons.mgc_download_2_fill,
-  DockTab.history => MingCuteIcons.mgc_clock_2_fill,
-  DockTab.sources => MingCuteIcons.mgc_plugin_fill,
-  DockTab.search => MingCuteIcons.mgc_search_2_fill,
-  DockTab.profile => MingCuteIcons.mgc_user_3_fill,
+  DockTab.home => SolarIconsBold.home,
+  DockTab.myList => SolarIconsBold.bookmark,
+  DockTab.downloads => SolarIconsBold.download,
+  DockTab.history => SolarIconsBold.history,
+  DockTab.sources => SolarIconsBold.plugCircle,
+  DockTab.search => SolarIconsBold.roundedMagnifier,
+  DockTab.profile => SolarIconsBold.userRounded,
 };
 
-/// Balances the visible silhouette inside MingCute's common font box.
+/// Balances the visible silhouette inside Solar Bold's common font box.
 double dockIconSizeFor(DockTab tab) => switch (tab) {
   DockTab.myList => 21.0,
   DockTab.sources => 23.5,

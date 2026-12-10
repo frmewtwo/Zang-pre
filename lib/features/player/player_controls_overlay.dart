@@ -188,7 +188,7 @@ class _ControlsOverlay extends StatelessWidget {
                               ),
                               IconButton(
                                 icon: const Icon(
-                                  MingCuteIcons.mgc_close_line,
+                                  SolarIconsBold.closeCircle,
                                   color: AppColors.textSecondary,
                                 ),
                                 tooltip: ctx.l10n.close,
@@ -207,7 +207,7 @@ class _ControlsOverlay extends StatelessWidget {
                               children: [
                                 if (onFullscreen != null)
                                   _MoreRow(
-                                    icon: MingCuteIcons.mgc_fullscreen_fill,
+                                    icon: SolarIconsBold.fullScreen,
                                     label: ctx.l10n.openingLayoutFullscreen,
                                     onTap: () {
                                       Navigator.pop(ctx);
@@ -215,7 +215,7 @@ class _ControlsOverlay extends StatelessWidget {
                                     },
                                   ),
                                 _MoreRow(
-                                  icon: MingCuteIcons.mgc_chip_fill,
+                                  icon: SolarIconsBold.cpu,
                                   label: ctx.l10n.decoderColon(decoderLabel),
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -224,8 +224,8 @@ class _ControlsOverlay extends StatelessWidget {
                                 ),
                                 _MoreRow(
                                   icon: enhanceActive
-                                      ? MingCuteIcons.mgc_sparkles_fill
-                                      : MingCuteIcons.mgc_sparkles_fill,
+                                      ? SolarIconsBold.stars
+                                      : SolarIconsBold.stars,
                                   label: ctx.l10n.anime4kEnhancement,
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -233,7 +233,7 @@ class _ControlsOverlay extends StatelessWidget {
                                   },
                                 ),
                                 _MoreRow(
-                                  icon: MingCuteIcons.mgc_palette_fill,
+                                  icon: SolarIconsBold.palette,
                                   label: ctx.l10n.colour,
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -241,7 +241,7 @@ class _ControlsOverlay extends StatelessWidget {
                                   },
                                 ),
                                 _MoreRow(
-                                  icon: MingCuteIcons.mgc_camera_fill,
+                                  icon: SolarIconsBold.camera,
                                   label: ctx.l10n.snapshot,
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -250,8 +250,8 @@ class _ControlsOverlay extends StatelessWidget {
                                 ),
                                 _MoreRow(
                                   icon: sleepActive
-                                      ? MingCuteIcons.mgc_moon_fill
-                                      : MingCuteIcons.mgc_moon_fill,
+                                      ? SolarIconsBold.moon
+                                      : SolarIconsBold.moon,
                                   label: ctx.l10n.sleepTimer,
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -260,8 +260,7 @@ class _ControlsOverlay extends StatelessWidget {
                                 ),
                                 if (onMinimize != null)
                                   _MoreRow(
-                                    icon:
-                                        MingCuteIcons.mgc_fullscreen_exit_fill,
+                                    icon: SolarIconsBold.quitFullScreen,
                                     label: 'Minimize player',
                                     onTap: () {
                                       Navigator.pop(ctx);
@@ -270,7 +269,7 @@ class _ControlsOverlay extends StatelessWidget {
                                   ),
                                 if (onPip != null)
                                   _MoreRow(
-                                    icon: MingCuteIcons.mgc_layout_4_fill,
+                                    icon: SolarIconsBold.pip,
                                     label: ctx.l10n.pictureInPicture,
                                     onTap: () {
                                       Navigator.pop(ctx);
@@ -279,8 +278,7 @@ class _ControlsOverlay extends StatelessWidget {
                                   ),
                                 if (onSwitchPlayer != null)
                                   _MoreRow(
-                                    icon: MingCuteIcons
-                                        .mgc_transfer_horizontal_line,
+                                    icon: SolarIconsBold.transferHorizontal,
                                     label: ctx.l10n.switchPlayer,
                                     onTap: () {
                                       Navigator.pop(ctx);
@@ -289,8 +287,8 @@ class _ControlsOverlay extends StatelessWidget {
                                   ),
                                 _MoreRow(
                                   icon: ambientActive
-                                      ? MingCuteIcons.mgc_gradienter_fill
-                                      : MingCuteIcons.mgc_gradienter_fill,
+                                      ? SolarIconsBold.radialBlur
+                                      : SolarIconsBold.radialBlur,
                                   label: ambientActive
                                       ? ctx.l10n.ambientPlayer
                                       : '${ctx.l10n.ambientPlayer} · ${ctx.l10n.off}',
@@ -348,8 +346,8 @@ class _ControlsOverlay extends StatelessWidget {
                   return IconButton(
                     icon: Icon(
                       castCtrl.state == CastState.connected
-                          ? MingCuteIcons.mgc_airplay_fill
-                          : MingCuteIcons.mgc_airplay_fill,
+                          ? SolarIconsBold.screencast
+                          : SolarIconsBold.screencast,
                       color: Colors.white,
                     ),
                     tooltip: context.l10n.cast,
@@ -364,7 +362,7 @@ class _ControlsOverlay extends StatelessWidget {
             out.add(
               IconButton(
                 icon: Icon(
-                  MingCuteIcons.mgc_information_fill,
+                  SolarIconsBold.infoCircle,
                   color: infoOpen ? AppColors.accent : Colors.white,
                 ),
                 tooltip: context.l10n.playbackStats,
@@ -395,68 +393,52 @@ class _ControlsOverlay extends StatelessWidget {
     final c = controller;
     switch (id) {
       case 'speed':
-        return (MingCuteIcons.mgc_dashboard_2_fill, 'Playback speed', onSpeed);
+        return (SolarIconsBold.speedometerMax, 'Playback speed', onSpeed);
       case 'tracks':
-        return (
-          MingCuteIcons.mgc_subtitle_fill,
-          'Audio & subtitles',
-          onAudioSubs,
-        );
+        return (SolarIconsBold.subtitles, 'Audio & subtitles', onAudioSubs);
       case 'quality':
         // Nothing to switch inside the stream that's playing -> no button,
         // rather than a menu of other servers pretending to be qualities.
         if (state.qualities.isEmpty && c.mediaVideoTracks.length <= 1) {
           return null;
         }
-        return (MingCuteIcons.mgc_film_fill, 'Quality', onQuality);
+        return (SolarIconsBold.clapperboard, 'Quality', onQuality);
       case 'sources':
-        return (MingCuteIcons.mgc_layers_fill, 'Sources', onSources);
+        return (SolarIconsBold.layers, 'Sources', onSources);
       case 'more':
-        return (
-          MingCuteIcons.mgc_more_2_fill,
-          'More',
-          () => _showMore(context),
-        );
+        return (SolarIconsBold.menuDots, 'More', () => _showMore(context));
       case 'episodes':
         if (onEpisodes == null) return null;
-        return (MingCuteIcons.mgc_film_fill, 'Episodes', onEpisodes!);
+        return (SolarIconsBold.clapperboard, 'Episodes', onEpisodes!);
       case 'fit':
         return (_fitIcon(zoomLabel), 'Aspect ratio · $zoomLabel', onZoom);
       case 'rotate':
         return (
-          MingCuteIcons.mgc_rotate_to_horizontal_fill,
+          SolarIconsBold.smartphoneRotateOrientation,
           portraitMode ? 'Landscape' : 'Portrait',
           onRotate,
         );
       case 'decoder':
-        return (
-          MingCuteIcons.mgc_chip_fill,
-          'Decoder · $decoderLabel',
-          onDecoder,
-        );
+        return (SolarIconsBold.cpu, 'Decoder · $decoderLabel', onDecoder);
       case 'enhance':
         return (
-          enhanceActive
-              ? MingCuteIcons.mgc_sparkles_fill
-              : MingCuteIcons.mgc_sparkles_fill,
+          enhanceActive ? SolarIconsBold.stars : SolarIconsBold.stars,
           'Anime4K enhancement',
           onEnhance,
         );
       case 'colour':
-        return (MingCuteIcons.mgc_palette_fill, 'Colour', onColorProfile);
+        return (SolarIconsBold.palette, 'Colour', onColorProfile);
       case 'snapshot':
-        return (MingCuteIcons.mgc_camera_fill, 'Snapshot', onScreenshot);
+        return (SolarIconsBold.camera, 'Snapshot', onScreenshot);
       case 'sleep':
         return (
-          sleepActive
-              ? MingCuteIcons.mgc_moon_fill
-              : MingCuteIcons.mgc_moon_fill,
+          sleepActive ? SolarIconsBold.moon : SolarIconsBold.moon,
           'Sleep timer',
           onSleep,
         );
       case 'pip':
         if (onPip == null) return null;
-        return (MingCuteIcons.mgc_layout_4_fill, 'Picture-in-picture', onPip!);
+        return (SolarIconsBold.pip, 'Picture-in-picture', onPip!);
     }
     return null; // unknown id — a layout from a newer build
   }
@@ -590,7 +572,7 @@ class _ControlsOverlay extends StatelessWidget {
                 children: [
                   IconButton(
                     icon: const Icon(
-                      MingCuteIcons.mgc_arrow_left_line,
+                      SolarIconsBold.arrowLeft,
                       color: Colors.white,
                     ),
                     tooltip: context.l10n.back,
@@ -668,10 +650,7 @@ class _ControlsOverlay extends StatelessWidget {
                   // armed timer would show two of the same button.
                   if (sleepActive && !_placedAnywhere('sleep'))
                     IconButton(
-                      icon: Icon(
-                        MingCuteIcons.mgc_moon_fill,
-                        color: AppColors.accent,
-                      ),
+                      icon: Icon(SolarIconsBold.moon, color: AppColors.accent),
                       tooltip: context.l10n.sleepTimerOn,
                       onPressed: onSleep,
                     ),
@@ -681,7 +660,7 @@ class _ControlsOverlay extends StatelessWidget {
                   // looking down at the bar you're about to hide.
                   IconButton(
                     icon: const Icon(
-                      MingCuteIcons.mgc_unlock_fill,
+                      SolarIconsBold.lockUnlocked,
                       color: Colors.white,
                     ),
                     tooltip: context.l10n.lockControls,
@@ -689,7 +668,7 @@ class _ControlsOverlay extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(
-                      MingCuteIcons.mgc_settings_3_fill,
+                      SolarIconsBold.settings,
                       color: Colors.white,
                     ),
                     tooltip: context.l10n.settingsTooltip,
@@ -698,7 +677,7 @@ class _ControlsOverlay extends StatelessWidget {
                   if (onChat != null)
                     IconButton(
                       icon: const Icon(
-                        MingCuteIcons.mgc_message_3_fill,
+                        SolarIconsBold.chatRound,
                         color: Colors.white,
                       ),
                       tooltip: context.l10n.chat,
@@ -721,7 +700,7 @@ class _ControlsOverlay extends StatelessWidget {
             children: [
               if (multiEpisode) ...[
                 _TransportButton(
-                  icon: MingCuteIcons.mgc_skip_previous_fill,
+                  icon: SolarIconsBold.skipPrevious,
                   label: context.l10n.previousEpisode,
                   onTap: onPrev,
                 ),
@@ -778,7 +757,7 @@ class _ControlsOverlay extends StatelessWidget {
               if (multiEpisode) ...[
                 const SizedBox(width: 24),
                 _TransportButton(
-                  icon: MingCuteIcons.mgc_skip_forward_fill,
+                  icon: SolarIconsBold.skipNext,
                   label: context.l10n.nextEpisode2,
                   onTap: hasNext
                       ? () {

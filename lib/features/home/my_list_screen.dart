@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/tracker/tracker_item_url.dart';
@@ -454,7 +454,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       child: Row(
         children: [
           Icon(
-            MingCuteIcons.mgc_search_2_fill,
+            SolarIconsBold.roundedMagnifier,
             size: 18,
             color: AppColors.textSecondary,
           ),
@@ -572,7 +572,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                       _pillIcon(
                         _searching
                             ? Icons.close_rounded
-                            : MingCuteIcons.mgc_search_2_fill,
+                            : SolarIconsBold.roundedMagnifier,
                         l10n.search2,
                         _toggleSearch,
                         active: _query.isNotEmpty,
@@ -771,7 +771,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
           shape: const CircleBorder(),
         ),
         onPressed: controller.isOpen ? controller.close : controller.open,
-        icon: const Icon(MingCuteIcons.mgc_more_2_fill, size: 18),
+        icon: const Icon(SolarIconsBold.menuDots, size: 18),
       ),
     );
   }

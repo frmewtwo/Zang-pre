@@ -6,7 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../tv/tv_back_button.dart';
 import '../tv/tv_list_focusable.dart';
-import 'ming_cute_icon.dart';
+import 'solar_icon.dart';
 import 'settings_search_target.dart';
 
 /// Opts a Settings subtree into the mobile surfaces and control theme.
@@ -265,7 +265,7 @@ class SettingsTile extends StatelessWidget {
           ? Icons.chevron_left_rounded
           : Icons.chevron_right_rounded;
       trailingWidget = Icon(
-        mobile ? mingCuteIcon(chevron) : chevron,
+        mobile ? solarIcon(chevron) : chevron,
         color: chevronColor,
         size: 20,
       );
@@ -286,7 +286,7 @@ class SettingsTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(mobile ? 12 : 10),
           ),
           child: Icon(
-            mobile ? mingCuteIcon(icon) : icon,
+            mobile ? solarIcon(icon) : icon,
             color: accented
                 ? accentTint
                 : mobile

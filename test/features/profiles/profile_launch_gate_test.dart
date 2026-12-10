@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/app_mode.dart';
@@ -580,7 +580,7 @@ void main() {
     expect(find.text('Ask who is watching on launch'), findsOneWidget);
     expect(observer.pushes, pushesBeforeManage);
 
-    await tester.tap(find.byIcon(MingCuteIcons.mgc_left_line));
+    await tester.tap(find.byIcon(SolarIconsBold.altArrowLeft));
     await tester.pumpAndSettle();
     expect(find.text("Who's watching?"), findsOneWidget);
   });

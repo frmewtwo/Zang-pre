@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -1073,7 +1073,7 @@ class _SearchViewState extends State<_SearchView>
           child: Padding(
             padding: EdgeInsets.all(meta ? 0 : 8),
             child: const Icon(
-              MingCuteIcons.mgc_search_2_fill,
+              SolarIconsBold.roundedMagnifier,
               size: 20,
               color: AppColors.textTertiary,
             ),
@@ -1149,7 +1149,7 @@ class _SearchViewState extends State<_SearchView>
                   icon: Transform.translate(
                     offset: Offset(_voiceAvailable ? -2 : 0, 0),
                     child: const Icon(
-                      MingCuteIcons.mgc_close_line,
+                      SolarIconsBold.closeCircle,
                       size: 18,
                       color: AppColors.textTertiary,
                     ),
@@ -1693,7 +1693,7 @@ class _SearchViewState extends State<_SearchView>
     // could not do anything.
     if (widget.scope == SearchScope.library) {
       return _iconWithBadge(
-        icon: MingCuteIcons.mgc_filter_2_fill,
+        icon: SolarIconsBold.tuning_2,
         tooltip: context.l10n.filters,
         count: _metaFilterCount,
         onPressed: _openMetaFilters,

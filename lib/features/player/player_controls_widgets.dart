@@ -139,7 +139,7 @@ class _MegaSkipPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                MingCuteIcons.mgc_arrows_right_line,
+                SolarIconsBold.doubleAltArrowRight,
                 color: Colors.white,
                 size: 18,
               ),
@@ -221,9 +221,9 @@ Widget _withTooltip(
 /// Aspect-mode icon. The fit button dropped its text label to keep every
 /// button the same width, so the icon has to carry which mode you're on.
 IconData _fitIcon(String label) => switch (label) {
-  'Fill' => MingCuteIcons.mgc_fullscreen_fill,
-  'Stretch' => MingCuteIcons.mgc_fullscreen_fill,
-  _ => MingCuteIcons.mgc_fullscreen_fill,
+  'Fill' => SolarIconsBold.fullScreen,
+  'Stretch' => SolarIconsBold.fullScreen,
+  _ => SolarIconsBold.fullScreen,
 };
 
 /// One translucent capsule holding a set of [_BarButton]s. Grouping them means
@@ -366,9 +366,7 @@ class _AnimatedPlayPause extends StatelessWidget {
             ),
           ),
           child: Icon(
-            playing
-                ? MingCuteIcons.mgc_pause_fill
-                : MingCuteIcons.mgc_play_fill,
+            playing ? SolarIconsBold.pause : SolarIconsBold.play,
             key: ValueKey<bool>(playing),
             color: Colors.white,
             size: 34,

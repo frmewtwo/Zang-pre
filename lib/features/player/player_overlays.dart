@@ -10,16 +10,14 @@ class _AdjustHud extends StatelessWidget {
   IconData get _icon {
     if (isBrightness) {
       return value < 0.35
-          ? MingCuteIcons.mgc_sun_fill
-          : (value < 0.7
-                ? MingCuteIcons.mgc_sun_fill
-                : MingCuteIcons.mgc_sun_fill);
+          ? SolarIconsBold.sun
+          : (value < 0.7 ? SolarIconsBold.sun : SolarIconsBold.sun);
     }
     return value <= 0.01
-        ? MingCuteIcons.mgc_volume_off_fill
+        ? SolarIconsBold.volumeCross
         : (value < 0.5
-              ? MingCuteIcons.mgc_volume_mute_fill
-              : MingCuteIcons.mgc_volume_fill);
+              ? SolarIconsBold.volumeSmall
+              : SolarIconsBold.volumeLoud);
   }
 
   @override
@@ -173,8 +171,8 @@ class _SeekIndicatorState extends State<_SeekIndicator>
                     ),
                     child: Icon(
                       left
-                          ? MingCuteIcons.mgc_fast_rewind_fill
-                          : MingCuteIcons.mgc_fast_forward_fill,
+                          ? SolarIconsBold.rewindBack
+                          : SolarIconsBold.rewindForward,
                       color: AppColors.accent,
                       size: 30,
                     ),

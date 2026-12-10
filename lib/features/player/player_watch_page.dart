@@ -7,7 +7,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
-import 'package:ming_cute_icons/ming_cute_icons.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/physics.dart';
 
 import '../../core/di/injector.dart';
@@ -641,7 +641,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
         children: [
           if (speed) ...[
             const Icon(
-              MingCuteIcons.mgc_fast_forward_fill,
+              SolarIconsBold.rewindForward,
               color: Colors.white,
               size: 18,
             ),
@@ -1041,7 +1041,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                     ignoring: !_controlsVisible,
                     child: WatchPlayerButton(
                       key: const ValueKey('watch-back'),
-                      icon: MingCuteIcons.mgc_left_line,
+                      icon: SolarIconsBold.altArrowLeft,
                       label: context.l10n.back,
                       size: 32,
                       iconSize: 18,
@@ -1076,7 +1076,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 maintainAnimation: true,
                                 maintainSize: true,
                                 child: WatchPlayerButton(
-                                  icon: MingCuteIcons.mgc_skip_previous_fill,
+                                  icon: SolarIconsBold.skipPrevious,
                                   label: context.l10n.previousEpisode,
                                   size: 44,
                                   iconSize: 24,
@@ -1089,8 +1089,8 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                               WatchPlayerButton(
                                 key: const ValueKey('watch-play'),
                                 icon: _playing
-                                    ? MingCuteIcons.mgc_pause_fill
-                                    : MingCuteIcons.mgc_play_fill,
+                                    ? SolarIconsBold.pause
+                                    : SolarIconsBold.play,
                                 label: busy
                                     ? context.l10n.loading
                                     : (_playing
@@ -1113,7 +1113,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 maintainAnimation: true,
                                 maintainSize: true,
                                 child: WatchPlayerButton(
-                                  icon: MingCuteIcons.mgc_skip_forward_fill,
+                                  icon: SolarIconsBold.skipNext,
                                   label: context.l10n.nextEpisode,
                                   size: 44,
                                   iconSize: 24,
@@ -1323,7 +1323,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                   height: 32,
                                 ),
                                 icon: const Icon(
-                                  MingCuteIcons.mgc_fullscreen_fill,
+                                  SolarIconsBold.fullScreen,
                                   color: Colors.white,
                                   size: 24,
                                 ),
@@ -1471,14 +1471,10 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
       padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
       child: Row(
         children: [
-          _chip(MingCuteIcons.mgc_server_fill, serverLabel, widget.onServer),
-          _chip(MingCuteIcons.mgc_headphone_fill, l10n.audio, widget.onAudio),
-          _chip(
-            MingCuteIcons.mgc_subtitle_fill,
-            l10n.subtitles,
-            widget.onSubtitles,
-          ),
-          _chip(MingCuteIcons.mgc_more_1_fill, l10n.more, widget.onMore),
+          _chip(SolarIconsBold.server, serverLabel, widget.onServer),
+          _chip(SolarIconsBold.headphonesRound, l10n.audio, widget.onAudio),
+          _chip(SolarIconsBold.subtitles, l10n.subtitles, widget.onSubtitles),
+          _chip(SolarIconsBold.menuDotsCircle, l10n.more, widget.onMore),
         ],
       ),
     );
@@ -1580,11 +1576,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Icon(
-                MingCuteIcons.mgc_message_3_fill,
-                color: AppColors.accent,
-                size: 22,
-              ),
+              Icon(SolarIconsBold.chatRound, color: AppColors.accent, size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1607,7 +1599,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                 ),
               ),
               Icon(
-                MingCuteIcons.mgc_right_line,
+                SolarIconsBold.altArrowRight,
                 color: AppColors.textSecondary,
               ),
             ],
@@ -1643,7 +1635,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               const Spacer(),
               if (!widget.isMovie) ...[
                 _roundBtn(
-                  MingCuteIcons.mgc_search_2_fill,
+                  SolarIconsBold.roundedMagnifier,
                   l10n.findEpisode,
                   () => _openJumpDialog(l10n),
                 ),
@@ -1651,9 +1643,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               ],
               if (!widget.isMovie || widget.episodes.length > 1) ...[
                 _roundBtn(
-                  _grid
-                      ? MingCuteIcons.mgc_list_check_fill
-                      : MingCuteIcons.mgc_grid_2_fill,
+                  _grid ? SolarIconsBold.listCheck : SolarIconsBold.widget,
                   _grid ? l10n.listView : l10n.gridView,
                   () => setState(() => _grid = !_grid),
                 ),
@@ -1749,7 +1739,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
   Widget _moreMenu(AppLocalizations l10n) {
     return PopupMenuButton<_WatchEpisodeAction>(
       tooltip: l10n.more,
-      icon: const Icon(MingCuteIcons.mgc_more_2_fill, size: 20),
+      icon: const Icon(SolarIconsBold.menuDots, size: 20),
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surface2,
@@ -1777,13 +1767,13 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
       itemBuilder: (_) => [
         _episodeMenuItem(
           _WatchEpisodeAction.reverse,
-          MingCuteIcons.mgc_transfer_vertical_line,
+          SolarIconsBold.transferVertical,
           l10n.watchReverseOrder,
           _reversed,
         ),
         _episodeMenuItem(
           _WatchEpisodeAction.autoplay,
-          MingCuteIcons.mgc_play_circle_fill,
+          SolarIconsBold.playCircle,
           l10n.watchAutoplay,
           widget.autoplay,
         ),
@@ -1810,7 +1800,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
           width: 20,
           height: 20,
           child: checked
-              ? const Icon(MingCuteIcons.mgc_check_line, size: 18)
+              ? const Icon(SolarIconsBold.verifiedCheck, size: 18)
               : null,
         ),
       ],
@@ -1839,7 +1829,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               ),
               const SizedBox(width: 6),
               const Icon(
-                MingCuteIcons.mgc_down_line,
+                SolarIconsBold.altArrowDown,
                 color: AppColors.textPrimary,
                 size: 22,
               ),
@@ -1933,7 +1923,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               ),
             ),
             if (selected)
-              Icon(MingCuteIcons.mgc_check_line, color: AppColors.accent),
+              Icon(SolarIconsBold.verifiedCheck, color: AppColors.accent),
           ],
         ),
       ),
@@ -2001,8 +1991,8 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                 ListTile(
                   leading: Icon(
                     watched
-                        ? MingCuteIcons.mgc_list_check_fill
-                        : MingCuteIcons.mgc_check_circle_fill,
+                        ? SolarIconsBold.listCheck
+                        : SolarIconsBold.checkCircle,
                   ),
                   title: Text(
                     watched ? 'Mark as unwatched' : 'Mark as watched',
@@ -2012,9 +2002,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
               if (widget.onPlayMirror != null &&
                   (ep.unavailableReason ?? '').trim().isEmpty)
                 ListTile(
-                  leading: const Icon(
-                    MingCuteIcons.mgc_transfer_horizontal_line,
-                  ),
+                  leading: const Icon(SolarIconsBold.transferHorizontal),
                   title: Text(context.l10n.playMirror),
                   onTap: () => Navigator.pop(ctx, _WatchRowAction.mirror),
                 ),
@@ -2068,7 +2056,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                           child: Padding(
                             padding: EdgeInsets.all(4),
                             child: Icon(
-                              MingCuteIcons.mgc_check_circle_fill,
+                              SolarIconsBold.checkCircle,
                               color: Colors.white,
                               size: 20,
                             ),
@@ -2077,7 +2065,7 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                       if (ep.current)
                         const Center(
                           child: Icon(
-                            MingCuteIcons.mgc_play_circle_fill,
+                            SolarIconsBold.playCircle,
                             color: Colors.white,
                             size: 28,
                           ),

@@ -596,7 +596,7 @@ class _PlayButton extends StatelessWidget {
   const _PlayButton({
     required this.label,
     this.onPressed,
-    this.icon = MingCuteIcons.mgc_play_fill,
+    this.icon = SolarIconsBold.play,
     this.loading = false,
     this.pill = false,
   });
@@ -688,7 +688,7 @@ class _DownloadButton extends StatelessWidget {
                 width: 52,
                 height: 52,
                 child: Icon(
-                  MingCuteIcons.mgc_download_2_fill,
+                  SolarIconsBold.download,
                   color: Colors.white,
                   size: 24,
                   semanticLabel: label,
@@ -714,7 +714,7 @@ class _DownloadButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
-                  MingCuteIcons.mgc_download_2_fill,
+                  SolarIconsBold.download,
                   color: Colors.white,
                   size: 24,
                 ),

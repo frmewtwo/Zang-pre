@@ -7,7 +7,7 @@ import '../di/injector.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_controller.dart';
 import 'liquid_nav_glass.dart';
-import 'ming_cute_icon.dart';
+import 'solar_icon.dart';
 import 'nav_prefs.dart';
 import 'settings_widgets.dart';
 
@@ -199,7 +199,7 @@ class FloatingGlassCircleButton extends StatelessWidget {
       final content =
           child ??
           Icon(
-            icon == null ? null : mingCuteIcon(icon!),
+            icon == null ? null : solarIcon(icon!),
             size: iconSize,
             color: effectiveFg,
           );
@@ -280,7 +280,7 @@ class FloatingGlassClusterAction extends StatelessWidget {
         final content =
             child ??
             Icon(
-              icon == null ? null : mingCuteIcon(icon!),
+              icon == null ? null : solarIcon(icon!),
               size: iconSize,
               color: effectiveFg,
             );
