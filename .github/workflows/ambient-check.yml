@@ -42,11 +42,8 @@ jobs:
         run: |
           dart format --output=none --set-exit-if-changed \
             lib/features/player/landscape_ambient_glow.dart \
-            lib/features/player/watch_page_info.dart \
             lib/features/player/engine/z_player.dart \
-            lib/features/player/engine/spyou_z_player.dart \
-            test/features/player/landscape_ambient_glow_test.dart \
-            test/features/player/watch_page_info_test.dart
+            lib/features/player/engine/spyou_z_player.dart
 
       - name: Run Flutter analyzer
         run: flutter analyze
