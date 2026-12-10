@@ -8,6 +8,7 @@ import '../theme/app_text.dart';
 import '../theme/theme_controller.dart';
 import 'animation_prefs.dart';
 import 'liquid_nav_glass.dart';
+import 'ming_cute_icon.dart';
 import 'nav_prefs.dart';
 import 'settings_widgets.dart';
 
@@ -215,7 +216,13 @@ class FloatingGlassCircleButton extends StatelessWidget {
       );
       final fg = iconColor ?? style.foreground;
       final effectiveFg = onPressed == null ? fg.withValues(alpha: 0.42) : fg;
-      final content = child ?? Icon(icon, size: iconSize, color: effectiveFg);
+      final content =
+          child ??
+          Icon(
+            icon == null ? null : mingCuteIcon(icon!),
+            size: iconSize,
+            color: effectiveFg,
+          );
       Widget button = GlassContainer(
         key: buttonKey,
         useOwnLayer: true,
@@ -290,7 +297,13 @@ class FloatingGlassClusterAction extends StatelessWidget {
         );
         final fg = iconColor ?? style.foreground;
         final effectiveFg = onPressed == null ? fg.withValues(alpha: 0.42) : fg;
-        final content = child ?? Icon(icon, size: iconSize, color: effectiveFg);
+        final content =
+            child ??
+            Icon(
+              icon == null ? null : mingCuteIcon(icon!),
+              size: iconSize,
+              color: effectiveFg,
+            );
         Widget item = Material(
           key: buttonKey,
           type: MaterialType.transparency,
@@ -433,7 +446,9 @@ class FloatingGlassHeaderBar extends StatelessWidget {
         leading ??
         (showBack
             ? FloatingGlassCircleButton(
-                icon: Icons.arrow_back_ios_new_rounded,
+                icon: Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_right_rounded
+                    : Icons.arrow_back_ios_new_rounded,
                 iconSize: 19,
                 tooltip: l.backButtonTooltip,
                 scrollProgress: scrollProgress,
@@ -535,7 +550,9 @@ class _FloatingGlassPageAppBar extends StatelessWidget
     final leadingButton = leading is IconButton
         ? FloatingGlassCircleButton(
             buttonKey: leading.key,
-            icon: Icons.arrow_back_ios_new_rounded,
+            icon: Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_right_rounded
+                : Icons.arrow_back_ios_new_rounded,
             tooltip:
                 leading.tooltip ??
                 MaterialLocalizations.of(context).backButtonTooltip,

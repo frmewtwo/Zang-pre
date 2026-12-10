@@ -27,6 +27,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ming_cute_icons/ming_cute_icons.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/app_mode.dart';
 import 'package:watch_app/core/di/injector.dart';
@@ -677,8 +678,8 @@ void main() {
       expect(tester.getSize(find.byTooltip('More')), const Size(36, 36));
       expect(tester.getSize(find.byTooltip('Search…')), const Size(36, 36));
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.more_vert_rounded)).size,
-        tester.widget<Icon>(find.byIcon(Icons.search_rounded)).size,
+        tester.widget<Icon>(find.byIcon(MingCuteIcons.mgc_more_2_fill)).size,
+        tester.widget<Icon>(find.byIcon(MingCuteIcons.mgc_search_2_fill)).size,
       );
 
       final menuStyle = menuAnchor.style;
@@ -694,7 +695,7 @@ void main() {
         menuStyle?.shape?.resolve(const <WidgetState>{}),
         isA<RoundedRectangleBorder>(),
       );
-      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.tap(find.byIcon(MingCuteIcons.mgc_more_2_fill));
       await tester.pumpAndSettle();
 
       final before = observer.pushed.length;

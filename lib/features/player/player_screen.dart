@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'engine/z_types.dart' show AudioTrack, SubtitleTrack, Track;
 import 'package:flutter/material.dart';
+import 'package:ming_cute_icons/ming_cute_icons.dart';
 import 'package:flutter/rendering.dart' show PaintingContext, RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -3420,7 +3421,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.play_arrow_rounded,
+                            MingCuteIcons.mgc_play_fill,
                             color: Colors.white,
                             size: 20,
                           ),
@@ -3452,7 +3453,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                       alignment: Alignment.center,
                       child: const Icon(
-                        Icons.close_rounded,
+                        MingCuteIcons.mgc_close_line,
                         color: Colors.white,
                         size: 20,
                       ),
@@ -3496,7 +3497,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.skip_next, color: Colors.white, size: 20),
+                  Icon(
+                    MingCuteIcons.mgc_skip_forward_fill,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                   SizedBox(width: 6),
                   Text(
                     'Next Episode',
@@ -3569,7 +3574,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  MingCuteIcons.mgc_message_3_fill,
                   color: AppColors.accent,
                   size: 28,
                 ),
@@ -4518,7 +4523,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         top: 6,
                         left: 6,
                         child: WatchPlayerButton(
-                          icon: Icons.arrow_back_ios_new_rounded,
+                          icon: MingCuteIcons.mgc_left_line,
                           label: context.l10n.back,
                           size: 32,
                           iconSize: 18,
@@ -4592,7 +4597,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 if (_sendingToTv)
                   const CircularProgressIndicator()
                 else
-                  const Icon(Icons.connected_tv_rounded, size: 48),
+                  const Icon(MingCuteIcons.mgc_tv_1_fill, size: 48),
                 const SizedBox(height: 20),
                 Text(
                   _remoteError ??
@@ -4655,7 +4660,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off, color: Colors.white54, size: 44),
+                  const Icon(
+                    MingCuteIcons.mgc_cloud_lightning_fill,
+                    color: Colors.white54,
+                    size: 44,
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     _loadError!,
@@ -4769,7 +4778,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.error_outline,
+                        MingCuteIcons.mgc_warning_fill,
                         size: 40,
                         color: AppColors.textTertiary,
                       ),
@@ -5130,7 +5139,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.fast_forward_rounded,
+                                  MingCuteIcons.mgc_fast_forward_fill,
                                   color: Colors.white,
                                   size: 18,
                                 ),
@@ -5275,7 +5284,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _RoundIconButton(
-                                icon: Icons.lock_rounded,
+                                icon: MingCuteIcons.mgc_lock_fill,
                                 onTap: _toggleLock,
                                 semanticLabel: 'Unlock controls',
                               ),
@@ -5372,7 +5381,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
-                                Icons.keyboard_double_arrow_right_rounded,
+                                MingCuteIcons.mgc_arrows_right_line,
                                 color: Colors.white,
                                 size: 22,
                               ),

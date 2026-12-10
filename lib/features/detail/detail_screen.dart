@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, TargetPlatform, listEquals;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/material.dart';
+import 'package:ming_cute_icons/ming_cute_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart' as preview;
@@ -330,7 +331,7 @@ class _DetailCloudflareBlockedState extends State<_DetailCloudflareBlocked> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.shield_rounded,
+                MingCuteIcons.mgc_safe_shield_fill,
                 size: 40,
                 color: _cloudflareOrange,
               ),
@@ -368,7 +369,7 @@ class _DetailCloudflareBlockedState extends State<_DetailCloudflareBlocked> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.shield_rounded, size: 20),
+                  : const Icon(MingCuteIcons.mgc_safe_shield_fill, size: 20),
               label: Text(context.l10n.solveCloudflare),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _cloudflareOrange,
@@ -1602,13 +1603,19 @@ class _DetailViewState extends State<_DetailView>
         manager: manager,
         ref: ref,
         title: title,
-        nuvioHints: nuvioLinksAvailable ? StremioNuvioHints(
-          tmdbId: detail.tmdbId, imdbId: detail.imdbId, malId: detail.malId,
-          isTv: detail.tmdbIsTv ? true : null,
-          season: episodes[index].season,
-          episode: seasonEpisodeOf(episodes, episodes[index]) ?? episodes[index].number?.toInt(),
-          title: detail.title,
-        ) : null,
+        nuvioHints: nuvioLinksAvailable
+            ? StremioNuvioHints(
+                tmdbId: detail.tmdbId,
+                imdbId: detail.imdbId,
+                malId: detail.malId,
+                isTv: detail.tmdbIsTv ? true : null,
+                season: episodes[index].season,
+                episode:
+                    seasonEpisodeOf(episodes, episodes[index]) ??
+                    episodes[index].number?.toInt(),
+                title: detail.title,
+              )
+            : null,
         bannerUrl: detail.banner ?? detail.cover,
         bannerHeaders: detail.coverHeaders,
       );
@@ -2625,8 +2632,8 @@ class _DetailViewState extends State<_DetailView>
                     final offline = state.error == 'offline';
                     return EmptyState(
                       icon: offline
-                          ? Icons.wifi_off_rounded
-                          : Icons.error_outline,
+                          ? MingCuteIcons.mgc_wifi_off_fill
+                          : MingCuteIcons.mgc_warning_fill,
                       message: offline
                           ? '${context.l10n.offlineTitle}\n${context.l10n.offlineBody}'
                           : _limitSeconds(state.error) != null
@@ -3028,7 +3035,10 @@ class _DetailViewState extends State<_DetailView>
           hasScheduledVideos: detail.hasScheduledVideos,
         ),
         // ── Comments: not built yet ─────────────────────────────────────────
-        _emptyTab(Icons.forum_outlined, context.l10n.watchComingSoon),
+        _emptyTab(
+          MingCuteIcons.mgc_message_3_fill,
+          context.l10n.watchComingSoon,
+        ),
       ],
     );
 
@@ -3212,8 +3222,8 @@ class _DetailViewState extends State<_DetailView>
                               loading: state.episodesLoading,
                               label: buttonLabel,
                               icon: isReading
-                                  ? Icons.menu_book_rounded
-                                  : Icons.play_arrow_rounded,
+                                  ? MingCuteIcons.mgc_book_2_fill
+                                  : MingCuteIcons.mgc_play_fill,
                               onPressed: eps.isNotEmpty
                                   ? () => _openPlayer(
                                       eps,
@@ -3293,8 +3303,8 @@ class _DetailViewState extends State<_DetailView>
                     children: [
                       _IconAction(
                         icon: _inMyList
-                            ? Icons.check_rounded
-                            : Icons.add_rounded,
+                            ? MingCuteIcons.mgc_bookmark_fill
+                            : MingCuteIcons.mgc_bookmark_add_fill,
                         active: _inMyList,
                         // Reading-aware: a manga on your list is "Reading", not
                         // "Watching". Display only — the stored status is still
@@ -3314,8 +3324,8 @@ class _DetailViewState extends State<_DetailView>
                               (!state.episodesLoading && eps.isNotEmpty)))
                         _IconAction(
                           icon: _subscribed
-                              ? Icons.notifications_active_rounded
-                              : Icons.notifications_none_rounded,
+                              ? MingCuteIcons.mgc_notification_newdot_fill
+                              : MingCuteIcons.mgc_notification_fill,
                           active: _subscribed,
                           label: context.l10n.notify,
                           tooltip: _subscribed
@@ -3328,8 +3338,8 @@ class _DetailViewState extends State<_DetailView>
                       if (_trackingAvailable(detail))
                         _IconAction(
                           icon: _tracked
-                              ? Icons.published_with_changes_rounded
-                              : Icons.sync_rounded,
+                              ? MingCuteIcons.mgc_check_circle_fill
+                              : MingCuteIcons.mgc_refresh_2_line,
                           active: _tracked,
                           label: context.l10n.tracking,
                           tooltip: _tracked
@@ -3338,13 +3348,13 @@ class _DetailViewState extends State<_DetailView>
                           onTap: () => _openTrackingSheet(detail),
                         ),
                       _IconAction(
-                        icon: Icons.ios_share_rounded,
+                        icon: MingCuteIcons.mgc_share_forward_fill,
                         label: context.l10n.share,
                         tooltip: context.l10n.share,
                         onTap: () => _share(detail, sourceName),
                       ),
                       _IconAction(
-                        icon: Icons.public_rounded,
+                        icon: MingCuteIcons.mgc_earth_fill,
                         label: context.l10n.web,
                         tooltip: context.l10n.openSourceSite,
                         onTap: _openSourceSite,
@@ -3353,7 +3363,7 @@ class _DetailViewState extends State<_DetailView>
                       // there's nothing to put in an EPUB.
                       if (detail.type == ProviderType.novel)
                         _IconAction(
-                          icon: Icons.output,
+                          icon: MingCuteIcons.mgc_align_bottom_fill,
                           label: context.l10n.epub,
                           tooltip: context.l10n.exportAsEpub,
                           onTap: () => showEpubExportSheet(
@@ -3385,7 +3395,7 @@ class _DetailViewState extends State<_DetailView>
                                 : context.l10n.episodes),
                     ],
                     trailingLabel: context.l10n.watchComments,
-                    trailingIcon: Icons.forum_outlined,
+                    trailingIcon: MingCuteIcons.mgc_message_3_fill,
                   ),
                   tint: ThemeController.adaptiveColour ? _tint : null,
                 ),
@@ -3492,15 +3502,15 @@ class _LoadFailureBannerState extends State<_LoadFailureBanner> {
     // not describe an AniList outage two different ways depending on where you
     // happen to be standing.
     final (icon, title, body) = offline
-        ? (Icons.wifi_off_rounded, l10n.offlineTitle, l10n.offlineBody)
+        ? (MingCuteIcons.mgc_wifi_off_fill, l10n.offlineTitle, l10n.offlineBody)
         : secs != null
         ? (
-            Icons.hourglass_bottom_rounded,
+            MingCuteIcons.mgc_sandglass_fill,
             l10n.providerNeedsBreather(widget.service),
             l10n.providerNeedsBreatherBody(secs),
           )
         : (
-            Icons.cloud_off_rounded,
+            MingCuteIcons.mgc_cloud_lightning_fill,
             widget.isMetadataProvider
                 ? l10n.providerHavingAMoment(widget.service)
                 : l10n.sourceNotAnswering(widget.service),
@@ -3564,7 +3574,7 @@ class _LoadFailureBannerState extends State<_LoadFailureBanner> {
                         width: 32,
                         height: 32,
                       ),
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      icon: const Icon(MingCuteIcons.mgc_close_line, size: 18),
                       color: AppColors.textTertiary,
                       onPressed: () {
                         _hide?.cancel();

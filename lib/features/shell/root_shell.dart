@@ -674,14 +674,8 @@ class _LiquidNavDock extends StatelessWidget {
             ? avatar
             : Hero(tag: viewerProfileHeroTag(profile.id), child: avatar);
       }
-      return Icon(Icons.person_outline_rounded, color: color);
     }
-    final glyph = dockGlyphFor(tab);
-    if (glyph != null) {
-      return DockIcon(glyph, color: color, filled: selected, size: 23);
-    }
-    final icons = _iconFor(tab)!;
-    return Icon(selected ? icons.$2 : icons.$1, color: color);
+    return Icon(dockIconFor(tab), color: color, size: 23);
   }
 
   Widget _profileIconTab(
@@ -944,8 +938,7 @@ class _FloatingDock extends StatelessWidget {
       : _DockItem(
           labelOpacity: labels,
           label: t.localizedLabel(context),
-          glyph: dockGlyphFor(t),
-          icon: _iconFor(t),
+          icon: dockIconFor(t),
           selected: active == t,
           onTap: () => onSelected(t),
         );
@@ -1106,14 +1099,6 @@ class _FloatingDock extends StatelessWidget {
   }
 }
 
-/// (outline, filled) Material icons for tabs with no hand-drawn glyph.
-(IconData, IconData)? _iconFor(DockTab t) => switch (t) {
-  DockTab.downloads => (Icons.download_outlined, Icons.download_rounded),
-  DockTab.history => (Icons.history_outlined, Icons.history_rounded),
-  DockTab.sources => (Icons.extension_outlined, Icons.extension_rounded),
-  _ => null,
-};
-
 /// A quick spring "pop" for a dock icon the moment its tab becomes selected
 /// (scale 0.7 → 1.0 with a soft overshoot). Deselection doesn't animate —
 /// the motion belongs to the tab you're landing on.
@@ -1139,7 +1124,6 @@ class _DockPop extends StatelessWidget {
 class _DockItem extends StatelessWidget {
   const _DockItem({
     required this.label,
-    required this.glyph,
     required this.icon,
     required this.selected,
     required this.onTap,
@@ -1152,11 +1136,7 @@ class _DockItem extends StatelessWidget {
 
   final String label;
 
-  /// Hand-drawn glyph; null when [icon] carries the tab instead.
-  final DockGlyph? glyph;
-
-  /// (outline, filled) Material pair, used when [glyph] is null.
-  final (IconData, IconData)? icon;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1188,13 +1168,7 @@ class _DockItem extends StatelessWidget {
                       child: Center(
                         child: _DockPop(
                           selected: selected,
-                          child: glyph != null
-                              ? DockIcon(glyph!, color: color, filled: selected)
-                              : Icon(
-                                  selected ? icon!.$2 : icon!.$1,
-                                  color: color,
-                                  size: 23,
-                                ),
+                          child: Icon(icon, color: color, size: 23),
                         ),
                       ),
                     ),
@@ -1409,7 +1383,7 @@ class _ProfileDockItem extends StatelessWidget {
                                             ),
                                       ),
                                       child: Icon(
-                                        Icons.person_outline,
+                                        dockIconFor(DockTab.profile),
                                         size: 15,
                                         color: color,
                                       ),

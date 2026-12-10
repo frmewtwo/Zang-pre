@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      SETTINGS_BASE: 717a99f0e7c443a271289b6c13576755b5090958
+      SETTINGS_BASE: 825e0ad5d020688bca193b1d68cc410dc3e01b28
     steps:
       - uses: actions/checkout@v4
         with:
