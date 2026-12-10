@@ -172,10 +172,8 @@ class FloatingGlassMotion extends StatelessWidget {
       tween: Tween<double>(end: progress),
       duration: duration,
       curve: Curves.easeOutCubic,
-      builder: (context, value, content) => Transform.translate(
-        offset: Offset(0, -1.5 * value),
-        child: content,
-      ),
+      builder: (context, value, content) =>
+          Transform.translate(offset: Offset(0, -1.5 * value), child: content),
       child: child,
     );
   }

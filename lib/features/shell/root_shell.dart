@@ -430,11 +430,10 @@ class _RootShellState extends State<RootShell>
           body: NotificationListener<ScrollNotification>(
             // One place, so no screen has to know the dock exists. Returns
             // false throughout — it reads the scroll, never eats it.
-            onNotification: (notification) =>
-                DockScrollCollapse.onNotification(
-                  notification,
-                  enabled: !_keepDockExpanded,
-                ),
+            onNotification: (notification) => DockScrollCollapse.onNotification(
+              notification,
+              enabled: !_keepDockExpanded,
+            ),
             child: Builder(
               builder: (context) {
                 final deferInactiveTabs = ProfileShellScope.shouldDeferTabs(
@@ -551,9 +550,7 @@ class _RootShellState extends State<RootShell>
                         heightFactor: factor,
                         child: child,
                       );
-                      return factor < 1
-                          ? ClipRect(child: aligned)
-                          : aligned;
+                      return factor < 1 ? ClipRect(child: aligned) : aligned;
                     },
                     child: AnimatedSlide(
                       offset: hide ? const Offset(0, 1.6) : Offset.zero,
@@ -596,10 +593,7 @@ class _RootShellState extends State<RootShell>
                               active: _tab,
                               onSelected: _onTabSelected,
                               centre: modesEnabled
-                                  ? BlocBuilder<
-                                      ContentModeCubit,
-                                      ContentMode
-                                    >(
+                                  ? BlocBuilder<ContentModeCubit, ContentMode>(
                                       bloc: sl<ContentModeCubit>(),
                                       builder: (_, mode) => ModeFab(
                                         open: _modeBarOpen,
