@@ -55,7 +55,12 @@ jobs:
           fi
           echo "Changed Dart files:"
           echo "$CHANGED_DART"
-          dart format --output=none --set-exit-if-changed $CHANGED_DART
+          if ! dart format --output=none --set-exit-if-changed $CHANGED_DART; then
+            echo "::error::Format check failed. Formatter diff (CI toolchain):"
+            dart format $CHANGED_DART >/dev/null 2>&1 || true
+            git diff -- $CHANGED_DART
+            exit 1
+          fi
 
       - name: Run Flutter analyzer (fail on errors)
         run: |
