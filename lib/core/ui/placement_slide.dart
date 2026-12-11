@@ -95,7 +95,9 @@ class _PlacementSlideState extends State<PlacementSlide>
       // guarded so a restart in between keeps its controller.
       Future.microtask(() {
         if (!mounted || !identical(_c, c)) return;
-        if (widget.from != Offset.zero) return;
+        // Unwrap whether or not the parent has already cleared `from` to
+        // zero: the glide is finished either way, and didUpdateWidget
+        // re-arms only on a *changed* non-zero offset.
         _c = null;
         c.dispose();
         setState(() {});
