@@ -1509,21 +1509,14 @@ class _HomeViewState extends State<_HomeView> {
     if (sl<AppMode>().isTv) return const HomeScreenTv();
     // Local Continue Watching/Reading stays visible signed out; cloud sync
     // still needs an account.
-    // P0.5: select only the two auth fields this screen reads. A bare
+    // P0.5: select only the auth field this screen reads. A bare
     // context.watch rebuilt the whole home scaffold on ANY AuthState
-    // emission (token refreshes, profile churn); the record only changes
-    // when login state or the reconnect flag actually flips.
-    final auth = context
-        .select<AuthCubit, ({bool loggedIn, bool needsReconnect})>(
-          (cubit) => (
-            loggedIn: cubit.state.isLoggedIn,
-            needsReconnect:
-                cubit.state.isLoggedIn && cubit.state.needsReconnect,
-          ),
-        );
-    final loggedIn = auth.loggedIn;
+    // emission (token refreshes, profile churn); the selected value only
+    // changes when the reconnect flag actually flips.
     // Session lapsed (logged-in from cache only) → cloud sync is silently off.
-    final needsReconnect = auth.needsReconnect;
+    final needsReconnect = context.select<AuthCubit, bool>(
+      (cubit) => cubit.state.isLoggedIn && cubit.state.needsReconnect,
+    );
 
     return BlocListener<ActiveSourceCubit, String>(
       listenWhen: (prev, curr) => prev != curr,
