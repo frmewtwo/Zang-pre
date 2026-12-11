@@ -51,7 +51,12 @@ jobs:
           echo "Format-checking Dart files changed in $RANGE:"
           echo "$CHANGED"
           if [ -n "$CHANGED" ]; then
-            echo "$CHANGED" | xargs dart format --output=none --set-exit-if-changed
+            if ! echo "$CHANGED" | xargs dart format --output=none --set-exit-if-changed; then
+              # Show exactly what the CI formatter would change.
+              echo "$CHANGED" | xargs dart format
+              git diff
+              exit 1
+            fi
           fi
 
       - name: Static analysis (errors are fatal; pre-existing info/warning baseline is not)
