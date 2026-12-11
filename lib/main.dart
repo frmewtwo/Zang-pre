@@ -1,5 +1,6 @@
 import 'core/notify/notify_sync.dart';
 import 'core/notify/episode_alert_log.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File, Platform;
@@ -36,7 +37,9 @@ import 'core/platform/trusted_certificates.dart';
 import 'core/notify/cs_notify.dart';
 import 'core/notify/notification_service.dart';
 import 'core/notify/push_service.dart';
+import 'core/ui/frame_diagnostics.dart';
 import 'core/ui/home_rows_prefs.dart';
+import 'core/ui/performance_prefs.dart';
 import 'core/ui/route_observer.dart';
 import 'core/ui/poster_card.dart';
 import 'core/notify/subscription_checker.dart';
@@ -767,6 +770,21 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
       isOffline: () =>
           widget.bootOffline && DateTime.now().isBefore(offlineUntil),
     );
+    // P0.2 (opt-in experiment, default off — see PerformancePrefs):
+    // pointer-event resampling can improve scroll-position consistency on
+    // high-event-rate touchscreens, but it can also add input latency on
+    // some devices, so it stays reversible/off until verified on a
+    // physical phone. Applied here because PerformancePrefs.init() runs
+    // inside initDependencies; applied before the shell becomes
+    // interactive. Native Flutter scroll physics are untouched.
+    GestureBinding.instance.resamplingEnabled =
+        PerformancePrefs.touchResamplingEnabled;
+    // P0.1 diagnostics (opt-in, default off): frame-timing collection
+    // registers its callback only when explicitly enabled, so the default
+    // experience pays nothing and idle frames stay unscheduled.
+    if (PerformancePrefs.frameDiagnosticsEnabled) {
+      FrameDiagnostics.start();
+    }
     // Phone remote wiring. The TV side answers phone requests and brings back
     // its saved Wi-Fi/Bluetooth receiver; the phone side starts its session
     // poller so the remote reconnects to the last TV on its own.

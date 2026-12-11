@@ -80,6 +80,7 @@ import 'home_rows_slivers.dart';
 import 'source_catalogue_home_content.dart';
 import '../../core/ui/list_status_sheet.dart';
 import '../../core/ui/media_info_sheet.dart';
+import '../../core/ui/artwork_resolution.dart';
 import '../../core/ui/poster_card.dart';
 import '../../core/poster_source/custom_poster_prefs.dart';
 import '../../core/ui/row_skeleton.dart';
@@ -1145,8 +1146,17 @@ class _HomeViewState extends State<_HomeView> {
         itemWidthForIndex: (i) => widths[i],
         itemHeight: heights.fold<double>(0, (a, b) => a > b ? a : b),
         itemCount: items.length,
-        prefetchUrl: (i) => items[i].cover,
-        prefetchHeaders: (i) => items[i].coverHeaders,
+        // P0.3: prefetch resolves artwork exactly as PosterCard renders it
+        // (custom art, wide banner, Stremio variant, native routing), so
+        // the warmed cache entry is the displayed image — not just the cover.
+        prefetchArtwork: (i) => resolveArtworkForItem(
+          items[i],
+          landscapeMode: posterLayout(context) == PosterCardLayout.wide,
+          wideOverride: aspects[i] == null ? null : aspects[i]! > 1,
+          surface: CustomPosterSurface.home,
+          cellWidth: widths[i],
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+        ),
         onSeeAll: () => _openSeeAll(section, sourceCatalogue: sourceCatalogue),
         itemBuilder: (c, i) => Align(
           alignment: Alignment.topLeft,
@@ -1499,10 +1509,20 @@ class _HomeViewState extends State<_HomeView> {
     if (sl<AppMode>().isTv) return const HomeScreenTv();
     // Local Continue Watching/Reading stays visible signed out; cloud sync
     // still needs an account.
-    final authState = context.watch<AuthCubit>().state;
-    final loggedIn = authState.isLoggedIn;
+    // P0.5: select only the two auth fields this screen reads. A bare
+    // context.watch rebuilt the whole home scaffold on ANY AuthState
+    // emission (token refreshes, profile churn); the record only changes
+    // when login state or the reconnect flag actually flips.
+    final auth = context
+        .select<AuthCubit, AuthState, ({bool loggedIn, bool needsReconnect})>(
+          (s) => (
+            loggedIn: s.isLoggedIn,
+            needsReconnect: s.isLoggedIn && s.needsReconnect,
+          ),
+        );
+    final loggedIn = auth.loggedIn;
     // Session lapsed (logged-in from cache only) → cloud sync is silently off.
-    final needsReconnect = loggedIn && authState.needsReconnect;
+    final needsReconnect = auth.needsReconnect;
 
     return BlocListener<ActiveSourceCubit, String>(
       listenWhen: (prev, curr) => prev != curr,

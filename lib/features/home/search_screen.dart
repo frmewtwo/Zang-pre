@@ -1,4 +1,5 @@
 import '../schedule/schedule_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -2875,7 +2876,12 @@ class _SearchViewState extends State<_SearchView>
         }
         return false;
       },
-      child: ListView(
+      // P0.6: CustomScrollView + SliverGrid instead of a ListView holding a
+      // shrinkWrap GridView — the shrink-wrapped grid laid out (and built)
+      // EVERY trending/filtered-browse card up front, however long the
+      // paged list grew. Slivers build only near the viewport; the visible
+      // layout (headers, spacing, grid delegate) is unchanged.
+      child: CustomScrollView(
         padding: EdgeInsets.fromLTRB(
           16,
           4,
@@ -2883,104 +2889,118 @@ class _SearchViewState extends State<_SearchView>
           MediaQuery.paddingOf(context).bottom,
         ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        children: [
-          if (recent.isNotEmpty) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.l10n.recentSearches,
-                    style: _idleSectionTitle,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () async {
-                    await _history.clear();
-                    if (mounted) setState(() {});
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      _metadataStyle
-                          ? context.l10n.clearAll
-                          : context.l10n.clear,
-                      style: AppText.caption.copyWith(color: AppColors.accent),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [for (final q in recent) _recentChip(q)],
-            ),
-            const SizedBox(height: 20),
-            const Divider(
-              key: ValueKey('recent_search_divider'),
-              height: 1,
-              thickness: 1,
-              color: AppColors.hairline,
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (!browsing) _scheduleShortcut(),
-          if (trending.isNotEmpty) ...[
-            if (browsing)
-              Row(
+        slivers: [
+          if (recent.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.filteredSource(
-                        _repo.displayName(state.filteredBrowseSourceId),
-                      ),
-                      style: AppText.overline,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => context.read<SearchBloc>().add(
-                      SearchSourceFiltersApplied(
-                        state.filteredBrowseSourceId,
-                        '',
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        context.l10n.clear,
-                        style: TextStyle(
-                          color: AppColors.accent,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.l10n.recentSearches,
+                          style: _idleSectionTitle,
                         ),
                       ),
-                    ),
+                      GestureDetector(
+                        onTap: () async {
+                          await _history.clear();
+                          if (mounted) setState(() {});
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            _metadataStyle
+                                ? context.l10n.clearAll
+                                : context.l10n.clear,
+                            style: AppText.caption.copyWith(
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [for (final q in recent) _recentChip(q)],
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(
+                    key: ValueKey('recent_search_divider'),
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.hairline,
+                  ),
+                  const SizedBox(height: 12),
                 ],
-              )
-            else
-              Text(context.l10n.topPicks, style: _idleSectionTitle),
-            const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+              ),
+            ),
+          if (!browsing) SliverToBoxAdapter(child: _scheduleShortcut()),
+          if (trending.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (browsing)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.l10n.filteredSource(
+                              _repo.displayName(state.filteredBrowseSourceId),
+                            ),
+                            style: AppText.overline,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => context.read<SearchBloc>().add(
+                            SearchSourceFiltersApplied(
+                              state.filteredBrowseSourceId,
+                              '',
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              context.l10n.clear,
+                              style: TextStyle(
+                                color: AppColors.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Text(context.l10n.topPicks, style: _idleSectionTitle),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+            SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: posterGridColumns(context),
                 childAspectRatio: posterGridAspect(context),
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 16,
               ),
-              itemCount: trending.length,
-              itemBuilder: (context, i) {
+              delegate: SliverChildBuilderDelegate((context, i) {
                 final item = trending[i];
                 // The result grids already fade their cards in; this one was
                 // the odd grid out, so a filtered browse appeared without the
@@ -3005,10 +3025,12 @@ class _SearchViewState extends State<_SearchView>
                     onLongPress: () => _showInfo(item),
                   ),
                 );
-              },
+              }, childCount: trending.length),
             ),
-            if (browsing && state.filteredBrowseLoadingMore)
-              const Padding(
+          ],
+          if (browsing && state.filteredBrowseLoadingMore)
+            const SliverToBoxAdapter(
+              child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: SizedBox(
@@ -3018,7 +3040,7 @@ class _SearchViewState extends State<_SearchView>
                   ),
                 ),
               ),
-          ],
+            ),
         ],
       ),
     );
