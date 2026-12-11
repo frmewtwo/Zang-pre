@@ -617,7 +617,6 @@ class _PosterCardState extends State<PosterCard> {
                           ),
                         ),
                       // Crisp hairline edge instead of any shadow: keeps
-                      // (format-check probe)
                       // neighbouring cards separated on dark/AMOLED and
                       // light themes for the cost of one stroke, with no
                       // blurred raster per card while scrolling.
@@ -627,8 +626,9 @@ class _PosterCardState extends State<PosterCard> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: Theme.of(context).colorScheme.onSurface
-                                    .withValues(alpha: 0.08),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.08),
                                 width: 0.5,
                               ),
                             ),

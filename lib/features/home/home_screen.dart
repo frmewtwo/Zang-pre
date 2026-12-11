@@ -1660,7 +1660,6 @@ class _HomeViewState extends State<_HomeView>
                     },
                     child: CustomScrollView(
                       // Pre-build the next shelf ~a screen-and-a-bit ahead
-                      // (format-check probe)
                       // so a fast fling never waits on first layout.
                       cacheExtent: 700,
                       slivers: [
@@ -1805,8 +1804,8 @@ class _HomeViewState extends State<_HomeView>
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () => Navigator.of(context)
-                                  .push(
+                              onInstallSources: () =>
+                                  Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
                                           const ProvidersHubScreen(),

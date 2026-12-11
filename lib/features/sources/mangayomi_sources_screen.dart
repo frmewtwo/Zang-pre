@@ -340,7 +340,8 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
         ? await AppDialog.confirm(
             context,
             title: 'Remove repository?',
-            message: 'Installed sources stay on this device. Only this repository entry is removed.',
+            message:
+                'Installed sources stay on this device. Only this repository entry is removed.',
             confirmLabel: 'Remove',
             destructive: true,
           )
@@ -445,7 +446,8 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
         ? await AppDialog.confirm(
             context,
             title: 'Uninstall source?',
-            message: 'This removes its downloaded extension code. Saved list and history entries stay.',
+            message:
+                'This removes its downloaded extension code. Saved list and history entries stay.',
             confirmLabel: 'Uninstall',
             destructive: true,
           )
@@ -472,9 +474,9 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
     await _install(key, () => _manager.uninstall(key));
   }
 
-  void _error(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  void _error(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -638,7 +640,6 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
     for (final item in installed) {
       groups.putIfAbsent(item.source.repository, () => []).add(item);
     }
-    // (format-check probe)
     final groupEntries = groups.entries.toList();
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
