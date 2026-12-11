@@ -1514,10 +1514,11 @@ class _HomeViewState extends State<_HomeView> {
     // emission (token refreshes, profile churn); the record only changes
     // when login state or the reconnect flag actually flips.
     final auth = context
-        .select<AuthCubit, AuthState, ({bool loggedIn, bool needsReconnect})>(
-          (s) => (
-            loggedIn: s.isLoggedIn,
-            needsReconnect: s.isLoggedIn && s.needsReconnect,
+        .select<AuthCubit, ({bool loggedIn, bool needsReconnect})>(
+          (cubit) => (
+            loggedIn: cubit.state.isLoggedIn,
+            needsReconnect:
+                cubit.state.isLoggedIn && cubit.state.needsReconnect,
           ),
         );
     final loggedIn = auth.loggedIn;
@@ -1745,8 +1746,8 @@ class _HomeViewState extends State<_HomeView> {
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () =>
-                                  Navigator.of(context).push(
+                              onInstallSources: () => Navigator.of(context)
+                                  .push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
                                           const ProvidersHubScreen(),

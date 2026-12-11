@@ -2882,165 +2882,175 @@ class _SearchViewState extends State<_SearchView>
       // paged list grew. Slivers build only near the viewport; the visible
       // layout (headers, spacing, grid delegate) is unchanged.
       child: CustomScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          4,
-          16,
-          MediaQuery.paddingOf(context).bottom,
-        ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          if (recent.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.recentSearches,
-                          style: _idleSectionTitle,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () async {
-                          await _history.clear();
-                          if (mounted) setState(() {});
-                        },
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            _metadataStyle
-                                ? context.l10n.clearAll
-                                : context.l10n.clear,
-                            style: AppText.caption.copyWith(
-                              color: AppColors.accent,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [for (final q in recent) _recentChip(q)],
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(
-                    key: ValueKey('recent_search_divider'),
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.hairline,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
+          // CustomScrollView has no padding parameter (ListView did), so
+          // the old ListView padding becomes a SliverPadding group.
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              MediaQuery.paddingOf(context).bottom,
             ),
-          if (!browsing) SliverToBoxAdapter(child: _scheduleShortcut()),
-          if (trending.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (browsing)
-                    Row(
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                if (recent.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Text(
-                            context.l10n.filteredSource(
-                              _repo.displayName(state.filteredBrowseSourceId),
-                            ),
-                            style: AppText.overline,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => context.read<SearchBloc>().add(
-                            SearchSourceFiltersApplied(
-                              state.filteredBrowseSourceId,
-                              '',
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              context.l10n.clear,
-                              style: TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.l10n.recentSearches,
+                                style: _idleSectionTitle,
                               ),
                             ),
-                          ),
+                            GestureDetector(
+                              onTap: () async {
+                                await _history.clear();
+                                if (mounted) setState(() {});
+                              },
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  _metadataStyle
+                                      ? context.l10n.clearAll
+                                      : context.l10n.clear,
+                                  style: AppText.caption.copyWith(
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [for (final q in recent) _recentChip(q)],
+                        ),
+                        const SizedBox(height: 20),
+                        const Divider(
+                          key: ValueKey('recent_search_divider'),
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.hairline,
+                        ),
+                        const SizedBox(height: 12),
                       ],
-                    )
-                  else
-                    Text(context.l10n.topPicks, style: _idleSectionTitle),
-                  const SizedBox(height: 12),
+                    ),
+                  ),
+                if (!browsing) SliverToBoxAdapter(child: _scheduleShortcut()),
+                if (trending.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (browsing)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  context.l10n.filteredSource(
+                                    _repo.displayName(
+                                      state.filteredBrowseSourceId,
+                                    ),
+                                  ),
+                                  style: AppText.overline,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => context.read<SearchBloc>().add(
+                                  SearchSourceFiltersApplied(
+                                    state.filteredBrowseSourceId,
+                                    '',
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    context.l10n.clear,
+                                    style: TextStyle(
+                                      color: AppColors.accent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(context.l10n.topPicks, style: _idleSectionTitle),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ),
+                  SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: posterGridColumns(context),
+                      childAspectRatio: posterGridAspect(context),
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 16,
+                    ),
+                    delegate: SliverChildBuilderDelegate((context, i) {
+                      final item = trending[i];
+                      // The result grids already fade their cards in; this one was
+                      // the odd grid out, so a filtered browse appeared without the
+                      // animation the rest of the app uses.
+                      return RevealItem(
+                        index: i,
+                        child: PosterCard(
+                          title: item.title,
+                          logoItem: item,
+                          surface: CustomPosterSurface.search,
+                          imageUrl: item.cover,
+                          wideImageUrl: item.banner,
+                          genres: item.genres,
+                          isAdult: item.isAdult,
+                          headers: item.coverHeaders,
+                          tags: _tagsFor(item),
+                          qualityBadge: item.quality,
+                          scoreBadge: item.score,
+                          dubBadge: item.dubBadge,
+                          cellWidth: cellW,
+                          onTap: () => _openDetail(item),
+                          onLongPress: () => _showInfo(item),
+                        ),
+                      );
+                    }, childCount: trending.length),
+                  ),
                 ],
-              ),
-            ),
-            SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: posterGridColumns(context),
-                childAspectRatio: posterGridAspect(context),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 16,
-              ),
-              delegate: SliverChildBuilderDelegate((context, i) {
-                final item = trending[i];
-                // The result grids already fade their cards in; this one was
-                // the odd grid out, so a filtered browse appeared without the
-                // animation the rest of the app uses.
-                return RevealItem(
-                  index: i,
-                  child: PosterCard(
-                    title: item.title,
-                    logoItem: item,
-                    surface: CustomPosterSurface.search,
-                    imageUrl: item.cover,
-                    wideImageUrl: item.banner,
-                    genres: item.genres,
-                    isAdult: item.isAdult,
-                    headers: item.coverHeaders,
-                    tags: _tagsFor(item),
-                    qualityBadge: item.quality,
-                    scoreBadge: item.score,
-                    dubBadge: item.dubBadge,
-                    cellWidth: cellW,
-                    onTap: () => _openDetail(item),
-                    onLongPress: () => _showInfo(item),
+                if (browsing && state.filteredBrowseLoadingMore)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
                   ),
-                );
-              }, childCount: trending.length),
+              ],
             ),
-          ],
-          if (browsing && state.filteredBrowseLoadingMore)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              ),
-            ),
+          ),
         ],
       ),
     );
