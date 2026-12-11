@@ -1660,6 +1660,7 @@ class _HomeViewState extends State<_HomeView>
                     },
                     child: CustomScrollView(
                       // Pre-build the next shelf ~a screen-and-a-bit ahead
+                      // (format-check probe)
                       // so a fast fling never waits on first layout.
                       cacheExtent: 700,
                       slivers: [

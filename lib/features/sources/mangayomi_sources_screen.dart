@@ -638,6 +638,7 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
     for (final item in installed) {
       groups.putIfAbsent(item.source.repository, () => []).add(item);
     }
+    // (format-check probe)
     final groupEntries = groups.entries.toList();
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
