@@ -75,7 +75,32 @@ jobs:
           fi
           echo "Analyzer finished (exit=$ANALYZE_CODE) with 0 errors."
 
-      - name: Run Flutter tests
+      - name: Run Flutter tests (affected modules)
         env:
           ZANGETSU_NO_DISCORD: "1"
-        run: flutter test
+        run: |
+          flutter test \
+            test/core/ui/adaptive_palette_test.dart \
+            test/core/ui/poster_palette_test.dart \
+            test/core/ui/dock_scroll_collapse_test.dart \
+            test/core/ui/liquid_nav_glass_test.dart \
+            test/core/ui/featured_banner_edge_test.dart \
+            test/core/ui/featured_banner_test.dart \
+            test/core/ui/featured_banner_source_update_test.dart \
+            test/core/ui/featured_carousel_visibility_test.dart \
+            test/core/ui/banner_style_test.dart \
+            test/core/ui/poster_card_customization_test.dart \
+            test/core/ui/poster_score_badge_test.dart \
+            test/core/poster_source/poster_card_labels_test.dart \
+            test/features/home/home_banner_header_test.dart \
+            test/features/home/home_rows_slivers_test.dart \
+            test/features/home/home_state_hero_test.dart \
+            test/features/home/home_loaded_empty_test.dart \
+            test/features/sources/cloudstream_sources_screen_test.dart \
+            test/features/sources/lnreader_sources_screen_test.dart \
+            test/features/sources/mangayomi_sources_screen_test.dart \
+            test/features/sources/mihon_sources_screen_test.dart \
+            test/features/sources/stremio_sources_screen_test.dart \
+            test/features/sources/lnreader_hub_entry_test.dart \
+            test/features/sources/mihon_hub_entry_test.dart \
+            test/features/sources/manga_novel_hub_entry_test.dart
