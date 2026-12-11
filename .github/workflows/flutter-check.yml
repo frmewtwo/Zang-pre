@@ -28,6 +28,12 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Set up Java 17 (Android compile, same as nightly)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Dependencies and localizations
         run: |
           flutter pub get
