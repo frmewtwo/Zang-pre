@@ -872,11 +872,13 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   sl.registerSingleton<ProviderReposRegistry>(repos);
   sl.registerSingleton<ProviderSettingsRepository>(settings);
   sl.registerSingleton<ProviderRegistry>(registry);
-  final nuvioNetwork = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 8),
-    receiveTimeout: const Duration(seconds: 8),
-    sendTimeout: const Duration(seconds: 8),
-  ));
+  final nuvioNetwork = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+      sendTimeout: const Duration(seconds: 8),
+    ),
+  );
   final nuvioManager = NuvioManager(
     dio: nuvioNetwork,
     profiles: profileSources,
@@ -905,12 +907,8 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
       ),
       stremio: () => sl<StremioBackup>(),
       nuvio: nuvioManager,
-      nuvioSettingsLayout: (script, uid, settings) =>
-          sl<NuvioRuntime>().settingsLayout(
-            code: script,
-            scraperUid: uid,
-            settings: settings,
-          ),
+      nuvioSettingsLayout: (script, uid, settings) => sl<NuvioRuntime>()
+          .settingsLayout(code: script, scraperUid: uid, settings: settings),
       authorize: () => (sl<ProfileLockStore>() as SyncedProfileLockStore)
           .requireBackupAccess(),
     ),
@@ -1172,7 +1170,10 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   );
 
   await registerNuvioDependencies(
-    sl, manager: nuvioManager, network: nuvioNetwork, catalogue: dio,
+    sl,
+    manager: nuvioManager,
+    network: nuvioNetwork,
+    catalogue: dio,
   );
 
   // Z Mode: the catalogue router and its metadata side. Off by default;
