@@ -3,6 +3,7 @@ import 'locked_sources_banner.dart';
 import '../../core/profiles/profile_sources.dart';
 import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/global_messenger.dart';
+
 import 'package:watch_app/core/hive/safe_box.dart';
 
 import 'package:flutter/material.dart';
@@ -235,9 +236,10 @@ class _MihonScreenPhoneViewState extends State<_MihonScreenPhoneView> {
             Expanded(
               child: TabBarView(
                 children: [
-                  ListView(
+                  ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                    children: [_MihonInstalledGroup(query: _query)],
+                    itemCount: 1,
+                    itemBuilder: (_, _) => _MihonInstalledGroup(query: _query),
                   ),
                   // MihonRepoTab brings its own scrollable ListView.builder +
                   // padding; wrapping it in another ListView gives the inner

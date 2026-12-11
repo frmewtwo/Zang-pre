@@ -1,0 +1,76 @@
+name: Perf Validation
+
+# Validation gate for feat/120hz-scroll-perf: format, analyze (fail on
+# errors), and the full Flutter test suite — GitHub Actions only.
+
+on:
+  push:
+    branches:
+      - "feat/120hz-scroll-perf"
+  workflow_dispatch:
+
+concurrency:
+  group: perf-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run l10n codegen
+        run: flutter gen-l10n
+
+      - name: Check formatting of modified Dart files
+        run: |
+          set -euo pipefail
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            CHANGED_DART=$(git diff --name-only "$BEFORE" "${{ github.sha }}" -- '*.dart')
+          else
+            CHANGED_DART=$(git diff-tree --no-commit-id --name-only -r HEAD -- '*.dart' || true)
+          fi
+          if [ -z "$CHANGED_DART" ]; then
+            echo "No Dart files changed; skipping format check."
+            exit 0
+          fi
+          echo "Changed Dart files:"
+          echo "$CHANGED_DART"
+          dart format --output=none --set-exit-if-changed $CHANGED_DART
+
+      - name: Run Flutter analyzer (fail on errors)
+        run: |
+          set +e
+          flutter analyze | tee /tmp/analyze.log
+          ANALYZE_CODE=${PIPESTATUS[0]}
+          set -e
+          if grep -qE "^\s+error\s+•" /tmp/analyze.log; then
+            echo "::error::Flutter analyzer reported errors."
+            grep -E "^\s+error\s+•" /tmp/analyze.log
+            exit 1
+          fi
+          echo "Analyzer finished (exit=$ANALYZE_CODE) with 0 errors."
+
+      - name: Run Flutter tests
+        env:
+          ZANGETSU_NO_DISCORD: "1"
+        run: flutter test

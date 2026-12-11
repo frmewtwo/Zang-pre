@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/settings_widgets.dart';
 
@@ -33,6 +34,7 @@ import 'mihon_sources_screen.dart';
 import 'nuvio_sources_screen.dart';
 import 'zangetsu_sources_screen.dart';
 import '../../l10n/l10n.dart';
+
 import 'package:watch_app/features/settings/settings_route.dart';
 
 const Widget _kChevron = Icon(
@@ -179,147 +181,152 @@ class _HubPhoneView extends StatelessWidget {
     final activeIsReading =
         activeIsZangetsu && isReadingType(sourceTypeOf(activeId));
 
+    // Lazy list: same rows in the same order, built only near the
+    // viewport while scrolling (mobile hub only — the TV hub below keeps
+    // its own eager list and focus order untouched).
+    final children = <Widget>[
+      _HubHeader(
+        total: total,
+        // +1 for the always-shown Manga & Novel row — not a separate
+        // ecosystem count (ecoCount itself is untouched, still just
+        // Zangetsu/CS/Aniyomi/Mihon), just the header copy matching
+        // what's on screen.
+        ecoCount: ecoCount + (mangayomi == null ? 0 : 1),
+        activeName: activeName,
+        totalUpdates: totalUpdates,
+      ),
+      const SizedBox(height: 24),
+      if (mangayomi != null) ...[
+        const _SectionLabel('ALL'),
+        const SizedBox(height: 12),
+        _EcoRow(
+          icon: Icons.extension_rounded,
+          title: 'Mangayomi',
+          desc: 'Streaming, manga, and novel sources',
+          info:
+              '$mangayomiCount sources · ${mangayomi.repositories.length} repos',
+          active: activeIsMangayomi,
+          updateCount: mangayomi.updateCount,
+          onTap: () => open(const MangayomiSourcesScreen()),
+        ),
+        const SizedBox(height: 28),
+      ],
+      const _SectionLabel('STREAMING'),
+      const SizedBox(height: 12),
+      _EcoRow(
+        icon: Icons.dns_rounded,
+        title: context.l10n.zangetsu,
+        desc: 'Built-in JS providers',
+        info: '$zangetsuCount sources',
+        // Reading sources are Zangetsu providers too (activeIsZangetsu
+        // alone doesn't distinguish), so exclude them here — the Manga &
+        // Novel row owns the badge when a reading source is active. When
+        // the active source is anime/movie, activeIsReading is false and
+        // this is byte-identical to plain activeIsZangetsu, as before.
+        active: activeIsZangetsu && !activeIsReading,
+        updateCount: zUpdates,
+        onTap: () => open(const ZangetsuSourcesScreen()),
+      ),
+      if (sl.isRegistered<NuvioManager>()) ...[
+        const SizedBox(height: 12),
+        _EcoRow(
+          icon: Icons.extension_outlined,
+          title: context.l10n.nuvioPluginsTitle,
+          desc: context.l10n.nuvioRepoInstructions,
+          info: context.l10n.nuvioScraperCount(
+            sl<NuvioManager>().scrapers.length,
+          ),
+          active: false,
+          updateCount: 0,
+          onTap: () => open(const NuvioSourcesScreen()),
+        ),
+      ],
+      if (sl.isRegistered<StremioManager>()) ...[
+        const SizedBox(height: 12),
+        _EcoRow(
+          icon: Icons.movie_filter_outlined,
+          title: 'Stremio',
+          desc: 'Addon catalogues, links and subtitles',
+          info:
+              '${sl<StremioManager>().installations.length} addon'
+              '${sl<StremioManager>().installations.length == 1 ? '' : 's'}',
+          active: activeId == stremioSourceId,
+          updateCount: 0,
+          onTap: () => open(const StremioSourcesScreen()),
+        ),
+      ],
+      if (showCs) ...[
+        const SizedBox(height: 12),
+        _EcoRow(
+          icon: Icons.extension_outlined,
+          title: context.l10n.cloudStream,
+          desc: 'CloudStream extensions',
+          info:
+              '$csInstalled sources · $csRepos repo${csRepos == 1 ? '' : 's'}',
+          active: activeIsCs,
+          updateCount: csUpdates,
+          onTap: () => open(const CloudStreamSourcesScreen()),
+        ),
+      ],
+      if (showAniyomi) ...[
+        const SizedBox(height: 12),
+        _EcoRow(
+          icon: Icons.movie_filter_outlined,
+          title: context.l10n.aniyomi,
+          desc: 'Aniyomi extensions',
+          info: '$aniCount sources',
+          active: activeIsAni,
+          updateCount: aniUpdates,
+          onTap: () => open(const AniyomiSourcesScreen()),
+        ),
+      ],
+      // Reading ecosystems live under their own header so a manga/novel
+      // source never reads as a streaming one. Mihon (manga) and LNReader
+      // (novel) sit side by side here — the Zangetsu reading row was
+      // dropped because those JS sources are search-only (no
+      // popular/latest), which left Home with nothing to render.
+      //
+      // Guarded on showMihon || showLnReader: Mihon is Android-only and
+      // LNReader is gated on registration (see showLnReader above), so
+      // the header only renders when at least one row will follow it —
+      // otherwise off-Android it would show as a header with no rows.
+      if (showMihon || showLnReader) ...[
+        const SizedBox(height: 28),
+        const _SectionLabel('MANGA & NOVEL'),
+        const SizedBox(height: 12),
+        if (showMihon)
+          _EcoRow(
+            icon: Icons.menu_book_outlined,
+            title: context.l10n.mihon,
+            desc: 'Mihon manga extensions',
+            info: '$mihonCount sources',
+            active: activeIsMihon,
+            updateCount: mihonUpdates,
+            onTap: () => open(const MihonSourcesScreen()),
+          ),
+        if (showMihon && showLnReader) const SizedBox(height: 12),
+        if (showLnReader)
+          _EcoRow(
+            icon: Icons.auto_stories_outlined,
+            title: context.l10n.lnreader,
+            desc: 'Novel sources',
+            info: '$lnrCount sources',
+            active: activeIsLnReader,
+            updateCount: 0,
+            onTap: () => open(const LnReaderSourcesScreen()),
+          ),
+      ],
+    ];
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: floatingGlassPageAppBar(
         settingsAppBar(context.l10n.providers),
         keepBottom: false,
       ),
-      body: ListView(
+      body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          _HubHeader(
-            total: total,
-            // +1 for the always-shown Manga & Novel row — not a separate
-            // ecosystem count (ecoCount itself is untouched, still just
-            // Zangetsu/CS/Aniyomi/Mihon), just the header copy matching
-            // what's on screen.
-            ecoCount: ecoCount + (mangayomi == null ? 0 : 1),
-            activeName: activeName,
-            totalUpdates: totalUpdates,
-          ),
-          const SizedBox(height: 24),
-          if (mangayomi != null) ...[
-            const _SectionLabel('ALL'),
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.extension_rounded,
-              title: 'Mangayomi',
-              desc: 'Streaming, manga, and novel sources',
-              info:
-                  '$mangayomiCount sources · ${mangayomi.repositories.length} repos',
-              active: activeIsMangayomi,
-              updateCount: mangayomi.updateCount,
-              onTap: () => open(const MangayomiSourcesScreen()),
-            ),
-            const SizedBox(height: 28),
-          ],
-          const _SectionLabel('STREAMING'),
-          const SizedBox(height: 12),
-          _EcoRow(
-            icon: Icons.dns_rounded,
-            title: context.l10n.zangetsu,
-            desc: 'Built-in JS providers',
-            info: '$zangetsuCount sources',
-            // Reading sources are Zangetsu providers too (activeIsZangetsu
-            // alone doesn't distinguish), so exclude them here — the Manga &
-            // Novel row owns the badge when a reading source is active. When
-            // the active source is anime/movie, activeIsReading is false and
-            // this is byte-identical to plain activeIsZangetsu, as before.
-            active: activeIsZangetsu && !activeIsReading,
-            updateCount: zUpdates,
-            onTap: () => open(const ZangetsuSourcesScreen()),
-          ),
-          if (sl.isRegistered<NuvioManager>()) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.extension_outlined,
-              title: context.l10n.nuvioPluginsTitle,
-              desc: context.l10n.nuvioRepoInstructions,
-              info: context.l10n.nuvioScraperCount(
-                sl<NuvioManager>().scrapers.length,
-              ),
-              active: false,
-              updateCount: 0,
-              onTap: () => open(const NuvioSourcesScreen()),
-            ),
-          ],
-          if (sl.isRegistered<StremioManager>()) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.movie_filter_outlined,
-              title: 'Stremio',
-              desc: 'Addon catalogues, links and subtitles',
-              info:
-                  '${sl<StremioManager>().installations.length} addon'
-                  '${sl<StremioManager>().installations.length == 1 ? '' : 's'}',
-              active: activeId == stremioSourceId,
-              updateCount: 0,
-              onTap: () => open(const StremioSourcesScreen()),
-            ),
-          ],
-          if (showCs) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.extension_outlined,
-              title: context.l10n.cloudStream,
-              desc: 'CloudStream extensions',
-              info:
-                  '$csInstalled sources · $csRepos repo${csRepos == 1 ? '' : 's'}',
-              active: activeIsCs,
-              updateCount: csUpdates,
-              onTap: () => open(const CloudStreamSourcesScreen()),
-            ),
-          ],
-          if (showAniyomi) ...[
-            const SizedBox(height: 12),
-            _EcoRow(
-              icon: Icons.movie_filter_outlined,
-              title: context.l10n.aniyomi,
-              desc: 'Aniyomi extensions',
-              info: '$aniCount sources',
-              active: activeIsAni,
-              updateCount: aniUpdates,
-              onTap: () => open(const AniyomiSourcesScreen()),
-            ),
-          ],
-          // Reading ecosystems live under their own header so a manga/novel
-          // source never reads as a streaming one. Mihon (manga) and LNReader
-          // (novel) sit side by side here — the Zangetsu reading row was
-          // dropped because those JS sources are search-only (no
-          // popular/latest), which left Home with nothing to render.
-          //
-          // Guarded on showMihon || showLnReader: Mihon is Android-only and
-          // LNReader is gated on registration (see showLnReader above), so
-          // the header only renders when at least one row will follow it —
-          // otherwise off-Android it would show as a header with no rows.
-          if (showMihon || showLnReader) ...[
-            const SizedBox(height: 28),
-            const _SectionLabel('MANGA & NOVEL'),
-            const SizedBox(height: 12),
-            if (showMihon)
-              _EcoRow(
-                icon: Icons.menu_book_outlined,
-                title: context.l10n.mihon,
-                desc: 'Mihon manga extensions',
-                info: '$mihonCount sources',
-                active: activeIsMihon,
-                updateCount: mihonUpdates,
-                onTap: () => open(const MihonSourcesScreen()),
-              ),
-            if (showMihon && showLnReader) const SizedBox(height: 12),
-            if (showLnReader)
-              _EcoRow(
-                icon: Icons.auto_stories_outlined,
-                title: context.l10n.lnreader,
-                desc: 'Novel sources',
-                info: '$lnrCount sources',
-                active: activeIsLnReader,
-                updateCount: 0,
-                onTap: () => open(const LnReaderSourcesScreen()),
-              ),
-          ],
-        ],
+        itemCount: children.length,
+        itemBuilder: (_, index) => children[index],
       ),
     );
   }

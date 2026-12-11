@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry;
+    show LicenseEntryWithLineBreaks, LicenseRegistry, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:palette_generator/palette_generator.dart';
@@ -41,22 +42,46 @@ Future<Color?> extractDominantColorFrom(
           format: ui.ImageByteFormat.rawStraightRgba,
         );
         if (bytes != null) {
-          c = adaptiveDominantColor(bytes.buffer.asUint8List());
+          // Pixel scanning/quantization never runs on the UI isolate: the
+          // ARGB int crosses back, so the returned colour (and the cache
+          // below) is exactly what the on-isolate scan produced.
+          final argb = await compute(
+            _adaptiveDominantColorArgb,
+            bytes.buffer.asUint8List(),
+          );
+          if (argb != null) c = Color(argb);
         }
       } finally {
         image.dispose();
       }
     } else {
-      final pal = await PaletteGenerator.fromImageProvider(
+      // Same 180x270 sampling PaletteGenerator.fromImageProvider applied,
+      // but the median-cut quantization runs in a background isolate via
+      // the package's isolate-safe fromByteData entry point (rawRgba is
+      // the byte format fromImage used internally, so the swatches picked
+      // are identical, just computed off the UI isolate).
+      final image = await _loadPaletteImage(
         provider,
-        size: const Size(180, 270),
-        maximumColorCount: 8,
+        configuration: const ImageConfiguration(
+          size: Size(180, 270),
+          devicePixelRatio: 1.0,
+        ),
       );
-      c =
-          pal.vibrantColor?.color ??
-          pal.dominantColor?.color ??
-          pal.darkVibrantColor?.color ??
-          pal.mutedColor?.color;
+      try {
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (bytes != null) {
+          final argb = await compute(_paletteDominantColorArgb, (
+            bytes.buffer.asUint8List(),
+            image.width,
+            image.height,
+          ));
+          if (argb != null) c = Color(argb);
+        }
+      } finally {
+        image.dispose();
+      }
     }
     if (c != null) _dominantCache[key] = c;
     return c;
@@ -65,9 +90,36 @@ Future<Color?> extractDominantColorFrom(
   }
 }
 
-Future<ui.Image> _loadPaletteImage(ImageProvider provider) async {
+/// Background-isolate entry point for [adaptiveDominantColor]: returns the
+/// swatch as a raw ARGB int so only a plain value crosses the isolate
+/// boundary.
+int? _adaptiveDominantColorArgb(Uint8List rgba) =>
+    adaptiveDominantColor(rgba)?.toARGB32();
+
+/// Background-isolate entry point for the non-adaptive palette branch:
+/// median-cut quantization plus the vibrant/dominant/dark-vibrant/muted
+/// preference order, exactly as [extractDominantColorFrom] applied it
+/// on-isolate before.
+Future<int?> _paletteDominantColorArgb((Uint8List, int, int) args) async {
+  final (rgba, width, height) = args;
+  final pal = await PaletteGenerator.fromByteData(
+    EncodedImage(ByteData.sublistView(rgba), width: width, height: height),
+    maximumColorCount: 8,
+  );
+  final color =
+      pal.vibrantColor?.color ??
+      pal.dominantColor?.color ??
+      pal.darkVibrantColor?.color ??
+      pal.mutedColor?.color;
+  return color?.toARGB32();
+}
+
+Future<ui.Image> _loadPaletteImage(
+  ImageProvider provider, {
+  ImageConfiguration configuration = const ImageConfiguration(),
+}) async {
   final completer = Completer<ui.Image>();
-  final stream = provider.resolve(const ImageConfiguration());
+  final stream = provider.resolve(configuration);
   late final ImageStreamListener listener;
   listener = ImageStreamListener(
     (info, _) {
