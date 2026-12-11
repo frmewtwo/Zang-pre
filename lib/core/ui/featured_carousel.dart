@@ -89,6 +89,7 @@ class FeaturedCarousel extends StatefulWidget {
     this.style = HeroTransition.parallax,
     this.reading = false,
     this.isActive = true,
+    this.autoAdvancePaused = false,
     this.onArtColor,
     this.backgroundTint,
     this.paletteLoader,
@@ -115,6 +116,12 @@ class FeaturedCarousel extends StatefulWidget {
   /// Whether the carousel's tab is selected. Route visibility is tracked
   /// separately so a pushed detail page also pauses auto-advance.
   final bool isActive;
+
+  /// Pauses the 5-second auto-advance without unmounting (Home sets this
+  /// while the hero is scrolled offscreen, so a background flip can never
+  /// hitch a scroll further down the page). Resuming restarts the timer
+  /// fresh — the visible slide doesn't jump.
+  final bool autoAdvancePaused;
 
   /// Receives the visible slide's artwork colour for Home's background.
   final ValueChanged<Color?>? onArtColor;
@@ -147,7 +154,8 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
   final Map<String, String> _tmdbBanners = {};
 
   int get _count => _pages.length;
-  bool get _shouldAutoAdvance => widget.isActive && _routeIsCurrent;
+  bool get _shouldAutoAdvance =>
+      widget.isActive && _routeIsCurrent && !widget.autoAdvancePaused;
 
   /// Maps the virtual [_index] back to the real item slot.
   int get _realIndex => _count == 0 ? 0 : _index % _count;
@@ -283,7 +291,10 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
         });
       }
     }
-    if (old.isActive != widget.isActive) _syncTimer();
+    if (old.isActive != widget.isActive ||
+        old.autoAdvancePaused != widget.autoAdvancePaused) {
+      _syncTimer();
+    }
   }
 
   @override

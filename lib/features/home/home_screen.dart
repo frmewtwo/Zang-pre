@@ -188,6 +188,12 @@ class _HomeViewState extends State<_HomeView>
   final _myList = sl<MyListStore>();
   final _sourceCatalogueController = SourceCatalogueHomeController();
   final ValueNotifier<double> _headerScrollOffset = ValueNotifier<double>(0);
+
+  /// True while the hero banner is scrolled (mostly) offscreen: pauses its
+  /// 5-second auto-advance so a background flip never hitches a scroll
+  /// further down Home. Driven by the scroll listener below with
+  /// hysteresis around the hero's height, so it can't flap at the edge.
+  final ValueNotifier<bool> _heroPaused = ValueNotifier<bool>(false);
   final FloatingGlassScrollHide _headerHide = FloatingGlassScrollHide();
   StreamSubscription<ContentMode>? _sourceCatalogueModeSubscription;
   late final ValueNotifier<bool> _sourceCatalogueSelection;
@@ -341,6 +347,7 @@ class _HomeViewState extends State<_HomeView>
     HomeCataloguePrefs.revision.removeListener(_onCatalogueRevision);
     ThemeController.revision.removeListener(_onThemeRevision);
     _headerScrollOffset.dispose();
+    _heroPaused.dispose();
     _headerHide.dispose();
     _heroTint.dispose();
     super.dispose();
@@ -1000,8 +1007,9 @@ class _HomeViewState extends State<_HomeView>
   Widget _featuredBanner(
     String bannerId,
     List<MediaItem> heroItems,
-    bool isActive,
-  ) {
+    bool isActive, {
+    bool autoAdvancePaused = false,
+  }) {
     final reading = sl<ContentModeCubit>().state.isReading;
     void toggleList(MediaItem m) {
       Future<void> showSheet(MediaItem target) => showListStatusSheet(
@@ -1035,6 +1043,7 @@ class _HomeViewState extends State<_HomeView>
         return FeaturedBannerPanels(
           items: heroItems,
           reading: reading,
+          autoAdvancePaused: autoAdvancePaused,
           inList: (m) => _myList.contains(m),
           onPlay: onPlay,
           onInfo: onInfo,
@@ -1046,6 +1055,7 @@ class _HomeViewState extends State<_HomeView>
           items: heroItems,
           reading: reading,
           isActive: isActive,
+          autoAdvancePaused: autoAdvancePaused,
           onInfo: onInfo,
           meta: _heroMeta,
           onArtColor: ThemeController.adaptiveColour
@@ -1065,6 +1075,7 @@ class _HomeViewState extends State<_HomeView>
           onInfo: onInfo,
           onToggleList: toggleList,
           meta: _heroMeta,
+          autoAdvancePaused: autoAdvancePaused,
           style: HeroTransition.cinematic,
           onArtColor: ThemeController.adaptiveColour
               ? (c) => _heroTint.value = c == null
@@ -1633,10 +1644,24 @@ class _HomeViewState extends State<_HomeView>
                         if (next != _headerScrollOffset.value) {
                           _headerScrollOffset.value = next;
                         }
+                        // Hero offscreen → pause its auto-advance (see
+                        // _heroPaused). Hysteresis: pause near the hero's
+                        // bottom edge, resume well back inside it.
+                        final heroHeight = heroHeightFor(context);
+                        final pixels = notification.metrics.pixels;
+                        final paused = _heroPaused.value
+                            ? pixels > heroHeight - 160
+                            : pixels > heroHeight - 80;
+                        if (paused != _heroPaused.value) {
+                          _heroPaused.value = paused;
+                        }
                       }
                       return _onPullNotification(notification);
                     },
                     child: CustomScrollView(
+                      // Pre-build the next shelf ~a screen-and-a-bit ahead
+                      // so a fast fling never waits on first layout.
+                      cacheExtent: 700,
                       slivers: [
                         // ── Hero + floating header (first sliver) ─────────────────
                         SliverToBoxAdapter(
@@ -1663,20 +1688,33 @@ class _HomeViewState extends State<_HomeView>
                                     !_sourceCatalogueSelected,
                                 bannerBuilder: (bannerId) {
                                   final activeDockTab = widget.activeDockTab;
+                                  // Paused while the hero is scrolled
+                                  // offscreen (see _heroPaused).
                                   if (activeDockTab == null) {
-                                    return _featuredBanner(
-                                      bannerId,
-                                      heroItems,
-                                      widget.isTabActive,
+                                    return ValueListenableBuilder<bool>(
+                                      valueListenable: _heroPaused,
+                                      builder: (_, pausedNow, _) =>
+                                          _featuredBanner(
+                                            bannerId,
+                                            heroItems,
+                                            widget.isTabActive,
+                                            autoAdvancePaused: pausedNow,
+                                          ),
                                     );
                                   }
                                   return ValueListenableBuilder<DockTab>(
                                     valueListenable: activeDockTab,
-                                    builder: (_, tab, _) => _featuredBanner(
-                                      bannerId,
-                                      heroItems,
-                                      tab == DockTab.home,
-                                    ),
+                                    builder: (_, tab, _) =>
+                                        ValueListenableBuilder<bool>(
+                                          valueListenable: _heroPaused,
+                                          builder: (_, pausedNow, _) =>
+                                              _featuredBanner(
+                                                bannerId,
+                                                heroItems,
+                                                tab == DockTab.home,
+                                                autoAdvancePaused: pausedNow,
+                                              ),
+                                        ),
                                   );
                                 },
                                 headerBuilder: (edgeBanner) =>
@@ -1766,8 +1804,8 @@ class _HomeViewState extends State<_HomeView>
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () =>
-                                  Navigator.of(context).push(
+                              onInstallSources: () => Navigator.of(context)
+                                  .push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
                                           const ProvidersHubScreen(),
@@ -1812,52 +1850,66 @@ class _HomeViewState extends State<_HomeView>
               top: 0,
               left: 0,
               right: 0,
-              child: FloatingGlassHideOnScroll(
-                hide: _headerHide.hidden,
-                child: Stack(
-                  children: [
-                    ValueListenableBuilder<double>(
-                      valueListenable: _headerScrollOffset,
-                      builder: (context, offset, _) => FloatingGlassTopScrim(
-                        scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
+              // RepaintBoundary: the floating header overlay repaints (glass
+              // capture, hide/show slide) in its own cached layer, never
+              // dirtying the scrolling page beneath it.
+              child: RepaintBoundary(
+                child: FloatingGlassHideOnScroll(
+                  hide: _headerHide.hidden,
+                  child: Stack(
+                    children: [
+                      ValueListenableBuilder<double>(
+                        valueListenable: _headerScrollOffset,
+                        builder: (context, offset, _) => FloatingGlassTopScrim(
+                          scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
+                        ),
                       ),
-                    ),
-                    ValueListenableBuilder<double>(
-                      valueListenable: _headerScrollOffset,
-                      builder: (context, offset, _) {
-                        final progress = (offset / 48.0).clamp(0.0, 1.0);
-                        return FloatingGlassHeaderBar(
-                          scrollProgress: progress,
-                          leading: FloatingGlassCircleButton(
-                            tooltip: 'Zangetsu',
-                            scrollProgress: progress,
-                            onPressed: () => _openHomeCataloguePicker(),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/icon/logo_mark.png',
-                                width: 31,
-                                height: 31,
-                                fit: BoxFit.contain,
+                      ValueListenableBuilder<double>(
+                        valueListenable: _headerScrollOffset,
+                        builder: (context, offset, _) {
+                          final progress = (offset / 48.0).clamp(0.0, 1.0);
+                          // The scrim above carries the smooth 0..1 fade;
+                          // the GLASS settings stay in one of two states
+                          // (quantized at the midpoint, matching
+                          // resolveFloatingGlassStyle), so the glass
+                          // shader is never reconfigured on every
+                          // sub-pixel scroll tick.
+                          final glassProgress = progress >= 0.5 ? 1.0 : 0.0;
+                          return FloatingGlassHeaderBar(
+                            scrollProgress: glassProgress,
+                            leading: FloatingGlassCircleButton(
+                              tooltip: 'Zangetsu',
+                              scrollProgress: glassProgress,
+                              onPressed: () => _openHomeCataloguePicker(),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/icon/logo_mark.png',
+                                  width: 31,
+                                  height: 31,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                             ),
-                          ),
-                          actions: [
-                            HomeDownloadsAction(scrollProgress: progress),
-                            _notificationBell(
-                              context,
-                              scrollProgress: progress,
-                            ),
-                            HomeSearchAction(
-                              scrollProgress: progress,
-                              fixedSourceId: _sourceCatalogueSelected
-                                  ? _sourceCatalogueSourceId
-                                  : null,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                            actions: [
+                              HomeDownloadsAction(
+                                scrollProgress: glassProgress,
+                              ),
+                              _notificationBell(
+                                context,
+                                scrollProgress: glassProgress,
+                              ),
+                              HomeSearchAction(
+                                scrollProgress: glassProgress,
+                                fixedSourceId: _sourceCatalogueSelected
+                                    ? _sourceCatalogueSourceId
+                                    : null,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

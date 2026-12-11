@@ -1,5 +1,6 @@
 import '../../core/ui/floating_glass_header.dart';
 import 'locked_sources_banner.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_mode.dart';
@@ -19,6 +20,7 @@ import '../../core/ui/app_dialog.dart';
 import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/source_icon_tile.dart';
 import '../../core/ui/states.dart';
+
 import 'package:zangetsu_source_bridge/zangetsu_source_bridge.dart';
 
 import 'source_language_sheet.dart';
@@ -28,6 +30,7 @@ import 'sources_ui.dart';
 
 import '../../core/models/source_pref.dart';
 import '../../l10n/l10n.dart';
+
 import 'package:watch_app/features/settings/settings_route.dart';
 
 part 'mangayomi_sources_screen_tv.dart';
@@ -337,8 +340,7 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
         ? await AppDialog.confirm(
             context,
             title: 'Remove repository?',
-            message:
-                'Installed sources stay on this device. Only this repository entry is removed.',
+            message: 'Installed sources stay on this device. Only this repository entry is removed.',
             confirmLabel: 'Remove',
             destructive: true,
           )
@@ -443,8 +445,7 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
         ? await AppDialog.confirm(
             context,
             title: 'Uninstall source?',
-            message:
-                'This removes its downloaded extension code. Saved list and history entries stay.',
+            message: 'This removes its downloaded extension code. Saved list and history entries stay.',
             confirmLabel: 'Uninstall',
             destructive: true,
           )
@@ -471,9 +472,9 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
     await _install(key, () => _manager.uninstall(key));
   }
 
-  void _error(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _error(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -622,27 +623,26 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
           .toList();
     }
     if (installed.isEmpty) {
-      return ListView(
+      return ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
-          EmptyState(
-            icon: Icons.extension_outlined,
-            message: _query.isEmpty
-                ? 'No installed sources match the selected filters.'
-                : 'No installed sources match "${_search.text.trim()}".',
-          ),
-        ],
+        itemCount: 1,
+        itemBuilder: (_, _) => EmptyState(
+          icon: Icons.extension_outlined,
+          message: _query.isEmpty
+              ? 'No installed sources match the selected filters.'
+              : 'No installed sources match "${_search.text.trim()}".',
+        ),
       );
     }
     final groups = <Uri, List<InstalledMangayomiSource>>{};
     for (final item in installed) {
       groups.putIfAbsent(item.source.repository, () => []).add(item);
     }
-    return ListView(
+    final groupEntries = groups.entries.toList();
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
-        for (final group in groups.entries) _installedRepositoryGroup(group),
-      ],
+      itemCount: groupEntries.length,
+      itemBuilder: (_, index) => _installedRepositoryGroup(groupEntries[index]),
     );
   }
 
@@ -771,40 +771,37 @@ class _MangayomiSourcesScreenState extends State<MangayomiSourcesScreen>
     }).toList();
     if (_manager.repositories.isEmpty || repositories.isEmpty) {
       final type = _typeFilter;
-      return ListView(
+      return ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
-          if (repositories.isEmpty && _refreshing)
-            const Padding(
-              padding: EdgeInsets.all(48),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else
-            EmptyState(
-              icon: _query.isNotEmpty
-                  ? Icons.search_off_rounded
-                  : Icons.dns_rounded,
-              message: _manager.repositories.isEmpty
-                  ? 'No repositories added yet. Add one to browse sources.'
-                  : _query.isNotEmpty
-                  ? 'No extensions match "${_search.text.trim()}".'
-                  : type == null
-                  ? 'No repositories match the selected languages.'
-                  : 'No ${_contentType(type)} repositories match the selected filters.',
-            ),
-        ],
+        itemCount: 1,
+        itemBuilder: (_, _) => repositories.isEmpty && _refreshing
+            ? const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : EmptyState(
+                icon: _query.isNotEmpty
+                    ? Icons.search_off_rounded
+                    : Icons.dns_rounded,
+                message: _manager.repositories.isEmpty
+                    ? 'No repositories added yet. Add one to browse sources.'
+                    : _query.isNotEmpty
+                    ? 'No extensions match "${_search.text.trim()}".'
+                    : type == null
+                    ? 'No repositories match the selected languages.'
+                    : 'No ${_contentType(type)} repositories match the selected filters.',
+              ),
       );
     }
     return RefreshIndicator(
       onRefresh: _refreshRepositories,
-      child: ListView(
+      child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
-          for (final repository in repositories)
-            _repositorySection(repository, offered),
-        ],
+        itemCount: repositories.length,
+        itemBuilder: (_, index) =>
+            _repositorySection(repositories[index], offered),
       ),
     );
   }

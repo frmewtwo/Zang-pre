@@ -394,7 +394,9 @@ class _RootShellState extends State<RootShell>
                   ),
                   DockTab.search => _searchPage,
                   DockTab.myList => const MyListScreen(),
-                  DockTab.profile => const SettingsScreen(showBackButton: false),
+                  DockTab.profile => const SettingsScreen(
+                    showBackButton: false,
+                  ),
                   // Both normally get pushed with a back button; as tabs they own the
                   // whole screen, so their own back affordance is suppressed.
                   DockTab.downloads => const DownloadsScreen(showBack: false),
@@ -570,54 +572,62 @@ class _RootShellState extends State<RootShell>
                         // Scoped to the dock subtree on purpose. The dock's
                         // HEIGHT never changes below, so the Scaffold keeps its
                         // bottom inset and the body is never rebuilt by this.
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: dockCollapsedByScroll,
-                          builder: (context, collapsed, child) {
-                            final tabs = _visibleTabs();
-                            final effectiveCollapsed =
-                                collapsed && !_keepDockExpanded;
-                            if (_effectiveNavStyle == NavBarStyle.liquid) {
-                              return _LiquidNavDock(
+                        // RepaintBoundary: the dock's glass repaint (collapse
+                        // animation, tab switches) stays in its own cached
+                        // layer and never dirties the page behind it.
+                        child: RepaintBoundary(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: dockCollapsedByScroll,
+                            builder: (context, collapsed, child) {
+                              final tabs = _visibleTabs();
+                              final effectiveCollapsed =
+                                  collapsed && !_keepDockExpanded;
+                              if (_effectiveNavStyle == NavBarStyle.liquid) {
+                                return _LiquidNavDock(
+                                  tabs: tabs,
+                                  active: _tab,
+                                  collapsed: effectiveCollapsed,
+                                  glassTint: _navPrefs.glassTint,
+                                  glassVisibility: _navPrefs.glassVisibility,
+                                  glassQuality: _navPrefs.glassQuality,
+                                  glassBlurEnabled: _navPrefs.glassBlurEnabled,
+                                  onSelected: _onTabSelected,
+                                  modesEnabled: modesEnabled,
+                                  onModeSelected: (mode, kind) async {
+                                    await ZModePrefs.setStreamKind(kind);
+                                    await sl<ContentModeCubit>().setMode(mode);
+                                    if (mode != ContentMode.anime) {
+                                      sl<HomeCubit>().load(reset: true);
+                                    }
+                                  },
+                                );
+                              }
+                              return _FloatingDock(
+                                collapsed: effectiveCollapsed,
                                 tabs: tabs,
                                 active: _tab,
-                                collapsed: effectiveCollapsed,
-                                glassTint: _navPrefs.glassTint,
-                                glassVisibility: _navPrefs.glassVisibility,
-                                glassQuality: _navPrefs.glassQuality,
-                                glassBlurEnabled: _navPrefs.glassBlurEnabled,
                                 onSelected: _onTabSelected,
-                                modesEnabled: modesEnabled,
-                                onModeSelected: (mode, kind) async {
-                                  await ZModePrefs.setStreamKind(kind);
-                                  await sl<ContentModeCubit>().setMode(mode);
-                                  if (mode != ContentMode.anime) {
-                                    sl<HomeCubit>().load(reset: true);
-                                  }
-                                },
-                              );
-                            }
-                            return _FloatingDock(
-                              collapsed: effectiveCollapsed,
-                              tabs: tabs,
-                              active: _tab,
-                              onSelected: _onTabSelected,
-                              centre: modesEnabled
-                                  ? BlocBuilder<ContentModeCubit, ContentMode>(
-                                      bloc: sl<ContentModeCubit>(),
-                                      builder: (_, mode) => ModeFab(
-                                        open: _modeBarOpen,
-                                        icon: iconForMode(
-                                          mode,
-                                          ZModePrefs.streamKind,
+                                centre: modesEnabled
+                                    ? BlocBuilder<
+                                        ContentModeCubit,
+                                        ContentMode
+                                      >(
+                                        bloc: sl<ContentModeCubit>(),
+                                        builder: (_, mode) => ModeFab(
+                                          open: _modeBarOpen,
+                                          icon: iconForMode(
+                                            mode,
+                                            ZModePrefs.streamKind,
+                                          ),
+                                          onTap: () => setState(() {
+                                            _modeBarOpen = !_modeBarOpen;
+                                          }),
                                         ),
-                                        onTap: () => setState(() {
-                                          _modeBarOpen = !_modeBarOpen;
-                                        }),
-                                      ),
-                                    )
-                                  : null,
-                            );
-                          },
+                                      )
+                                    : null,
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -870,42 +880,54 @@ class _LiquidGlassTabBar extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        builder: (context, progress, _) {
+        builder: (context, rawProgress, _) {
+          // The collapse runs at display refresh (up to 120Hz) the moment
+          // scrolling starts — rebuilding the whole glass tab bar with
+          // churning font sizes/spacing every tick is exactly the scroll-
+          // start hitch this bar used to cause. Two changes, same end
+          // states: the label metrics stay CONSTANT (labels fade out via
+          // their colour alpha below, a paint-only change, instead of
+          // being re-laid-out at a new font size every frame), and the
+          // remaining width/height travel is quantized to steps the eye
+          // can't separate but the layout pass can skip between.
+          final progress = (rawProgress * 30).round() / 30;
           return Align(
             alignment: modesEnabled ? Alignment.centerRight : Alignment.center,
             child: SizedBox(
               width: expandedWidth + (compactWidth - expandedWidth) * progress,
-              child: GlassTabBar.bottom(
-                tabs: tabs,
-                selectedIndex: selectedIndex,
-                onTabSelected: onTabSelected,
-                horizontalPadding: 4,
-                verticalPadding: 12 - 8 * progress,
-                barHeight: 60 - 10 * progress,
-                barBorderRadius: 30,
-                tabPadding: const EdgeInsets.symmetric(horizontal: 2),
-                iconSize: 22,
-                labelFontSize: math.max(0.01, 10 * (1 - progress)),
-                iconLabelSpacing: 4 * (1 - progress),
-                quality: quality,
-                backgroundQuality: progress == 0 || progress == 1
-                    ? quality
-                    : GlassQuality.minimal,
-                settings: settings,
-                indicatorColor: AppColors.accent.withValues(alpha: 0.14),
-                selectedIconColor: AppColors.accent,
-                unselectedIconColor: AppColors.textPrimary,
-                selectedLabelColor: AppColors.textPrimary.withValues(
-                  alpha: 1 - progress,
+              child: RepaintBoundary(
+                child: GlassTabBar.bottom(
+                  tabs: tabs,
+                  selectedIndex: selectedIndex,
+                  onTabSelected: onTabSelected,
+                  horizontalPadding: 4,
+                  verticalPadding: 12 - 8 * progress,
+                  barHeight: 60 - 10 * progress,
+                  barBorderRadius: 30,
+                  tabPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  iconSize: 22,
+                  labelFontSize: 10,
+                  iconLabelSpacing: 4,
+                  quality: quality,
+                  backgroundQuality: progress == 0 || progress == 1
+                      ? quality
+                      : GlassQuality.minimal,
+                  settings: settings,
+                  indicatorColor: AppColors.accent.withValues(alpha: 0.14),
+                  selectedIconColor: AppColors.accent,
+                  unselectedIconColor: AppColors.textPrimary,
+                  selectedLabelColor: AppColors.textPrimary.withValues(
+                    alpha: 1 - progress,
+                  ),
+                  unselectedLabelColor: AppColors.textSecondary.withValues(
+                    alpha: 1 - progress,
+                  ),
+                  indicatorExpansion: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  magnification: 1.08,
                 ),
-                unselectedLabelColor: AppColors.textSecondary.withValues(
-                  alpha: 1 - progress,
-                ),
-                indicatorExpansion: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
-                magnification: 1.08,
               ),
             ),
           );

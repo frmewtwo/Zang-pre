@@ -339,9 +339,8 @@ class _PosterCardState extends State<PosterCard> {
         : widget.imageUrl;
     // The settings preview (surface == null) keeps the real artwork. Every
     // other caller opts into a surface so the per-surface toggles are honest.
-    final customArtUrl = _customArtFailed ||
-            widget.surface == null ||
-            widget.logoItem == null
+    final customArtUrl =
+        _customArtFailed || widget.surface == null || widget.logoItem == null
         ? null
         : CustomPosterSource.urlForItem(
             widget.logoItem!,
@@ -356,21 +355,23 @@ class _PosterCardState extends State<PosterCard> {
     final overlayTitle =
         !hideLabels &&
         (titleInside ||
-        (stremio &&
-            landscapeMode &&
-            (_posterPrefs?.posterTitlePlacement ??
-                    PosterTitlePlacement.adaptive) ==
-                PosterTitlePlacement.adaptive &&
-            widget.logoItem!.landscapePoster?.trim().isNotEmpty != true &&
-            widget.logoItem!.banner?.trim().isNotEmpty == true &&
-            artUrl == widget.logoItem!.banner));
+            (stremio &&
+                landscapeMode &&
+                (_posterPrefs?.posterTitlePlacement ??
+                        PosterTitlePlacement.adaptive) ==
+                    PosterTitlePlacement.adaptive &&
+                widget.logoItem!.landscapePoster?.trim().isNotEmpty != true &&
+                widget.logoItem!.banner?.trim().isNotEmpty == true &&
+                artUrl == widget.logoItem!.banner));
     final artFit = BoxFit.cover;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final memW = (widget.cellWidth * dpr).round();
-    final aniSrcId =
-        !usingCustomArt && artUrl == widget.imageUrl ? _aniSrcId : null;
-    final mihonSrcId =
-        !usingCustomArt && artUrl == widget.imageUrl ? _mihonSrcId : null;
+    final aniSrcId = !usingCustomArt && artUrl == widget.imageUrl
+        ? _aniSrcId
+        : null;
+    final mihonSrcId = !usingCustomArt && artUrl == widget.imageUrl
+        ? _mihonSrcId
+        : null;
     // Only wire the press-scale handlers when this card is actually tappable.
     // On TV the card is wrapped in a TvFocusable and passed onTap: null — if we
     // still attached onTapDown/Up/Cancel they'd claim the tap in the gesture
@@ -504,11 +505,11 @@ class _PosterCardState extends State<PosterCard> {
                         ),
                       if (!hideLabels &&
                           (widget.topRightBadge != null ||
-                          (widget.qualityBadge != null &&
-                              (prefs?.posterQualityBadge ?? true)) ||
-                          (widget.scoreBadge != null &&
-                              widget.qualityBadge == null &&
-                              (prefs?.posterScoreBadge ?? true))))
+                              (widget.qualityBadge != null &&
+                                  (prefs?.posterQualityBadge ?? true)) ||
+                              (widget.scoreBadge != null &&
+                                  widget.qualityBadge == null &&
+                                  (prefs?.posterScoreBadge ?? true))))
                         Positioned(
                           top: 6,
                           right: 6,
@@ -534,9 +535,9 @@ class _PosterCardState extends State<PosterCard> {
                         ),
                       if (!hideLabels &&
                           ((widget.topLeftBadge != null &&
-                              (prefs?.posterBehindBadge ?? true)) ||
-                          (widget.dubBadge != null &&
-                              (prefs?.posterAudioBadge ?? true))))
+                                  (prefs?.posterBehindBadge ?? true)) ||
+                              (widget.dubBadge != null &&
+                                  (prefs?.posterAudioBadge ?? true))))
                         Positioned(
                           top: 6,
                           left: 6,
@@ -615,6 +616,24 @@ class _PosterCardState extends State<PosterCard> {
                             ],
                           ),
                         ),
+                      // Crisp hairline edge instead of any shadow: keeps
+                      // neighbouring cards separated on dark/AMOLED and
+                      // light themes for the cost of one stroke, with no
+                      // blurred raster per card while scrolling.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.onSurface
+                                    .withValues(alpha: 0.08),
+                                width: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -895,17 +914,13 @@ class _CountChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.accent,
         borderRadius: BorderRadius.circular(999),
+        // Hairline only, no shadow: this chip sits on hundreds of cards
+        // scrolling at 120Hz, and a blurred shadow is a per-card raster
+        // the crisp border (already here) replaces at zero cost.
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.35),
           width: 0.5,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Text(
         text,

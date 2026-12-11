@@ -78,9 +78,11 @@ class _AniScreenPhoneViewState extends State<_AniScreenPhoneView> {
             Expanded(
               child: TabBarView(
                 children: [
-                  ListView(
+                  ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                    children: [_AniyomiInstalledGroup(query: _query)],
+                    itemCount: 1,
+                    itemBuilder: (_, _) =>
+                        _AniyomiInstalledGroup(query: _query),
                   ),
                   // AniyomiRepoTab brings its own scrollable ListView.builder +
                   // padding; wrapping it in another ListView gives the inner

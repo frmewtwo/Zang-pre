@@ -230,6 +230,7 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
         // did not exist"). getFlutterEngine only needs the application context.
         val engine = AudioServicePlugin.getFlutterEngine(this)
         super.onCreate(savedInstanceState)
+        selectHighestRefreshRateMode()
         // Tracks which of our screens are resumed so the TV can tell a phone
         // remote whether the app / player is on screen.
         CompanionVisibility.install(application)
@@ -254,6 +255,40 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                     .add(R.id.flutter_container, it, TAG_FLUTTER)
                     .commit()
             }
+    }
+
+    /**
+     * Asks the window for the highest-refresh-rate display mode at the
+     * current physical resolution, so 90Hz/120Hz phones don't throttle
+     * Flutter's surface to 60Hz. Skipped on Android TV (a TV panel's mode
+     * list is the TV's business, and 60Hz there is correct), and fully
+     * defensive: any failure just leaves the system-chosen mode in place.
+     */
+    private fun selectHighestRefreshRateMode() {
+        runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+            val uiModeManager = getSystemService(android.content.Context.UI_MODE_SERVICE)
+                as android.app.UiModeManager
+            val isTv = uiModeManager.currentModeType ==
+                android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+                packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+                packageManager.hasSystemFeature("android.software.leanback_only")
+            if (isTv) return
+            @Suppress("DEPRECATION")
+            val display = windowManager.defaultDisplay ?: return
+            val current = display.mode ?: return
+            val best = display.supportedModes
+                .filter {
+                    it.physicalWidth == current.physicalWidth &&
+                        it.physicalHeight == current.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            if (best.modeId == current.modeId) return
+            val attrs = window.attributes
+            attrs.preferredDisplayModeId = best.modeId
+            window.attributes = attrs
+        }
     }
 
     /** Mirrors FlutterActivity's own launch->normal theme swap, reading the same

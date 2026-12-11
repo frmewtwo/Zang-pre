@@ -98,6 +98,22 @@ class _GlassClusterScope extends InheritedWidget {
       scrollProgress != oldWidget.scrollProgress;
 }
 
+/// Marks a subtree that already lives inside ONE shared
+/// [AdaptiveLiquidGlassLayer] (see [FloatingGlassHeaderBar]). Glass
+/// controls below it render grouped (`useOwnLayer: false`) into that
+/// layer — one backdrop capture for the whole bar instead of one per
+/// button. Standalone controls (no scope) keep `useOwnLayer: true`.
+class _SharedGlassLayerScope extends InheritedWidget {
+  const _SharedGlassLayerScope({required super.child});
+
+  static bool maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SharedGlassLayerScope>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(_SharedGlassLayerScope oldWidget) => false;
+}
+
 /// Soft vertical gradient scrim that fades in as scroll offset rises above 0.
 class FloatingGlassTopScrim extends StatelessWidget {
   const FloatingGlassTopScrim({
@@ -250,10 +266,13 @@ class FloatingGlassCircleButton extends StatelessWidget {
         }
         return Semantics(button: true, label: tooltip, child: flat);
       }
-      // GlassButton gives the dock's jelly press + drag stretch.
+      // GlassButton gives the dock's jelly press + drag stretch. Inside a
+      // header's shared layer it groups into that layer; standalone it
+      // keeps its own.
+      final inSharedLayer = _SharedGlassLayerScope.maybeOf(context);
       Widget button = GlassButton.custom(
         key: buttonKey,
-        useOwnLayer: true,
+        useOwnLayer: !inSharedLayer,
         width: size,
         height: size,
         quality: style.quality,
@@ -380,10 +399,11 @@ class FloatingGlassActionGroup extends StatelessWidget {
             ),
           );
         }
+        final inSharedLayer = _SharedGlassLayerScope.maybeOf(context);
         return _GlassClusterScope(
           scrollProgress: scrollProgress,
           child: GlassButton.custom(
-            useOwnLayer: true,
+            useOwnLayer: !inSharedLayer,
             // One action: an exact circle, not a 44x44 capsule's near-oval.
             width: children.length == 1 ? height : null,
             height: height,
@@ -441,13 +461,16 @@ class FloatingGlassPill extends StatelessWidget {
           child: child,
         );
       }
+      final inSharedLayer = _SharedGlassLayerScope.maybeOf(context);
       return GlassContainer(
-        useOwnLayer: true,
+        useOwnLayer: !inSharedLayer,
+        // Grouped, the pill inherits the shared layer's settings (resolved
+        // from the same style), so passing its own would only re-warn.
+        settings: inSharedLayer ? null : style.settings,
         width: width,
         height: height,
         padding: padding,
         quality: style.quality,
-        settings: style.settings,
         shape: LiquidRoundedRectangle(borderRadius: radius),
         child: Material(type: MaterialType.transparency, child: child),
       );
@@ -480,7 +503,12 @@ class FloatingGlassHeaderBar extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _glassListenable(),
+    builder: (context, _) => _buildBar(context),
+  );
+
+  Widget _buildBar(BuildContext context) {
     final l = MaterialLocalizations.of(context);
     final hasTitle = title != null || titleContent != null;
     final leadingWidget =
@@ -495,42 +523,76 @@ class FloatingGlassHeaderBar extends StatelessWidget {
               )
             : null);
 
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: padding,
-        child: FloatingGlassMotion(
-          scrollProgress: scrollProgress,
-          child: Row(
-            children: [
-              ?leadingWidget,
-              if (leadingWidget != null && hasTitle) const SizedBox(width: 12),
-              if (hasTitle)
-                Expanded(
-                  child:
-                      titleContent ??
-                      Text(
-                        title!,
-                        style: AppText.barTitle.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                )
-              else
-                const Spacer(),
-              if (actions.isNotEmpty) ...[
-                if (hasTitle) const SizedBox(width: 12),
-                FloatingGlassActionGroup(
-                  scrollProgress: scrollProgress,
-                  children: actions,
+    // One RepaintBoundary for the whole floating bar: scrolling content
+    // repainting underneath never repaints the chrome, and the bar's own
+    // repaints stay in their cached layer. Inside it, when glass is
+    // actually on, every control groups into a SINGLE shared
+    // AdaptiveLiquidGlassLayer (one backdrop capture per frame for the
+    // leading button + action cluster instead of one per button; the
+    // adaptive layer keeps the per-widget fallback rendering on
+    // non-Impeller surfaces, so the blur/refraction is unchanged).
+    // Performance mode / glass off renders the exact same flat surfaces
+    // as before, with no layer at all.
+    Widget row = Row(
+      children: [
+        ?leadingWidget,
+        if (leadingWidget != null && hasTitle) const SizedBox(width: 12),
+        if (hasTitle)
+          Expanded(
+            child:
+                titleContent ??
+                Text(
+                  title!,
+                  style: AppText.barTitle.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ],
+          )
+        else
+          const Spacer(),
+        if (actions.isNotEmpty) ...[
+          if (hasTitle) const SizedBox(width: 12),
+          FloatingGlassActionGroup(
+            scrollProgress: scrollProgress,
+            children: actions,
+          ),
+        ],
+      ],
+    );
+
+    final hasGlassControls = leadingWidget != null || actions.isNotEmpty;
+    if (hasGlassControls && GlassPrefs.glass && !PerformancePrefs.enabled) {
+      // The layer's settings resolve (quantized) exactly like each
+      // button's own did, so grouping changes only how many times the
+      // backdrop is captured per frame — not a single pixel of blur,
+      // refraction, quality or tint. clipExpansion gives the buttons'
+      // press-stretch room past the row's tight bounds, same margin the
+      // package's own tab bar uses.
+      final style = resolveFloatingGlassStyle(
+        context,
+        scrollProgress: scrollProgress,
+      );
+      row = AdaptiveLiquidGlassLayer(
+        settings: style.settings,
+        quality: style.quality,
+        clipExpansion: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        child: _SharedGlassLayerScope(child: row),
+      );
+    }
+
+    return RepaintBoundary(
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: padding,
+          child: FloatingGlassMotion(
+            scrollProgress: scrollProgress,
+            child: row,
           ),
         ),
       ),

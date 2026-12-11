@@ -124,21 +124,26 @@ class _RevealItemState extends State<RevealItem>
           final fade = Curves.easeOut.transform(
             (c.value * 1.4).clamp(0.0, 1.0),
           );
-          return switch (_style) {
-            ListAnimStyle.fade => Opacity(opacity: fade, child: child),
-            ListAnimStyle.zoom => Opacity(
-              opacity: fade,
-              child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+          // FadeTransition (not Opacity) wraps every style: it drives the
+          // same alpha curve through a composited layer alpha, so a
+          // revealing list never allocates an offscreen saveLayer per
+          // card. The zoom/rise transforms inside are unchanged.
+          final transformed = switch (_style) {
+            ListAnimStyle.fade => child,
+            ListAnimStyle.zoom => Transform.scale(
+              scale: 0.85 + 0.15 * t,
+              child: child,
             ),
-            ListAnimStyle.rise => Opacity(
-              opacity: fade,
-              child: Transform.translate(
-                offset: Offset(0, (1 - t) * _travel),
-                // The lift, rather than just a drift upwards.
-                child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
-              ),
+            ListAnimStyle.rise => Transform.translate(
+              offset: Offset(0, (1 - t) * _travel),
+              // The lift, rather than just a drift upwards.
+              child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
             ),
           };
+          return FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(fade),
+            child: transformed,
+          );
         },
       ),
     );

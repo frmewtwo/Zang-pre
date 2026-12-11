@@ -185,6 +185,9 @@ android {
                 signingConfigs.getByName("debug")
             if (isNightly) applicationIdSuffix = ".nightly"
 
+            // Nightly ((isNightly)): own package so it never overwrites release.
+            if (isNightly) applicationIdSuffix = ".nightly"
+
             // Minification stays OFF: CloudStream `.cs3` plugins are external
             // DEX loaded at runtime that link BY NAME against the bundled
             // CloudStream library and its deps (jsoup, jackson, NiceHttp, …).

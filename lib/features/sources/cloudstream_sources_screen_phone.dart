@@ -126,26 +126,24 @@ class _CsInstalledTab extends StatelessWidget {
             ],
           ),
     ];
-    return ListView(
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
-        if (installedGroups.isEmpty)
-          EmptyState(
+      itemCount: installedGroups.isEmpty ? 1 : installedGroups.length,
+      itemBuilder: (context, index) {
+        if (installedGroups.isEmpty) {
+          return EmptyState(
             icon: Icons.dns_rounded,
             message: query.trim().isEmpty
                 ? context.l10n.noCloudStreamSourcesInstalled
                 : 'No installed sources match "${query.trim()}".',
-          )
-        else
-          BlocBuilder<ActiveSourceCubit, String>(
-            builder: (context, activeId) => Column(
-              children: [
-                for (final group in installedGroups)
-                  _CsScreenInstalledGroup(group: group, activeId: activeId),
-              ],
-            ),
-          ),
-      ],
+          );
+        }
+        final group = installedGroups[index];
+        return BlocBuilder<ActiveSourceCubit, String>(
+          builder: (context, activeId) =>
+              _CsScreenInstalledGroup(group: group, activeId: activeId),
+        );
+      },
     );
   }
 }
@@ -179,32 +177,29 @@ class _CsReposTab extends StatelessWidget {
                   sources: g.sources,
                 ),
           ];
-    return ListView(
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
-        if (groups.isEmpty)
-          EmptyState(
+      itemCount: groups.isEmpty ? 1 : groups.length,
+      itemBuilder: (context, index) {
+        if (groups.isEmpty) {
+          return EmptyState(
             icon: Icons.cloud_outlined,
             message: searching
                 ? context.l10n.noExtensionsMatchQuery(query.trim())
                 : context.l10n.noCloudStreamReposAddedYetTap(
                     context.l10n.addCSRepo,
                   ),
-          )
-        else
-          BlocBuilder<ActiveSourceCubit, String>(
-            builder: (context, activeId) => Column(
-              children: [
-                for (final group in groups)
-                  _CsScreenRepoSection(
-                    group: group,
-                    activeId: activeId,
-                    searching: searching,
-                  ),
-              ],
-            ),
+          );
+        }
+        final group = groups[index];
+        return BlocBuilder<ActiveSourceCubit, String>(
+          builder: (context, activeId) => _CsScreenRepoSection(
+            group: group,
+            activeId: activeId,
+            searching: searching,
           ),
-      ],
+        );
+      },
     );
   }
 }
