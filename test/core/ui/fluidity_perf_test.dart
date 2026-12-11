@@ -57,7 +57,8 @@ void main() {
         s.add(i.toDouble());
       }
       expect(s.count, 100);
-      expect(s.p50, 50);
+      // Nearest-rank: rank = round(0.50 * 99) = 50 (0-based) -> sample 51.
+      expect(s.p50, 51);
       expect(s.p95, 95);
       expect(s.p99, 99);
       // 60Hz budget 16.67ms: samples 17..100 are over.
@@ -347,8 +348,16 @@ void main() {
         ),
       );
       expect(find.text('card'), findsOneWidget);
-      expect(find.byType(Transform), findsNothing);
-      expect(find.byType(AnimatedBuilder), findsNothing);
+      // Scoped: MaterialApp ancestors own their own Transform/AnimatedBuilder.
+      final slide = find.byType(PlacementSlide);
+      expect(
+        find.descendant(of: slide, matching: find.byType(Transform)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: slide, matching: find.byType(AnimatedBuilder)),
+        findsNothing,
+      );
     });
 
     testWidgets('PlacementSlide glides, then unwraps and calls onDone', (
@@ -375,7 +384,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       expect(done, 1);
       // Settled: wrapper gone, child intact (same element, no remount).
-      expect(find.byType(Transform), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(PlacementSlide),
+          matching: find.byType(Transform),
+        ),
+        findsNothing,
+      );
       expect(find.text('card'), findsOneWidget);
       expect(t.takeException(), isNull);
     });

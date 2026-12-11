@@ -105,9 +105,11 @@ void main() {
         .map((w) => w.transform.getTranslation())
         .where((o) => o.x != 0 || o.y != 0);
     expect(offsets, isNotEmpty);
-    // ... and no entrance replays: every card stays fully opaque.
+    // ... and no entrance replays: every card stays fully opaque. (P0.7:
+    // fully-revealed cards are now the bare child with no Opacity wrapper
+    // at all, so the invariant is "no fade below 1.0", not "an Opacity(1)
+    // wrapper exists".)
     final fades = t.widgetList<Opacity>(find.byType(Opacity));
-    expect(fades, isNotEmpty);
     for (final o in fades) {
       expect(o.opacity, 1.0);
     }
