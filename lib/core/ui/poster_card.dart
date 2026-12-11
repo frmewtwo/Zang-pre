@@ -492,11 +492,11 @@ class _PosterCardState extends State<PosterCard> {
                         ),
                       if (!hideLabels &&
                           (widget.topRightBadge != null ||
-                          (widget.qualityBadge != null &&
-                              (prefs?.posterQualityBadge ?? true)) ||
-                          (widget.scoreBadge != null &&
-                              widget.qualityBadge == null &&
-                              (prefs?.posterScoreBadge ?? true))))
+                              (widget.qualityBadge != null &&
+                                  (prefs?.posterQualityBadge ?? true)) ||
+                              (widget.scoreBadge != null &&
+                                  widget.qualityBadge == null &&
+                                  (prefs?.posterScoreBadge ?? true))))
                         Positioned(
                           top: 6,
                           right: 6,
@@ -522,9 +522,9 @@ class _PosterCardState extends State<PosterCard> {
                         ),
                       if (!hideLabels &&
                           ((widget.topLeftBadge != null &&
-                              (prefs?.posterBehindBadge ?? true)) ||
-                          (widget.dubBadge != null &&
-                              (prefs?.posterAudioBadge ?? true))))
+                                  (prefs?.posterBehindBadge ?? true)) ||
+                              (widget.dubBadge != null &&
+                                  (prefs?.posterAudioBadge ?? true))))
                         Positioned(
                           top: 6,
                           left: 6,

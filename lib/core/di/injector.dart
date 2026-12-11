@@ -4,9 +4,11 @@ import 'package:watch_app/core/notify/notify_sync.dart';
 import 'package:watch_app/core/notify/cs_notify.dart';
 import 'package:watch_app/core/backup/notifications_backup.dart';
 import 'package:watch_app/core/notify/episode_alert_log.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:watch_app/core/profiles/profile_sources.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
 import 'package:watch_app/core/hive/source_icon_store.dart';
@@ -102,7 +104,9 @@ import '../metadata/people_service.dart';
 import '../app_config.dart';
 import '../environment.dart';
 import '../metadata/tmdb.dart';
+
 import 'package:watch_app/core/metadata/tmdb_fallback.dart';
+
 import '../metadata/title_logo_service.dart';
 import '../mode/content_mode_cubit.dart';
 import '../trailer/trailer_service.dart';

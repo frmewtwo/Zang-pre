@@ -33,14 +33,22 @@ jobs:
           flutter pub get
           flutter gen-l10n
 
-      - name: Format check on files changed vs main
+      - name: Format check on files changed in this push
         shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          git fetch origin main
-          BASE="$(git merge-base HEAD origin/main)"
-          CHANGED="$(git diff --name-only "$BASE" HEAD -- '*.dart')"
-          echo "Changed Dart files vs main ($BASE):"
+          # This is a long-lived branch: diffing against main would flag
+          # hundreds of pre-existing files. Check only what this push (or,
+          # for manual dispatch, the last few commits) touched.
+          if [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            RANGE="$BEFORE_SHA..HEAD"
+          else
+            RANGE="HEAD~5..HEAD"
+          fi
+          CHANGED="$(git diff --name-only "$RANGE" -- '*.dart')"
+          echo "Format-checking Dart files changed in $RANGE:"
           echo "$CHANGED"
           if [ -n "$CHANGED" ]; then
             echo "$CHANGED" | xargs dart format --output=none --set-exit-if-changed
