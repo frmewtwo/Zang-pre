@@ -46,10 +46,13 @@ const Duration _kSlideDuration = Duration(milliseconds: 300);
 /// One-shot glide from [from] to the card's real spot. No opacity anywhere:
 /// fades read as appearing/vanishing, this is pure slide.
 ///
-/// Always mounted (even with [Offset.zero]): that keeps the subtree shape
-/// identical across rebuilds, so keyed cards never remount their images just
-/// because they moved — a remount would replay the image fade-in and read as
-/// appearing out of nowhere. A changed non-zero [from] restarts the glide.
+/// P0.7: the [AnimationController] is allocated lazily — only when a card
+/// actually has travel. The overwhelmingly common case (`from == Offset.zero`,
+/// a card that never moved) renders the bare child with no ticker, no
+/// AnimatedBuilder and no per-frame listener. The child widget instance is
+/// passed through unchanged in every branch, so keyed cards never remount
+/// their images when a glide starts or ends. A changed non-zero [from]
+/// (re)starts the glide from the new offset.
 class PlacementSlide extends StatefulWidget {
   const PlacementSlide({
     super.key,
@@ -69,27 +72,43 @@ class PlacementSlide extends StatefulWidget {
 }
 
 class _PlacementSlideState extends State<PlacementSlide>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: widget.duration,
-  );
+    with TickerProviderStateMixin {
+  AnimationController? _c;
 
   /// Last travel armed. Compared in didUpdateWidget so a fresh non-zero travel
   /// restarts the glide while a rebuild with the same one keeps playing.
   late Offset _from = widget.from;
 
-  Animation<Offset> get _offset => _c
-      .drive(CurveTween(curve: Curves.easeOutCubic))
-      .drive(Tween(begin: _from, end: Offset.zero));
+  AnimationController _ensureController() {
+    final existing = _c;
+    if (existing != null) {
+      existing.duration = widget.duration;
+      return existing;
+    }
+    final c = AnimationController(vsync: this, duration: widget.duration);
+    c.addStatusListener((s) {
+      if (s != AnimationStatus.completed) return;
+      widget.onDone();
+      // Glide finished and the card is home: free the ticker and unwrap so
+      // settled cards carry no animation machinery. Deferred to a microtask
+      // (dispose inside the status notification itself is unsafe) and
+      // guarded so a restart in between keeps its controller.
+      Future.microtask(() {
+        if (!mounted || !identical(_c, c)) return;
+        if (widget.from != Offset.zero) return;
+        _c = null;
+        c.dispose();
+        setState(() {});
+      });
+    });
+    _c = c;
+    return c;
+  }
 
   @override
   void initState() {
     super.initState();
-    _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed) widget.onDone();
-    });
-    if (_from != Offset.zero) _c.forward();
+    if (_from != Offset.zero) _ensureController().forward();
   }
 
   @override
@@ -97,22 +116,27 @@ class _PlacementSlideState extends State<PlacementSlide>
     super.didUpdateWidget(old);
     if (widget.from != Offset.zero && widget.from != _from) {
       _from = widget.from;
-      _c.forward(from: 0);
+      _ensureController().forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _c?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = _c;
+    if (c == null) return widget.child;
+    final offset = c
+        .drive(CurveTween(curve: Curves.easeOutCubic))
+        .drive(Tween(begin: _from, end: Offset.zero));
     return AnimatedBuilder(
-      animation: _c,
+      animation: c,
       builder: (_, child) =>
-          Transform.translate(offset: _offset.value, child: child),
+          Transform.translate(offset: offset.value, child: child),
       child: widget.child,
     );
   }

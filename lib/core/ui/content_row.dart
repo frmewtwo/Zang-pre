@@ -1,11 +1,14 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
 import '../app_mode.dart';
-import '../cache/app_image_cache.dart';
+import '../cache/artwork_prefetch_scheduler.dart';
 import '../di/injector.dart';
+import '../playback/playback_prefs.dart';
+import '../poster_source/custom_poster_prefs.dart';
 import '../../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'artwork_resolution.dart';
 import 'placement_slide.dart';
 import 'reveal_item.dart';
 
@@ -36,6 +39,7 @@ class ContentRow extends StatefulWidget {
     this.itemKeys,
     this.prefetchUrl,
     this.prefetchHeaders,
+    this.prefetchArtwork,
     // 300ms like the library grid: reads as a glide, not a snap.
     this.slideDuration = const Duration(milliseconds: 300),
   });
@@ -56,6 +60,13 @@ class ContentRow extends StatefulWidget {
   /// the moment they scroll in. Null (the default) leaves the row as before.
   final String? Function(int index)? prefetchUrl;
   final Map<String, String>? Function(int index)? prefetchHeaders;
+
+  /// Unified artwork resolution for an index (P0.3). When set, prefetching
+  /// warms the exact provider/cache-key PosterCard will render — custom
+  /// art, wide banners, Stremio variants and native-extension routing
+  /// included — instead of the raw cover. Takes precedence over
+  /// [prefetchUrl]/[prefetchHeaders], which remain for simple callers.
+  final ArtworkResolution? Function(int index)? prefetchArtwork;
   final Duration slideDuration;
 
   @override
@@ -66,6 +77,28 @@ class _ContentRowState extends State<ContentRow> {
   /// Item key → where its card starts gliding from. Same shape as the library
   /// grid's map: ends at zero, which is always the true spot.
   final Map<String, Offset> _placing = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // Poster-setting changes alter the resolved artwork for every card:
+    // drop queued speculative loads for the old art and let rows re-queue
+    // against the new resolution (P0.4 stale-request invalidation).
+    PlaybackPrefs.posterRevision.addListener(_invalidatePrefetch);
+    CustomPosterPrefs.revision.addListener(_invalidatePrefetch);
+  }
+
+  void _invalidatePrefetch() {
+    _prefetched.clear();
+    ArtworkPrefetchScheduler.global.invalidate();
+  }
+
+  @override
+  void dispose() {
+    PlaybackPrefs.posterRevision.removeListener(_invalidatePrefetch);
+    CustomPosterPrefs.revision.removeListener(_invalidatePrefetch);
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(ContentRow old) {
@@ -94,27 +127,53 @@ class _ContentRowState extends State<ContentRow> {
   final Set<int> _prefetched = {};
 
   void _prefetchAhead(int built) {
-    final url = widget.prefetchUrl;
-    if (url == null) return;
+    if (widget.prefetchArtwork == null && widget.prefetchUrl == null) return;
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    // P0.4: during a fast fling the framework recommends deferring
+    // expensive work — speculative decodes then queue at rock-bottom
+    // priority instead of competing with the frames being flung past.
+    // Visible cards still load themselves immediately either way.
+    final deferred = Scrollable.recommendDeferredLoadingForContext(context);
+    final priorityBoost = deferred ? 1000 : 0;
     // Skip the cards the lazy window already builds; warm the ones after it.
     for (var i = built + 3; i <= built + 8 && i < widget.itemCount; i++) {
       if (!_prefetched.add(i)) continue;
-      final u = url(i);
-      if (u == null || u.isEmpty) continue;
-      final w = widget.itemWidthForIndex?.call(i) ?? widget.itemWidth;
-      final provider = ResizeImage.resizeIfNeeded(
-        (w * dpr).round(),
-        null,
-        CachedNetworkImageProvider(
-          u,
-          cacheManager: AppImageCache.manager,
-          headers: widget.prefetchHeaders?.call(i),
-        ),
+      final resolution = _resolvePrefetch(i, dpr);
+      final url = resolution?.url;
+      if (resolution == null || url == null || url.isEmpty) continue;
+      final key = resolution.cacheKey;
+      if (key == null) continue;
+      final provider = resolution.provider;
+      if (provider == null) continue;
+      final ctx = context;
+      // Bounded + deduplicated across all rows (P0.4): at most a handful
+      // of speculative decodes run at once, nearest posters first, and a
+      // poster queued by two rows is decoded once.
+      ArtworkPrefetchScheduler.global.schedule(
+        key,
+        priorityBoost + (i - built),
+        () => precacheImage(provider, ctx, onError: (_, _) {}),
       );
-      // Best effort: a failed warm-up just means the card loads itself later.
-      precacheImage(provider, context, onError: (_, _) {});
     }
+  }
+
+  ArtworkResolution? _resolvePrefetch(int i, double dpr) {
+    final artwork = widget.prefetchArtwork;
+    if (artwork != null) return artwork(i);
+    final url = widget.prefetchUrl;
+    if (url == null) return null;
+    final u = url(i);
+    if (u == null || u.isEmpty) return null;
+    final w = widget.itemWidthForIndex?.call(i) ?? widget.itemWidth;
+    // Legacy callers resolve through the same machinery (native routing,
+    // marker-stripped headers, ResizeImage/cache-key identity as rendered).
+    return ArtworkResolution.resolve(
+      imageUrl: u,
+      headers: widget.prefetchHeaders?.call(i),
+      landscapeMode: false,
+      cellWidth: w,
+      devicePixelRatio: dpr,
+    );
   }
 
   @override
@@ -163,7 +222,8 @@ class _ContentRowState extends State<ContentRow> {
               return i < 0 ? null : i;
             },
             itemBuilder: (context, index) {
-              if (widget.prefetchUrl != null) {
+              if (widget.prefetchUrl != null ||
+                  widget.prefetchArtwork != null) {
                 WidgetsBinding.instance.addPostFrameCallback(
                   (_) => mounted ? _prefetchAhead(index) : null,
                 );

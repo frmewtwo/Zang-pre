@@ -7,11 +7,11 @@ import '../di/injector.dart';
 import '../metadata/title_logo_service.dart';
 import '../models/media_item.dart';
 import '../poster_source/custom_poster_prefs.dart';
-import '../poster_source/custom_poster_source.dart';
 import '../stremio/stremio_poster_shape.dart';
 import '../playback/playback_prefs.dart';
 
 import 'adaptive_layout.dart';
+import 'artwork_resolution.dart';
 import 'image_fade.dart';
 import '../aniyomi/aniyomi_image_provider.dart';
 import '../mihon/mihon_image_provider.dart';
@@ -300,25 +300,6 @@ class _PosterCardState extends State<PosterCard> {
   void _handleTapUp(TapUpDetails _) => setState(() => _pressed = false);
   void _handleTapCancel() => setState(() => _pressed = false);
 
-  /// The Aniyomi source id for this cover, or null when the header is absent
-  /// or malformed. Parsing here (instead of inline with `!`/`int.parse`) keeps
-  /// a bad `x-ani-src` value or a null cover from throwing during build — an
-  /// unhandled throw here renders the whole card as Flutter's grey error box.
-  int? get _aniSrcId {
-    final raw = widget.headers?['x-ani-src'];
-    if (raw == null || widget.imageUrl == null) return null;
-    return int.tryParse(raw);
-  }
-
-  /// The Mihon source id for this cover, or null. Twin of [_aniSrcId] — routes
-  /// Cloudflare-gated manga covers through the native, cf_clearance-carrying
-  /// [MihonImage] instead of CachedNetworkImage.
-  int? get _mihonSrcId {
-    final raw = widget.headers?['x-mihon-src'];
-    if (raw == null || widget.imageUrl == null) return null;
-    return int.tryParse(raw);
-  }
-
   @override
   Widget build(BuildContext context) {
     final landscapeMode = posterLayout(context) == PosterCardLayout.wide;
@@ -330,25 +311,24 @@ class _PosterCardState extends State<PosterCard> {
     );
     final titleBoxHeight = _posterTitleHeight(MediaQuery.textScalerOf(context));
     final stremio = widget.logoItem?.sourceId == 'stremio';
-    final originalArtUrl = stremio
-        ? stremioPosterImage(widget.logoItem!, landscape: landscapeMode)
-        : widget.wideOverride == null &&
-              wide &&
-              widget.wideImageUrl?.isNotEmpty == true
-        ? widget.wideImageUrl
-        : widget.imageUrl;
-    // The settings preview (surface == null) keeps the real artwork. Every
-    // other caller opts into a surface so the per-surface toggles are honest.
-    final customArtUrl = _customArtFailed ||
-            widget.surface == null ||
-            widget.logoItem == null
-        ? null
-        : CustomPosterSource.urlForItem(
-            widget.logoItem!,
-            surface: widget.surface!,
-            shape: wide ? 'landscape' : 'poster',
-          );
-    final usingCustomArt = customArtUrl != null;
+    // P0.3: artwork choice (custom/wide/Stremio/native) is resolved in one
+    // shared place so ContentRow prefetch warms the exact image this card
+    // will show. The settings preview (surface == null) keeps real artwork.
+    final resolution = ArtworkResolution.resolve(
+      imageUrl: widget.imageUrl,
+      wideImageUrl: widget.wideImageUrl,
+      headers: widget.headers,
+      landscapeMode: landscapeMode,
+      wideOverride: widget.wideOverride,
+      logoItem: widget.logoItem,
+      surface: widget.surface,
+      customArtFailed: _customArtFailed,
+      cellWidth: widget.cellWidth,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+    final originalArtUrl = resolution.originalUrl;
+    final customArtUrl = resolution.customUrl;
+    final usingCustomArt = resolution.usingCustomArt;
     // Services like RPDB bake ratings into the artwork. When enabled, drop
     // every overlay label for this card so nothing is drawn on top of it.
     final hideLabels = usingCustomArt && CustomPosterPrefs.hideLabelsOnCustom;
@@ -356,21 +336,23 @@ class _PosterCardState extends State<PosterCard> {
     final overlayTitle =
         !hideLabels &&
         (titleInside ||
-        (stremio &&
-            landscapeMode &&
-            (_posterPrefs?.posterTitlePlacement ??
-                    PosterTitlePlacement.adaptive) ==
-                PosterTitlePlacement.adaptive &&
-            widget.logoItem!.landscapePoster?.trim().isNotEmpty != true &&
-            widget.logoItem!.banner?.trim().isNotEmpty == true &&
-            artUrl == widget.logoItem!.banner));
+            (stremio &&
+                landscapeMode &&
+                (_posterPrefs?.posterTitlePlacement ??
+                        PosterTitlePlacement.adaptive) ==
+                    PosterTitlePlacement.adaptive &&
+                widget.logoItem!.landscapePoster?.trim().isNotEmpty != true &&
+                widget.logoItem!.banner?.trim().isNotEmpty == true &&
+                artUrl == widget.logoItem!.banner));
     final artFit = BoxFit.cover;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final memW = (widget.cellWidth * dpr).round();
-    final aniSrcId =
-        !usingCustomArt && artUrl == widget.imageUrl ? _aniSrcId : null;
-    final mihonSrcId =
-        !usingCustomArt && artUrl == widget.imageUrl ? _mihonSrcId : null;
+    final aniSrcId = resolution.nativeSource?.kind == 'ani'
+        ? resolution.nativeSource!.id
+        : null;
+    final mihonSrcId = resolution.nativeSource?.kind == 'mihon'
+        ? resolution.nativeSource!.id
+        : null;
     // Only wire the press-scale handlers when this card is actually tappable.
     // On TV the card is wrapped in a TvFocusable and passed onTap: null — if we
     // still attached onTapDown/Up/Cancel they'd claim the tap in the gesture
@@ -415,7 +397,13 @@ class _PosterCardState extends State<PosterCard> {
       return CachedNetworkImage(
         imageUrl: url,
         cacheManager: AppImageCache.manager,
-        httpHeaders: url == widget.imageUrl ? widget.headers : null,
+        // Internal native-router markers stripped; headers only ever ride
+        // along on the exact original-cover URL they were issued for.
+        httpHeaders: networkHeadersFor(
+          url,
+          imageUrl: widget.imageUrl,
+          headers: widget.headers,
+        ),
         memCacheWidth: memW,
         fit: artFit,
         fadeInDuration: sl.isRegistered<AppMode>() && sl<AppMode>().isTv
