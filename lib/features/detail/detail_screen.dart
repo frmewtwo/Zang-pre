@@ -15,7 +15,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart' as preview;
-import '../player/engine/z_types.dart' show Media;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -3045,21 +3044,19 @@ class _DetailViewState extends State<_DetailView>
     );
 
     final titleBlockForScroll = Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            wide ? wideSideInset(context) : 16,
-                            0,
-                            16,
-                            wide ? 20 : 10,
-                          ),
-                          child: OverflowBox(
-                            alignment: wide
-                                ? Alignment.bottomLeft
-                                : Alignment.bottomCenter,
-                            minHeight: 0,
-                            maxHeight: 400,
-                            child: titleBlock,
-                          ),
-                        );
+      padding: EdgeInsets.fromLTRB(
+        wide ? wideSideInset(context) : 16,
+        0,
+        16,
+        wide ? 20 : 10,
+      ),
+      child: OverflowBox(
+        alignment: wide ? Alignment.bottomLeft : Alignment.bottomCenter,
+        minHeight: 0,
+        maxHeight: 400,
+        child: titleBlock,
+      ),
+    );
     return NotificationListener<ScrollNotification>(
       onNotification: _onScrollNotification,
       // The banner does the stretching, so the stock overscroll glow stays off.
@@ -3079,10 +3076,11 @@ class _DetailViewState extends State<_DetailView>
                 leadingWidth: 62,
                 leading: Padding(
                   padding: const EdgeInsetsDirectional.only(start: 14),
-                  child: AnimatedBuilder(
-                    animation: _scrollController,
-                    builder: (context, _) {
-                      final progress = _headerScrollProgress;
+                  child: ScrollProjectionBuilder<bool>(
+                    listenable: _scrollController,
+                    select: () => _headerScrollProgress >= 0.5,
+                    builder: (context, tinted) {
+                      final progress = tinted ? 1.0 : 0.0;
                       return FloatingGlassMotion(
                         scrollProgress: progress,
                         child: _DetailBackButton(scrollProgress: progress),
@@ -3173,10 +3171,11 @@ class _DetailViewState extends State<_DetailView>
                       top: 0,
                       left: 0,
                       right: 0,
-                      child: AnimatedBuilder(
-                        animation: _scrollController,
-                        builder: (context, _) => FloatingGlassTopScrim(
-                          scrollProgress: _headerScrollProgress,
+                      child: ScrollProjectionBuilder<double>(
+                        listenable: _scrollController,
+                        select: () => _headerScrollProgress,
+                        builder: (context, progress) => FloatingGlassTopScrim(
+                          scrollProgress: progress,
                           color: ThemeController.adaptiveColour
                               ? (_tint.value ?? AppColors.bg)
                               : AppColors.bg,

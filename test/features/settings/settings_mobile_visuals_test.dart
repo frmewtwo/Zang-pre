@@ -8,6 +8,44 @@ import 'package:watch_app/core/ui/settings_widgets.dart';
 import 'package:watch_app/core/ui/settings_search_target.dart';
 
 void main() {
+  testWidgets('scroll projections only rebuild when their value changes', (
+    tester,
+  ) async {
+    final offset = ValueNotifier<double>(0);
+    var builds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScrollProjectionBuilder<bool>(
+          listenable: offset,
+          select: () => offset.value >= 24,
+          builder: (context, tinted) {
+            builds++;
+            return Text(tinted ? 'Tinted' : 'Clear');
+          },
+        ),
+      ),
+    );
+    final initialBuilds = builds;
+    for (final value in [4.0, 8.0, 16.0, 23.0]) {
+      offset.value = value;
+      await tester.pump();
+    }
+    expect(builds, initialBuilds);
+    offset.value = 24;
+    await tester.pump();
+    expect(find.text('Tinted'), findsOneWidget);
+    expect(builds, initialBuilds + 1);
+    offset.value = 48;
+    await tester.pump();
+    expect(builds, initialBuilds + 1);
+    offset.value = 0;
+    await tester.pump();
+    expect(find.text('Clear'), findsOneWidget);
+    expect(builds, initialBuilds + 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    offset.dispose();
+  });
+
   testWidgets('settings sliver uses stable viewport width while scrolling', (
     tester,
   ) async {

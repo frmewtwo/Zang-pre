@@ -1628,7 +1628,7 @@ class _HomeViewState extends State<_HomeView>
                           notification.metrics.axis == Axis.vertical) {
                         final next = notification.metrics.pixels.clamp(
                           0.0,
-                          120.0,
+                          48.0,
                         );
                         if (next != _headerScrollOffset.value) {
                           _headerScrollOffset.value = next;
@@ -1822,10 +1822,11 @@ class _HomeViewState extends State<_HomeView>
                         scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
                       ),
                     ),
-                    ValueListenableBuilder<double>(
-                      valueListenable: _headerScrollOffset,
-                      builder: (context, offset, _) {
-                        final progress = (offset / 48.0).clamp(0.0, 1.0);
+                    ScrollProjectionBuilder<bool>(
+                      listenable: _headerScrollOffset,
+                      select: () => _headerScrollOffset.value >= 24.0,
+                      builder: (context, tinted) {
+                        final progress = tinted ? 1.0 : 0.0;
                         return FloatingGlassHeaderBar(
                           scrollProgress: progress,
                           leading: FloatingGlassCircleButton(

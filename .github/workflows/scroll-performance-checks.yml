@@ -37,7 +37,7 @@ jobs:
       - run: flutter gen-l10n
       - name: Targeted analysis
         run: |
-          flutter analyze lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart lib/core/ui/settings_search_target.dart lib/features/settings/settings_scaffold.dart lib/features/detail/detail_screen.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/settings/settings_mobile_visuals_test.dart
+          flutter analyze lib/features/home/home_screen.dart lib/core/ui/floating_glass_header.dart lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart lib/core/ui/settings_search_target.dart lib/features/settings/settings_scaffold.dart lib/features/detail/detail_screen.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/settings/settings_mobile_visuals_test.dart
       - name: Scroll and artwork regression tests
         run: |
           flutter test test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/home/home_rows_slivers_test.dart test/features/settings/settings_mobile_visuals_test.dart test/features/settings/settings_screen_test.dart test/features/detail/episode_filter_test.dart
