@@ -35,6 +35,10 @@ class _BrowseSourcesScreenState extends State<BrowseSourcesScreen>
     with SingleTickerProviderStateMixin {
   final _controller = TextEditingController();
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+
+  /// Binary twin for the header bar (glass style has two states; see
+  /// resolveFloatingGlassStyle). The scrim keeps the continuous offset.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
   String _query = '';
 
   /// Phone-only. On TV this build hands off to [BrowseSourcesScreenTv], which
@@ -60,6 +64,7 @@ class _BrowseSourcesScreenState extends State<BrowseSourcesScreen>
   void dispose() {
     _controller.dispose();
     _scrollOffset.dispose();
+    _headerGlassOn.dispose();
     _tabOrNull?.dispose();
     super.dispose();
   }
@@ -76,9 +81,9 @@ class _BrowseSourcesScreenState extends State<BrowseSourcesScreen>
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          ValueListenableBuilder<double>(
-            valueListenable: _scrollOffset,
-            builder: (context, offset, _) => FloatingGlassHeaderBar(
+          ValueListenableBuilder<bool>(
+            valueListenable: _headerGlassOn,
+            builder: (context, glassOn, _) => FloatingGlassHeaderBar(
               titleContent: Text(
                 context.l10n.sources,
                 maxLines: 1,
@@ -87,7 +92,7 @@ class _BrowseSourcesScreenState extends State<BrowseSourcesScreen>
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
+              scrollProgress: glassOn ? 1.0 : 0.0,
               actions: [
                 FloatingGlassClusterAction(
                   buttonKey: const ValueKey('browse-sources-providers'),
@@ -204,9 +209,14 @@ class _BrowseSourcesScreenState extends State<BrowseSourcesScreen>
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification.metrics.axis == Axis.vertical) {
-                  final next = notification.metrics.pixels.clamp(0.0, 120.0);
+                  // Consumers saturate at 48px; stop the notifier there.
+                  final next = notification.metrics.pixels.clamp(0.0, 48.0);
                   if (next != _scrollOffset.value) {
                     _scrollOffset.value = next;
+                  }
+                  final glassOn = next >= 24.0;
+                  if (glassOn != _headerGlassOn.value) {
+                    _headerGlassOn.value = glassOn;
                   }
                 }
                 return false;

@@ -149,6 +149,12 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
   bool _pickedTab = false;
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
 
+  /// Binary twin for the header row: its glass pill only has two states
+  /// (midpoint threshold in resolveFloatingGlassStyle), so the row — avatar,
+  /// titles, pill buttons, options menu — rebuilds only on a flip, not per
+  /// scroll tick. The scrim keeps the continuous offset for its fade.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
+
   /// Selected AniList custom list, or null. Separate from [_categoryFilter]:
   /// that one is ours and local, this one is AniList's own and lives on their
   /// servers. They can never both be active — categories only exist on My
@@ -334,6 +340,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
     _exiting.clear();
     _searchController.dispose();
     _scrollOffset.dispose();
+    _headerGlassOn.dispose();
     super.dispose();
   }
 
@@ -400,12 +407,19 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification.metrics.axis == Axis.vertical) {
+                        // Both consumers saturate at 48px ((offset/48).clamp);
+                        // stop the notifier there so header/scrim builders
+                        // stop rebuilding for the rest of the scroll.
                         final next = notification.metrics.pixels.clamp(
                           0.0,
-                          120.0,
+                          48.0,
                         );
                         if (next != _scrollOffset.value) {
                           _scrollOffset.value = next;
+                        }
+                        final glassOn = next >= 24.0;
+                        if (glassOn != _headerGlassOn.value) {
+                          _headerGlassOn.value = glassOn;
                         }
                       }
                       return false;
@@ -558,10 +572,12 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: ValueListenableBuilder<int>(
             valueListenable: GlassPrefs.revision,
-            builder: (context, _, _) => ValueListenableBuilder<double>(
-              valueListenable: _scrollOffset,
-              builder: (context, offset, _) {
-                final progress = (offset / 48.0).clamp(0.0, 1.0);
+            builder: (context, _, _) => ValueListenableBuilder<bool>(
+              valueListenable: _headerGlassOn,
+              builder: (context, glassOn, _) {
+                // Binary glass state only (style midpoint) — the continuous
+                // fade lives on the scrim, not on this row.
+                final progress = glassOn ? 1.0 : 0.0;
                 final headerRow = Row(
                   children: [
                     // The account this list belongs to, round and leading —

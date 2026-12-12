@@ -56,6 +56,10 @@ class _DownloadsScreenState extends State<DownloadsScreen>
   late final TabController _tabs;
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
 
+  /// Binary twin for the header pill (glass style has two states; see
+  /// resolveFloatingGlassStyle). The scrim keeps the continuous offset.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +75,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     _tabs.dispose();
     _searchCtrl.dispose();
     _scrollOffset.dispose();
+    _headerGlassOn.dispose();
     super.dispose();
   }
 
@@ -101,10 +106,10 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: ValueListenableBuilder<double>(
-        valueListenable: _scrollOffset,
-        builder: (context, offset, _) {
-          final progress = (offset / 48.0).clamp(0.0, 1.0);
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _headerGlassOn,
+        builder: (context, glassOn, _) {
+          final progress = glassOn ? 1.0 : 0.0;
           return FloatingGlassMotion(
             scrollProgress: progress,
             child: FloatingGlassPill(
@@ -283,12 +288,17 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification.metrics.axis == Axis.vertical) {
+                        // Consumers saturate at 48px; stop the notifier there.
                         final next = notification.metrics.pixels.clamp(
                           0.0,
-                          120.0,
+                          48.0,
                         );
                         if (next != _scrollOffset.value) {
                           _scrollOffset.value = next;
+                        }
+                        final glassOn = next >= 24.0;
+                        if (glassOn != _headerGlassOn.value) {
+                          _headerGlassOn.value = glassOn;
                         }
                       }
                       return false;

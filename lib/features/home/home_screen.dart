@@ -189,6 +189,13 @@ class _HomeViewState extends State<_HomeView>
   final _sourceCatalogueController = SourceCatalogueHomeController();
   final ValueNotifier<double> _headerScrollOffset = ValueNotifier<double>(0);
 
+  /// Binary twin of [_headerScrollOffset] for the header BAR: the glass
+  /// style only has two states (see resolveFloatingGlassStyle's midpoint),
+  /// so the bar (logo, downloads/bell/search actions) rebuilds only when
+  /// that state flips — not on every sub-pixel tick. The scrim keeps
+  /// listening to the continuous offset for its smooth fade.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
+
   /// True while the hero banner is scrolled (mostly) offscreen: pauses its
   /// 5-second auto-advance so a background flip never hitches a scroll
   /// further down Home. Driven by the scroll listener below with
@@ -347,6 +354,7 @@ class _HomeViewState extends State<_HomeView>
     HomeCataloguePrefs.revision.removeListener(_onCatalogueRevision);
     ThemeController.revision.removeListener(_onThemeRevision);
     _headerScrollOffset.dispose();
+    _headerGlassOn.dispose();
     _heroPaused.dispose();
     _headerHide.dispose();
     _heroTint.dispose();
@@ -1671,12 +1679,21 @@ class _HomeViewState extends State<_HomeView>
                       }
                       if (notification.depth == 0 &&
                           notification.metrics.axis == Axis.vertical) {
+                        // Progress saturates at 48px ((offset/48).clamp in
+                        // both builders below); clamping there instead of
+                        // 120 means the notifier stops changing — and both
+                        // builders stop rebuilding — for the rest of the
+                        // scroll. Visual values are unchanged.
                         final next = notification.metrics.pixels.clamp(
                           0.0,
-                          120.0,
+                          48.0,
                         );
                         if (next != _headerScrollOffset.value) {
                           _headerScrollOffset.value = next;
+                        }
+                        final glassOn = next >= 24.0;
+                        if (glassOn != _headerGlassOn.value) {
+                          _headerGlassOn.value = glassOn;
                         }
                         // Hero offscreen → pause its auto-advance (see
                         // _heroPaused). Hysteresis: pause near the hero's
@@ -1898,17 +1915,16 @@ class _HomeViewState extends State<_HomeView>
                           scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
                         ),
                       ),
-                      ValueListenableBuilder<double>(
-                        valueListenable: _headerScrollOffset,
-                        builder: (context, offset, _) {
-                          final progress = (offset / 48.0).clamp(0.0, 1.0);
-                          // The scrim above carries the smooth 0..1 fade;
-                          // the GLASS settings stay in one of two states
-                          // (quantized at the midpoint, matching
-                          // resolveFloatingGlassStyle), so the glass
-                          // shader is never reconfigured on every
-                          // sub-pixel scroll tick.
-                          final glassProgress = progress >= 0.5 ? 1.0 : 0.0;
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _headerGlassOn,
+                        builder: (context, glassOn, _) {
+                          // The scrim above carries the smooth 0..1 fade on
+                          // the continuous offset; the bar rebuilds only on
+                          // the binary glass state (matching
+                          // resolveFloatingGlassStyle's midpoint), so the
+                          // glass shader is never reconfigured — and the
+                          // action widgets never rebuilt — on sub-pixel ticks.
+                          final glassProgress = glassOn ? 1.0 : 0.0;
                           return FloatingGlassHeaderBar(
                             scrollProgress: glassProgress,
                             leading: FloatingGlassCircleButton(

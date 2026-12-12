@@ -71,7 +71,9 @@ class _SettingsScaffoldState extends State<SettingsScaffold> {
     if (widget.topOverlay == null) _hide.onScroll(notification);
     if (notification is ScrollUpdateNotification &&
         notification.metrics.axis == Axis.vertical) {
-      final next = notification.metrics.pixels.clamp(0.0, 120.0);
+      // The scrim below saturates at 48px ((offset/48).clamp); stopping the
+      // notifier there ends its rebuilds for the rest of the scroll.
+      final next = notification.metrics.pixels.clamp(0.0, 48.0);
       if (next != _scrollOffset.value) _scrollOffset.value = next;
     }
     return widget.onScroll?.call(notification) ?? false;

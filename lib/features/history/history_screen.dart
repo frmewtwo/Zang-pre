@@ -59,6 +59,10 @@ class _HistoryScreenState extends State<HistoryScreen>
   final _myList = sl<MyListStore>();
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
 
+  /// Binary twin for the header bar (glass style has two states; see
+  /// resolveFloatingGlassStyle). The scrim keeps the continuous offset.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
+
   late int _shownIndex = widget.initialIndex.clamp(0, 2);
   late final TabController _tab = TabController(
     length: 3,
@@ -133,6 +137,7 @@ class _HistoryScreenState extends State<HistoryScreen>
   void dispose() {
     _tab.dispose();
     _scrollOffset.dispose();
+    _headerGlassOn.dispose();
     super.dispose();
   }
 
@@ -484,12 +489,12 @@ class _HistoryScreenState extends State<HistoryScreen>
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          ValueListenableBuilder<double>(
-            valueListenable: _scrollOffset,
-            builder: (context, offset, _) => FloatingGlassHeaderBar(
+          ValueListenableBuilder<bool>(
+            valueListenable: _headerGlassOn,
+            builder: (context, glassOn, _) => FloatingGlassHeaderBar(
               title: context.l10n.history,
               showBack: widget.showBack,
-              scrollProgress: (offset / 48.0).clamp(0.0, 1.0),
+              scrollProgress: glassOn ? 1.0 : 0.0,
               actions: [
                 if (_activeNotEmpty)
                   FloatingGlassClusterAction(
@@ -506,9 +511,14 @@ class _HistoryScreenState extends State<HistoryScreen>
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification.metrics.axis == Axis.vertical) {
-                  final next = notification.metrics.pixels.clamp(0.0, 120.0);
+                  // Consumers saturate at 48px; stop the notifier there.
+                  final next = notification.metrics.pixels.clamp(0.0, 48.0);
                   if (next != _scrollOffset.value) {
                     _scrollOffset.value = next;
+                  }
+                  final glassOn = next >= 24.0;
+                  if (glassOn != _headerGlassOn.value) {
+                    _headerGlassOn.value = glassOn;
                   }
                 }
                 return false;

@@ -95,7 +95,11 @@ class _GlassClusterScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_GlassClusterScope oldWidget) =>
-      scrollProgress != oldWidget.scrollProgress;
+      // Cluster actions only consume this through resolveFloatingGlassStyle,
+      // which depends solely on the >= 0.5 state. Notifying on every
+      // sub-pixel change rebuilt every action (and re-resolved its style)
+      // per scroll tick for zero visual difference.
+      (scrollProgress >= 0.5) != (oldWidget.scrollProgress >= 0.5);
 }
 
 /// Marks a subtree that already lives inside ONE shared
