@@ -754,12 +754,53 @@ class FloatingGlassHideOnScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: hide,
-    builder: (context, hidden, child) => AnimatedSlide(
-      offset: hidden ? const Offset(0, -1.4) : Offset.zero,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      child: IgnorePointer(ignoring: hidden, child: child),
-    ),
+    builder: (context, hidden, child) =>
+        _SlidingGlassHeader(hidden: hidden, child: child!),
     child: child,
+  );
+}
+
+/// Keep the exact slide and layout, but stop painting the fully hidden glass
+/// subtree. Its shader is not needed until the next reveal. Retain all state
+/// and the full layout footprint, including overflowing header scrims.
+class _SlidingGlassHeader extends StatefulWidget {
+  const _SlidingGlassHeader({required this.hidden, required this.child});
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  State<_SlidingGlassHeader> createState() => _SlidingGlassHeaderState();
+}
+
+class _SlidingGlassHeaderState extends State<_SlidingGlassHeader> {
+  late bool _settledHidden = widget.hidden;
+
+  @override
+  void didUpdateWidget(covariant _SlidingGlassHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.hidden) _settledHidden = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSlide(
+    offset: widget.hidden ? const Offset(0, -1.4) : Offset.zero,
+    duration: const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
+    onEnd: () {
+      if (widget.hidden && !_settledHidden) {
+        setState(() => _settledHidden = true);
+      }
+    },
+    child: IgnorePointer(
+      ignoring: widget.hidden,
+      child: Visibility(
+        visible: !_settledHidden,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: widget.child,
+      ),
+    ),
   );
 }

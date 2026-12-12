@@ -8,6 +8,45 @@ import 'package:watch_app/core/ui/settings_widgets.dart';
 import 'package:watch_app/core/ui/settings_search_target.dart';
 
 void main() {
+  testWidgets('hidden glass stops painting only after the slide settles', (
+    tester,
+  ) async {
+    final hide = ValueNotifier(false);
+    const childKey = ValueKey('retained-glass-child');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingGlassHideOnScroll(
+            hide: hide,
+            child: const SizedBox(key: childKey, width: 100, height: 48),
+          ),
+        ),
+      ),
+    );
+    final scope = find.descendant(
+      of: find.byType(FloatingGlassHideOnScroll),
+      matching: find.byType(Visibility),
+    );
+    final element = tester.element(find.byKey(childKey));
+    final size = tester.getSize(find.byKey(childKey));
+    hide.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<Visibility>(scope).visible, isTrue);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(tester.widget<Visibility>(scope).visible, isFalse);
+    hide.value = false;
+    await tester.pump();
+    expect(tester.widget<Visibility>(scope).visible, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byKey(childKey)), same(element));
+    expect(tester.getSize(find.byKey(childKey)), size);
+    await tester.pumpWidget(const SizedBox.shrink());
+    hide.dispose();
+  });
+
+
   testWidgets('flat floating circle preserves its button key and tap', (
     tester,
   ) async {
