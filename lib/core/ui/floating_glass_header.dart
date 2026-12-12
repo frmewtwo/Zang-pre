@@ -83,19 +83,14 @@ Listenable _glassListenable() {
 }
 
 class _GlassClusterScope extends InheritedWidget {
-  const _GlassClusterScope({
-    required this.scrollProgress,
-    required super.child,
-  });
-
-  final double scrollProgress;
+  const _GlassClusterScope({required super.child});
 
   static _GlassClusterScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_GlassClusterScope>();
 
   @override
-  bool updateShouldNotify(_GlassClusterScope oldWidget) =>
-      scrollProgress != oldWidget.scrollProgress;
+  // Cluster membership, not shader parameters, is all the actions need.
+  bool updateShouldNotify(_GlassClusterScope oldWidget) => false;
 }
 
 /// Soft vertical gradient scrim that fades in as scroll offset rises above 0.
@@ -315,14 +310,9 @@ class FloatingGlassClusterAction extends StatelessWidget {
         child: child,
       );
     }
-    return ListenableBuilder(
-      listenable: _glassListenable(),
-      builder: (context, _) {
-        final style = resolveFloatingGlassStyle(
-          context,
-          scrollProgress: cluster.scrollProgress,
-        );
-        final fg = iconColor ?? style.foreground;
+    // Only the enclosing pill samples the backdrop. Its children need
+    // the theme foreground, not independent shader/settings listeners.
+    final fg = iconColor ?? Theme.of(context).colorScheme.onSurface;
         final effectiveFg = onPressed == null ? fg.withValues(alpha: 0.42) : fg;
         final content = child ?? Icon(icon, size: iconSize, color: effectiveFg);
         Widget item = Material(
@@ -342,8 +332,6 @@ class FloatingGlassClusterAction extends StatelessWidget {
           item = Tooltip(message: tooltip!, child: item);
         }
         return Semantics(button: true, label: tooltip, child: item);
-      },
-    );
   }
 }
 
@@ -375,7 +363,6 @@ class FloatingGlassActionGroup extends StatelessWidget {
         );
         if (PerformancePrefs.enabled || !GlassPrefs.glass) {
           return _GlassClusterScope(
-            scrollProgress: scrollProgress,
             child: _flatSurface(
               context,
               height: height,
@@ -386,7 +373,6 @@ class FloatingGlassActionGroup extends StatelessWidget {
           );
         }
         return _GlassClusterScope(
-          scrollProgress: scrollProgress,
           child: GlassButton.custom(
             useOwnLayer: true,
             // One action: an exact circle, not a 44x44 capsule's near-oval.

@@ -169,7 +169,7 @@ class _ContentRowState extends State<ContentRow> {
               // it — otherwise horizontal swipe navigation stalls at the first few.
               // Sighted users get the 600px lazy window, so cards are already
               // there when a row is swiped.
-              cacheExtent: MediaQuery.of(context).accessibleNavigation
+              cacheExtent: MediaQuery.accessibleNavigationOf(context)
                   ? double.infinity
                   : 600,
               itemCount: widget.itemCount,
@@ -216,20 +216,16 @@ class _ContentRowState extends State<ContentRow> {
                     width:
                         widget.itemWidthForIndex?.call(index) ??
                         widget.itemWidth,
-                    child: RepaintBoundary(
-                      // The first cards are on screen the moment the row appears
-                      // and never reveal, so they skip the wrapper (and its
-                      // visibility detector). A keyed card can change index, so
-                      // it keeps the wrapper but starts fully shown.
-                      child: key == null && index < _plainCards
-                          ? slot
-                          : RevealItem(
-                              index: index,
-                              startShown: index < _plainCards,
-                              shouldReveal: () => _scrolledSideways,
-                              child: slot,
-                            ),
-                    ),
+                    // ListView.builder already adds a repaint boundary to
+                    // each cell. Avoid nesting another around the same slot.
+                    child: key == null && index < _plainCards
+                        ? slot
+                        : RevealItem(
+                            index: index,
+                            startShown: index < _plainCards,
+                            shouldReveal: () => _scrolledSideways,
+                            child: slot,
+                          ),
                   ),
                 );
               },

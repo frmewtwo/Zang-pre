@@ -92,7 +92,7 @@ class _RevealItemState extends State<RevealItem>
 
   void _onVisible(VisibilityInfo info) {
     if (_fired || !mounted || info.visibleFraction <= 0) return;
-    _fired = true;
+    setState(() => _fired = true);
     if (!(widget.shouldReveal?.call() ?? true)) {
       _c?.value = 1;
       return;
@@ -113,7 +113,9 @@ class _RevealItemState extends State<RevealItem>
     if (c == null) return widget.child;
     return VisibilityDetector(
       key: _visKey,
-      onVisibilityChanged: _onVisible,
+      // Keep the element/child mounted, but stop geometry observation once
+      // the one-shot entrance has been scheduled (including startShown).
+      onVisibilityChanged: _fired ? null : _onVisible,
       child: AnimatedBuilder(
         animation: c,
         child: widget.child,

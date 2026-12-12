@@ -79,9 +79,11 @@ class _PlacementSlideState extends State<PlacementSlide>
   /// restarts the glide while a rebuild with the same one keeps playing.
   late Offset _from = widget.from;
 
-  Animation<Offset> get _offset => _c
+  late Animation<Offset> _offset = _animationFor(_from);
+
+  Animation<Offset> _animationFor(Offset from) => _c
       .drive(CurveTween(curve: Curves.easeOutCubic))
-      .drive(Tween(begin: _from, end: Offset.zero));
+      .drive(Tween(begin: from, end: Offset.zero));
 
   @override
   void initState() {
@@ -97,6 +99,7 @@ class _PlacementSlideState extends State<PlacementSlide>
     super.didUpdateWidget(old);
     if (widget.from != Offset.zero && widget.from != _from) {
       _from = widget.from;
+      _offset = _animationFor(_from);
       _c.forward(from: 0);
     }
   }
