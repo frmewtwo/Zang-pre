@@ -1223,6 +1223,7 @@ class _HomeViewState extends State<_HomeView>
       }
       return resolved;
     }
+
     return _animated(
       ContentRow(
         title: section.title,
@@ -1233,8 +1234,7 @@ class _HomeViewState extends State<_HomeView>
         prefetchUrl: resolvedPrefetchUrl,
         // Headers ride only on the cover itself (matching PosterCard's
         // networkArtwork); custom/wide URLs are warmed header-free.
-        prefetchHeaders: (i) =>
-            resolvedPrefetchUrl(i) == items[i].cover
+        prefetchHeaders: (i) => resolvedPrefetchUrl(i) == items[i].cover
             ? items[i].coverHeaders
             : null,
         onSeeAll: () => _openSeeAll(section, sourceCatalogue: sourceCatalogue),
@@ -1855,8 +1855,8 @@ class _HomeViewState extends State<_HomeView>
                               // No-source guide points at the Providers hub (all
                               // ecosystems); the source-returned-nothing case
                               // (_SourceUnavailable) keeps its retry.
-                              onInstallSources: () => Navigator.of(context)
-                                  .push(
+                              onInstallSources: () =>
+                                  Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
                                           const ProvidersHubScreen(),

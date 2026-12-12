@@ -196,10 +196,7 @@ class _RootShellState extends State<RootShell>
       value: 1,
     );
     _switch = CurvedAnimation(parent: _switchCtrl, curve: Curves.easeOutCubic);
-    _switchFade = Tween<double>(
-      begin: 0.4,
-      end: 1.0,
-    ).animate(_switch);
+    _switchFade = Tween<double>(begin: 0.4, end: 1.0).animate(_switch);
     _navPrefs.addListener(_onTabsChanged);
     ZModePrefs.revision.addListener(_onZMode);
     if (sl.isRegistered<ViewerProfileStore>()) {

@@ -293,14 +293,13 @@ bool posterTitleInside(
       : wideOverride == null && wide && wideImageUrl?.isNotEmpty == true
       ? wideImageUrl
       : imageUrl;
-  final customUrl =
-      surface == null || logoItem == null
-          ? null
-          : CustomPosterSource.urlForItem(
-              logoItem,
-              surface: surface,
-              shape: wide ? 'landscape' : 'poster',
-            );
+  final customUrl = surface == null || logoItem == null
+      ? null
+      : CustomPosterSource.urlForItem(
+          logoItem,
+          surface: surface,
+          shape: wide ? 'landscape' : 'poster',
+        );
   return (originalUrl: originalUrl, customUrl: customUrl);
 }
 
