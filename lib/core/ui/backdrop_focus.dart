@@ -473,8 +473,14 @@ Future<ui.Image> _loadImage(ImageProvider provider) {
   late ImageStreamListener listener;
   listener = ImageStreamListener(
     (info, _) {
-      if (!completer.isCompleted) completer.complete(info.image.clone());
-      stream.removeListener(listener);
+      try {
+        if (!completer.isCompleted) completer.complete(info.image.clone());
+      } finally {
+        // Each listener owns its ImageInfo, even when the stream is cached.
+        // The cloned image is released by _compute after sampling.
+        info.dispose();
+        stream.removeListener(listener);
+      }
     },
     onError: (error, stack) {
       if (!completer.isCompleted) completer.completeError(error, stack);
