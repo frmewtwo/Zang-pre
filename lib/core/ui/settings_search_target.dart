@@ -82,21 +82,29 @@ class SettingsSearchList extends StatelessWidget {
             ),
         ];
 
-  Widget asSliver(BuildContext context, {double maxWidth = 720}) =>
-      SliverLayoutBuilder(
-        builder: (context, constraints) {
-          final gutter = ((constraints.crossAxisExtent - maxWidth) / 2).clamp(
-            0.0,
-            double.infinity,
-          );
-          return SliverPadding(
-            padding: (padding ?? EdgeInsets.zero).add(
-              EdgeInsets.symmetric(horizontal: gutter),
-            ),
-            sliver: SliverList.list(children: _buildChildren(context)),
-          );
-        },
+  Widget asSliver(
+    BuildContext context, {
+    double maxWidth = 720,
+    double? viewportWidth,
+  }) {
+    Widget atWidth(BuildContext context, double width) {
+      final gutter = ((width - maxWidth) / 2).clamp(0.0, double.infinity);
+      return SliverPadding(
+        padding: (padding ?? EdgeInsets.zero).add(
+          EdgeInsets.symmetric(horizontal: gutter),
+        ),
+        sliver: SliverList.list(children: _buildChildren(context)),
       );
+    }
+
+    // When the enclosing box already supplies the viewport width, avoid a
+    // SliverLayoutBuilder: its constraints also change on every scroll tick.
+    if (viewportWidth != null) return atWidth(context, viewportWidth);
+    return SliverLayoutBuilder(
+      builder: (context, constraints) =>
+          atWidth(context, constraints.crossAxisExtent),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListView(

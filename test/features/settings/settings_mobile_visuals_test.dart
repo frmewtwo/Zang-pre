@@ -5,8 +5,143 @@ import 'package:watch_app/core/theme/app_colors.dart';
 import 'package:watch_app/core/ui/floating_glass_header.dart';
 import 'package:watch_app/core/ui/glass_prefs.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
+import 'package:watch_app/core/ui/settings_search_target.dart';
 
 void main() {
+  testWidgets('hidden glass stops painting only after the slide settles', (
+    tester,
+  ) async {
+    final hide = ValueNotifier(false);
+    const childKey = ValueKey('retained-glass-child');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingGlassHideOnScroll(
+            hide: hide,
+            child: const SizedBox(key: childKey, width: 100, height: 48),
+          ),
+        ),
+      ),
+    );
+    final scope = find.descendant(
+      of: find.byType(FloatingGlassHideOnScroll),
+      matching: find.byType(Visibility),
+    );
+    final element = tester.element(find.byKey(childKey));
+    final size = tester.getSize(find.byKey(childKey));
+    hide.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<Visibility>(scope).visible, isTrue);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(tester.widget<Visibility>(scope).visible, isFalse);
+    hide.value = false;
+    await tester.pump();
+    expect(tester.widget<Visibility>(scope).visible, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byKey(childKey)), same(element));
+    expect(tester.getSize(find.byKey(childKey)), size);
+    await tester.pumpWidget(const SizedBox.shrink());
+    hide.dispose();
+  });
+
+
+  testWidgets('flat floating circle preserves its button key and tap', (
+    tester,
+  ) async {
+    final oldGlass = GlassPrefs.glass;
+    GlassPrefs.glass = false;
+    addTearDown(() => GlassPrefs.glass = oldGlass);
+    const key = ValueKey('flat-circle');
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingGlassCircleButton(
+            buttonKey: key,
+            icon: Icons.close,
+            onPressed: () => taps++,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(key), findsOneWidget);
+    await tester.tap(find.byKey(key));
+    expect(taps, 1);
+  });
+
+
+  testWidgets('scroll projections only rebuild when their value changes', (
+    tester,
+  ) async {
+    final offset = ValueNotifier<double>(0);
+    var builds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScrollProjectionBuilder<bool>(
+          listenable: offset,
+          select: () => offset.value >= 24,
+          builder: (context, tinted) {
+            builds++;
+            return Text(tinted ? 'Tinted' : 'Clear');
+          },
+        ),
+      ),
+    );
+    final initialBuilds = builds;
+    for (final value in [4.0, 8.0, 16.0, 23.0]) {
+      offset.value = value;
+      await tester.pump();
+    }
+    expect(builds, initialBuilds);
+    offset.value = 24;
+    await tester.pump();
+    expect(find.text('Tinted'), findsOneWidget);
+    expect(builds, initialBuilds + 1);
+    offset.value = 48;
+    await tester.pump();
+    expect(builds, initialBuilds + 1);
+    offset.value = 0;
+    await tester.pump();
+    expect(find.text('Clear'), findsOneWidget);
+    expect(builds, initialBuilds + 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    offset.dispose();
+  });
+
+  testWidgets('settings sliver uses stable viewport width while scrolling', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LayoutBuilder(
+            builder: (context, constraints) => CustomScrollView(
+              controller: controller,
+              slivers: [
+                SettingsSearchList(
+                  children: List.generate(
+                    50,
+                    (i) => SizedBox(height: 64, child: Text('Row $i')),
+                  ),
+                ).asSliver(context, viewportWidth: constraints.maxWidth),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(SliverLayoutBuilder), findsNothing);
+    final before = tester.widget<SliverList>(find.byType(SliverList));
+    controller.jumpTo(450);
+    await tester.pump();
+    expect(tester.widget<SliverList>(find.byType(SliverList)), same(before));
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets(
     'floating glass settings only change tint at the scroll threshold',
     (tester) async {

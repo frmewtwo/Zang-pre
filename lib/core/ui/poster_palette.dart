@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry;
+    show LicenseEntryWithLineBreaks, LicenseRegistry, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:palette_generator/palette_generator.dart';
@@ -10,10 +11,13 @@ import 'package:palette_generator/palette_generator.dart';
 import '../theme/app_colors.dart';
 import 'native_cover_provider.dart';
 import 'adaptive_palette.dart';
+import 'artwork_work_queue.dart';
 
 /// Dominant colours already extracted, keyed by cover URL, so swiping back
 /// through a carousel never re-decodes the same artwork.
 final Map<(String, bool), Color> _dominantCache = {};
+final Map<(String, bool), Future<Color?>> _pendingPalettes = {};
+const _maxCachedPalettes = 512;
 
 const adaptiveColourBlend = 0.36;
 const adaptiveColourDuration = Duration(milliseconds: 600);
@@ -28,23 +32,65 @@ Future<Color?> extractDominantColorFrom(
   ImageProvider provider, {
   required String cacheKey,
   bool adaptive = false,
-}) async {
+}) {
   final key = (cacheKey, adaptive);
-  final cached = _dominantCache[key];
-  if (cached != null) return cached;
+  final cached = _dominantCache.remove(key);
+  if (cached != null) {
+    // Refresh recency without retaining an unbounded history of artwork.
+    _dominantCache[key] = cached;
+    return Future.value(cached);
+  }
+  final existing = _pendingPalettes[key];
+  if (existing != null) return existing;
+
+  // Share a single extraction across the hero, backdrop and detail callers.
+  // Failed requests are not cached, so a later attempt can still recover.
+  final pending = _extractPalette(provider, adaptive: adaptive)
+      .then((color) {
+        if (color != null) {
+          _dominantCache[key] = color;
+          if (_dominantCache.length > _maxCachedPalettes) {
+            _dominantCache.remove(_dominantCache.keys.first);
+          }
+        }
+        return color;
+      })
+      .whenComplete(() {
+        _pendingPalettes.remove(key);
+      });
+  _pendingPalettes[key] = pending;
+  return pending;
+}
+
+// Only plain pixel bytes cross the isolate boundary, never an engine image.
+int? _adaptiveArgb(Uint8List rgba) => adaptiveDominantColor(rgba)?.toARGB32();
+
+Future<Color?> _extractPalette(
+  ImageProvider provider, {
+  required bool adaptive,
+}) async {
   try {
     Color? c;
     if (adaptive) {
       final image = await _loadPaletteImage(provider);
+      final ByteData? bytes;
       try {
-        final bytes = await image.toByteData(
+        bytes = await image.toByteData(
           format: ui.ImageByteFormat.rawStraightRgba,
         );
-        if (bytes != null) {
-          c = adaptiveDominantColor(bytes.buffer.asUint8List());
-        }
       } finally {
+        // Queued CPU work only retains the small sample, not engine images.
         image.dispose();
+      }
+      if (bytes != null) {
+        final rgba = bytes.buffer.asUint8List(
+          bytes.offsetInBytes,
+          bytes.lengthInBytes,
+        );
+        final argb = await artworkAnalysisQueue.run(
+          () => compute(_adaptiveArgb, rgba, debugLabel: 'posterPalette'),
+        );
+        if (argb != null) c = Color(argb);
       }
     } else {
       final pal = await PaletteGenerator.fromImageProvider(
@@ -58,7 +104,6 @@ Future<Color?> extractDominantColorFrom(
           pal.darkVibrantColor?.color ??
           pal.mutedColor?.color;
     }
-    if (c != null) _dominantCache[key] = c;
     return c;
   } catch (_) {
     return null;

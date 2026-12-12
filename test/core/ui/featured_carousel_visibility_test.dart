@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_app/core/models/media_item.dart';
 import 'package:watch_app/core/models/provider_info.dart';
 import 'package:watch_app/core/ui/featured_carousel.dart';
+import 'package:watch_app/core/ui/featured_hero.dart';
 import 'package:watch_app/core/ui/route_observer.dart';
 
 MediaItem _item(String id) => MediaItem(
@@ -16,6 +17,36 @@ MediaItem _item(String id) => MediaItem(
 );
 
 void main() {
+  testWidgets('parallax movement retains the current hero widget', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FeaturedCarousel(
+            items: [_item('first'), _item('second')],
+            inList: (_) => false,
+            onPlay: (_) {},
+            onInfo: (_) {},
+            onToggleList: (_) {},
+            style: HeroTransition.parallax,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final pager = tester.widget<PageView>(find.byType(PageView));
+    final controller = pager.controller!;
+    final first = tester
+        .widgetList<FeaturedHero>(find.byType(FeaturedHero))
+        .firstWhere((hero) => hero.item.id == 'first');
+    controller.jumpTo(controller.offset + 20);
+    await tester.pump();
+    expect(find.byWidget(first), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+
   testWidgets('pauses off-tab and resumes when Home is selected', (
     tester,
   ) async {
@@ -63,6 +94,47 @@ void main() {
 
     isHomeActive.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('offscreen hero skips automatic transitions until visible', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              children: [
+                FeaturedCarousel(
+                  items: [_item('first'), _item('second')],
+                  inList: (_) => false,
+                  onPlay: (_) {},
+                  onInfo: (_) {},
+                  onToggleList: (_) {},
+                  style: HeroTransition.cinematic,
+                ),
+                const SizedBox(height: 1600),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    controller.jumpTo(900);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    controller.jumpTo(0);
+    await tester.pump();
+    expect(find.text('Show first'), findsOneWidget);
+    expect(find.text('Show second'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Show second'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
   });
 
   testWidgets('pauses while a detail route covers it and resumes on return', (

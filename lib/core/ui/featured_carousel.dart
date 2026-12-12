@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show ValueListenable, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/media_item.dart';
 import 'backdrop_focus.dart';
@@ -223,6 +224,7 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
     } else {
       _timer?.cancel();
       _timer = null;
+      _imagePreloader.cancelPending();
     }
   }
 
@@ -234,10 +236,24 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
     }
   }
 
+  // Check only at the existing timer tick, after layout, rather than listening
+  // to every scroll frame. A standalone carousel has no ancestor viewport.
+  bool get _isInViewport {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return true;
+    final bounds = MatrixUtils.transformRect(
+      box.getTransformTo(viewport),
+      box.paintBounds,
+    );
+    return bounds.overlaps(viewport.paintBounds);
+  }
+
   /// Auto-advance — mode-aware. Cinematic bumps the index (cross-fade); parallax
   /// slides the PageView forward.
   void _advance() {
-    if (!mounted || !_shouldAutoAdvance) return;
+    if (!mounted || !_shouldAutoAdvance || !_isInViewport) return;
     if (widget.style == HeroTransition.cinematic) {
       setState(() => _index++);
       _syncActiveTint();
@@ -381,7 +397,11 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
       },
       itemBuilder: (context, i) => AnimatedBuilder(
         animation: _pc,
-        builder: (context, _) {
+        // The hero currently renders the same content at every page offset;
+        // the transform below is the visible parallax-mode scale effect.
+        // Do not rebuild artwork, metadata and action buttons on each tick.
+        child: _hero(_pages[i % _count]),
+        builder: (context, child) {
           var off = 0.0;
           if (_pc.hasClients && _pc.position.haveDimensions) {
             off = (_pc.page ?? _index.toDouble()) - i;
@@ -389,7 +409,7 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
           final scale = (1 - off.abs() * 0.06).clamp(0.94, 1.0);
           return Transform.scale(
             scale: scale,
-            child: _hero(_pages[i % _count], parallax: off.clamp(-1.0, 1.0)),
+            child: child,
           );
         },
       ),
@@ -404,7 +424,8 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
     if (_count == 0) return SizedBox(height: heroHeight);
 
     if (_shouldAutoAdvance) {
-      final mq = MediaQuery.of(context);
+      final screenSize = MediaQuery.sizeOf(context);
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       _imagePreloader.warm(
         context,
         _pages,
@@ -421,10 +442,10 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
           unawaited(backdropFocusFor(base, key: url));
           return heroImage(
             base,
-            screenWidth: (mq.size.width * mq.devicePixelRatio).round(),
+            screenWidth: (screenSize.width * dpr).round(),
             cardHeight: heroCardDecodeHeight(
-              mq.size.height,
-              mq.devicePixelRatio,
+              screenSize.height,
+              dpr,
             ),
           );
         },

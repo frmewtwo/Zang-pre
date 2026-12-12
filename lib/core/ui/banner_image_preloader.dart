@@ -17,7 +17,8 @@ class BannerImagePreloader {
   final Future<void> Function(ImageProvider, BuildContext) _loadImage;
   List<MediaItem> _items = const [];
   int? _index;
-  MediaQueryData? _media;
+  Size? _size;
+  double? _dpr;
   int _generation = 0;
   bool _disposed = false;
 
@@ -32,16 +33,18 @@ class BannerImagePreloader {
   }) {
     if (_disposed || items.length < 2) return;
     final realIndex = index % items.length;
-    final media = MediaQuery.maybeOf(context);
+    final size = MediaQuery.maybeSizeOf(context);
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context);
     if (_index == realIndex &&
         listEquals(items, _items) &&
-        _media?.size == media?.size &&
-        _media?.devicePixelRatio == media?.devicePixelRatio) {
+        _size == size &&
+        _dpr == dpr) {
       return;
     }
     _items = List.of(items);
     _index = realIndex;
-    _media = media;
+    _size = size;
+    _dpr = dpr;
     final generation = ++_generation;
     final neighbours = {
       (realIndex + 1) % items.length,
@@ -86,6 +89,15 @@ class BannerImagePreloader {
     } catch (_) {
       // Text titles remain available when a logo cannot be warmed.
     }
+  }
+
+  /// Invalidate queued and follow-up prefetch work when the carousel is hidden.
+  /// An already-started engine decode cannot be cancelled safely; it may finish
+  /// in the normal image cache. The next visible warm can start a new generation.
+  void cancelPending() {
+    if (_disposed) return;
+    _generation++;
+    _index = null;
   }
 
   void dispose() {

@@ -42,6 +42,9 @@ val noDiscord =
 val isNightly =
     System.getenv("ZANGETSU_NIGHTLY") == "1" || project.hasProperty("nightly")
 
+// Performance APKs must never overwrite either the stable or nightly app.
+val isPerfBenchmark = System.getenv("ZANGETSU_FRAME_BENCH") == "1"
+
 android {
     namespace = "com.spyou.watch_app"
     compileSdk = flutter.compileSdkVersion
@@ -69,7 +72,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        resValue("string", "app_name", if (isNightly) "Zangetsu Nightly" else "Zangetsu")
+        resValue("string", "app_name", if (isPerfBenchmark) "Zangetsu Benchmark" else if (isNightly) "Zangetsu Nightly" else "Zangetsu")
         if (noDiscord) {
             externalNativeBuild {
                 cmake {
@@ -173,6 +176,7 @@ android {
         // dodges the Kotlin `profile` source-set name collision that makes the
         // `profile {}` sugar resolve to the wrong receiver.
         named("profile") {
+            if (isPerfBenchmark) applicationIdSuffix = ".perf"
             signingConfig = if (hasReleaseKeystore)
                 signingConfigs.getByName("debugWithReleaseKey")
             else
