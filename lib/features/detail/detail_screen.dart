@@ -28,6 +28,7 @@ import 'letterbox_detector.dart';
 import '../../core/ui/backdrop_focus.dart';
 import '../../core/ui/image_fade.dart';
 import '../../core/ui/detail_prefs.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/poster_palette.dart';
 import '../../core/ui/mobile_hero_art.dart';
 import '../player/engine/z_player.dart';
@@ -574,6 +575,7 @@ class _DetailViewState extends State<_DetailView>
 
   bool _showAppBarTitle = false;
   bool _hasEntered = false;
+  bool _closing = false;
   Animation<double>? _routeAnimation;
 
   // The episode url we've already kicked a background source-prefetch for, so we
@@ -591,10 +593,19 @@ class _DetailViewState extends State<_DetailView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final animation = ModalRoute.of(context)?.animation;
+    final route = ModalRoute.of(context);
+    final animation = route?.animation;
     if (identical(animation, _routeAnimation)) return;
     _routeAnimation?.removeStatusListener(_onRouteStatusChanged);
     _routeAnimation = animation;
+    // A committed pop starts the exit fade. A cancelled back gesture or a
+    // player covering this page should keep the detail work alive.
+    route?.popped.then((_) {
+      if (!mounted || _routeAnimation != animation) return;
+      _closing = true;
+      _prefetchTimer?.cancel();
+      _playerWarmupTimer?.cancel();
+    });
     if (animation == null || animation.status == AnimationStatus.completed) {
       _hasEntered = true;
     } else {
@@ -773,7 +784,7 @@ class _DetailViewState extends State<_DetailView>
   /// Repaint the pinned app bar in the new tint: it paints the same wash as the
   /// body, so the bar must follow the extracted colour to stay opaque.
   void _onTintChanged() {
-    if (mounted) setState(() {});
+    if (mounted && !_closing) setState(() {});
   }
 
   /// Any theme change rebuilds: picks up the Title artwork toggle being
@@ -893,7 +904,7 @@ class _DetailViewState extends State<_DetailView>
   /// source is already matched, so opening a detail page never starts an
   /// Auto Resolve sweep across every installed provider.
   void _maybePrefetch(String epUrl, String sourceId) {
-    if (sourceId == stremioSourceId) return;
+    if (_closing || sourceId == stremioSourceId) return;
     if (_prefetchedEpUrl == epUrl) return;
     final zMode = sourceId == ZmodeIds.sourceId;
     if (zMode && _zModeMatchedSource() == null) return;
@@ -929,6 +940,14 @@ class _DetailViewState extends State<_DetailView>
   // ── Scroll-driven app-bar title fade. PRESERVED EFFECT — reads the outer
   // NestedScrollView offset (Sozo Read's pattern). The title fades in as the
   // hero scrolls past and STAYS in while the body scrolls. ──────────────────
+  double get _headerScrollProgress {
+    if (!_scrollController.hasClients) return 0;
+    const fadeDistance = 64.0;
+    final collapseOffset = _heroHeight - kToolbarHeight;
+    return (1 - (collapseOffset - _scrollController.offset) / fadeDistance)
+        .clamp(0.0, 1.0);
+  }
+
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final shouldShow =
@@ -2556,6 +2575,7 @@ class _DetailViewState extends State<_DetailView>
           Material(
             type: MaterialType.transparency,
             child: BlocBuilder<DetailCubit, DetailState>(
+              buildWhen: (_, _) => !_closing,
               builder: (context, state) {
                 // Loading and loaded are two different screens; crossfade
                 // between them so the page never blinks from one to the other.
@@ -3040,13 +3060,19 @@ class _DetailViewState extends State<_DetailView>
                 // pushed down with it, so the whole page stretches.
                 expandedHeight: _heroHeight + pull,
                 pinned: true,
-                // iOS-style chip with its own background (no top fade needed).
-                // Padded to sit 14px off the edge, mirroring the top-right
-                // trailer controls.
                 leadingWidth: 62,
-                leading: const Padding(
-                  padding: EdgeInsets.only(left: 14),
-                  child: _DetailBackButton(),
+                leading: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 14),
+                  child: AnimatedBuilder(
+                    animation: _scrollController,
+                    builder: (context, _) {
+                      final progress = _headerScrollProgress;
+                      return FloatingGlassMotion(
+                        scrollProgress: progress,
+                        child: _DetailBackButton(scrollProgress: progress),
+                      );
+                    },
+                  ),
                 ),
                 // Opaque while adaptive colour is on, painted in the same wash as the
                 // body, so the pinned bar hides scrolled content instead of letting
@@ -3132,6 +3158,20 @@ class _DetailViewState extends State<_DetailView>
                         Positioned.fill(
                           child: _HeroFade(
                             tint: ThemeController.adaptiveColour ? _tint : null,
+                          ),
+                        ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: AnimatedBuilder(
+                            animation: _scrollController,
+                            builder: (context, _) => FloatingGlassTopScrim(
+                              scrollProgress: _headerScrollProgress,
+                              color: ThemeController.adaptiveColour
+                                  ? (_tint.value ?? AppColors.bg)
+                                  : AppColors.bg,
+                            ),
                           ),
                         ),
                         // Title and genres on the banner. They fade away as the

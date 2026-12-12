@@ -57,6 +57,8 @@ import '../profiles/synced_profile_lock_store.dart';
 import '../profiles/profile_avatar_uploader.dart';
 import '../search/title_suggestion_service.dart';
 import '../ui/animation_prefs.dart';
+import '../ui/glass_prefs.dart';
+import '../profiles/profile_local_data.dart';
 import '../ui/performance_prefs.dart';
 import '../ui/detail_prefs.dart';
 import '../playback/parental_guide_service.dart';
@@ -341,6 +343,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         }
       },
       isolateGuestData: () => sl<ViewerProfileStore>().isolateGuestData(),
+      hasLocalData: profileHasLocalData,
     ),
   );
   String currentProfileId() => sl<ViewerProfileStore>().dataProfileId;
@@ -513,6 +516,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   sl.registerSingleton<SearchHistory>(SearchHistory());
   await AnimationPrefs.init(); // list/grid reveal toggle (phone/iOS only)
   await PerformancePrefs.init(); // one-switch low-end mode (default off)
+  await GlassPrefs.init(); // top bar look: liquid glass (default off) + bar mode
   await DetailPrefs.init(); // episode lists open reversed when enabled
   await IncognitoMode.init(); // privacy: pause history/tracking/RPC when on
   await PinnedSources.init(); // favourite sources pinned atop the source picker
@@ -779,7 +783,21 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
             {
               'url': url,
               'method': method,
-              'headers': mergedHeaders.map((k, v) => MapEntry(k, v.toString())),
+              // Android fills in the device UA itself when none is sent and
+              // leaves a plugin's own UA alone (WebNovel serves an unparseable
+              // layout to a mobile UA). So drop OUR default UA unless the
+              // plugin set one.
+              'headers': ({
+                ...mergedHeaders,
+              }..removeWhere(
+                  (k, _) =>
+                      Platform.isAndroid &&
+                      k == 'User-Agent' &&
+                      !pluginHeaders.keys.any(
+                        (p) => p.toLowerCase() == 'user-agent',
+                      ),
+                ))
+                  .map((k, v) => MapEntry(k, v.toString())),
               'body': init['body'] is String
                   ? init['body'] as String
                   : init['body']?.toString(),
@@ -891,7 +909,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         nuvio: nuvioManager,
       ),
       LibraryBackup(),
-      SettingsBackup(),
+      SettingsBackup(currentUserId: currentUserId),
       notifications: NotificationsBackup(
         subscriptions: () => sl<SubscriptionStore>(),
         announcements: () => sl<AnnouncementStore>(),
@@ -1098,6 +1116,10 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
       },
     ),
   );
+
+  sl<ActiveSourceCubit>().onRestored = () {
+    if (sl.isRegistered<HomeCubit>()) sl<HomeCubit>().load();
+  };
 
   // App-wide content mode (anime/manga/novel), persisted, with a separate
   // remembered active source per mode so switching modes never disturbs the

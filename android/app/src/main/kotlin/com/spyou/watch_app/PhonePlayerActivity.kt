@@ -97,7 +97,6 @@ class PhonePlayerActivity : Activity() {
 
     private lateinit var loadingOverlay: View
     private lateinit var loadingBackdrop: android.widget.ImageView
-    private lateinit var loadingTitle: android.widget.TextView
     private lateinit var loadingEpisode: android.widget.TextView
     private lateinit var loadingStatus: android.widget.TextView
     private var loadingSpeed: android.widget.TextView? = null
@@ -107,6 +106,7 @@ class PhonePlayerActivity : Activity() {
     // tiny and bursty — 11 KB/s next to 5 MB/s — so they made a poor monitor.)
     private var lastRxBytes = -1L
     private var lastRxAt = 0L
+    private var speedSeenAt = 0L
     private val speedTick = object : Runnable {
         override fun run() {
             val view = loadingSpeed
@@ -119,8 +119,11 @@ class PhonePlayerActivity : Activity() {
                         view.text = if (perSec >= 1024 * 1024) "%.1f MB/s".format(perSec / (1024 * 1024))
                         else "${(perSec / 1024).toInt()} KB/s"
                         view.visibility = View.VISIBLE
-                    } else {
-                        view.visibility = View.GONE
+                        speedSeenAt = now
+                    } else if (now - speedSeenAt > SPEED_HOLD_MS) {
+                        // Invisible, not gone: the slot stays so nothing shifts. A short
+                        // dip keeps the last value rather than blinking.
+                        view.visibility = View.INVISIBLE
                     }
                 }
                 lastRxBytes = rx
@@ -395,6 +398,9 @@ class PhonePlayerActivity : Activity() {
             null
         }
         docked = true
+        // Only stop sampling: repainting the background here covers the app
+        // behind the shrinking card for a few frames.
+        stopAmbient()
         pip.autoEnter = false
         updateDockPip()
         PhonePlayerBridge.channel?.invokeMethod(
@@ -546,6 +552,7 @@ class PhonePlayerActivity : Activity() {
     private var refreshedForbiddenLinks = false
     private var autoplayNext = true
     private var ambientEnabled = true
+    private var ambientLandscape = false
     private var seekMs = 10_000L
     private var megaSkipEnabled = true
     private var megaSkipSeconds = 85
@@ -716,7 +723,6 @@ class PhonePlayerActivity : Activity() {
         loading = findViewById(R.id.loading)
         loadingOverlay = findViewById(R.id.loading_overlay)
         loadingBackdrop = findViewById(R.id.loading_backdrop)
-        loadingTitle = findViewById(R.id.loading_title)
         loadingEpisode = findViewById(R.id.loading_episode)
         // The loader carries only the logo / show name + status; the episode line
         // ("Episode 1 · S1 · E1") stays off it. Text is still set, just never shown.
@@ -729,10 +735,11 @@ class PhonePlayerActivity : Activity() {
             loadEpisode(currentIndex)
         }
         findViewById<View>(R.id.btn_loading_back).setOnClickListener { finish() }
-        loadingTitle.text = intent.getStringExtra(PhonePlayerIntent.EXTRA_TITLE) ?: ""
+        findViewById<View>(R.id.loading_mark).contentDescription =
+            intent.getStringExtra(PhonePlayerIntent.EXTRA_TITLE) ?: ""
         loadingEpisode.text = intent.getStringExtra(PhonePlayerIntent.EXTRA_EP_LABEL) ?: ""
         loadingTitlePulse = findViewById(R.id.loading_title_pulse)
-        val loadingLogoUrl = intent.getStringExtra("loadingLogo")
+        fitLoadingMark(loadingOverlay)
         loadingTitlePulse.startPulse()
         val artworkHeaders = PhonePlayerIntent.headersFromArray(
             intent.getStringArrayExtra("loadingArtworkHeaders"),
@@ -741,14 +748,6 @@ class PhonePlayerActivity : Activity() {
             intent.getStringExtra("loadingArtwork"),
             artworkHeaders,
         )
-        val logo = findViewById<android.widget.ImageView>(R.id.loading_logo)
-        logo.loadPlaybackArtwork(loadingLogoUrl) {
-            if (loadingOverlay.visibility != View.VISIBLE || loadingActions.visibility == View.VISIBLE) return@loadPlaybackArtwork
-            logo.contentDescription = loadingTitle.text
-            logo.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            logo.visibility = View.VISIBLE
-            loadingTitle.visibility = View.GONE
-        }
         controls = findViewById(R.id.controls)
         // No horizontal cutout inset on the controls, same as the mpv player.
         // The camera sits mid-edge, well clear of the top and bottom bars, and
@@ -794,6 +793,15 @@ class PhonePlayerActivity : Activity() {
         )
         styleNextUpCard()
         ambientEnabled = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_AMBIENT_ENABLED, true)
+        ambientLandscape = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_AMBIENT_LANDSCAPE, false)
+        // Opening aspect: the cycle order here is Fit, Stretch (FILL), Zoom.
+        resizeIndex = when (intent.getStringExtra(PhonePlayerIntent.EXTRA_DEFAULT_ASPECT)) {
+            "stretch" -> 1
+            "zoom" -> 2
+            else -> 0
+        }
+        playerView.resizeMode = intArrayOf(AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_FILL, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)[resizeIndex]
         val seekbarStyleExtra = intent.getStringExtra(PhonePlayerIntent.EXTRA_SEEKBAR_STYLE)
         wavySeekbar = seekbarStyleExtra == "wavy"
         seekMs = (intent.getIntExtra(PhonePlayerIntent.EXTRA_SEEK_SECONDS, 10) * 1000L)
@@ -820,11 +828,12 @@ class PhonePlayerActivity : Activity() {
         btnPlay.setOnClickListener { togglePlay() }
         findViewById<View>(R.id.btn_previous).setOnClickListener {
             bumpControls()
-            if (currentIndex > 0) loadEpisode(currentIndex - 1)
+            if (glassSeekCard()) seekBy(-10_000)
+            else if (currentIndex > 0) loadEpisode(currentIndex - 1)
         }
         findViewById<View>(R.id.btn_next).setOnClickListener {
             bumpControls()
-            onNextTapped()
+            if (glassSeekCard()) seekBy(10_000) else onNextTapped()
         }
         findViewById<View>(R.id.btn_more).setOnClickListener {
             bumpControls()
@@ -872,7 +881,10 @@ class PhonePlayerActivity : Activity() {
                 (sb as? WavySeekBar)?.setScrubbing(false)
                 seekPreview.hide()
                 val d = player?.duration ?: 0L
-                if (d > 0) player?.seekTo(d * sb.progress / 1000)
+                if (d > 0) {
+                    player?.seekTo(d * sb.progress / 1000)
+                    triggerAmbientSample(immediate = true, delayMs = 120L)
+                }
                 bumpControls()
             }
         })
@@ -996,6 +1008,7 @@ class PhonePlayerActivity : Activity() {
                 )
                 hideLoading()
                 showParentalGuide()
+                triggerAmbientSample(immediate = true)
             }
 
             // Force cues onto the user's vertical Position (0=top … 100=bottom).
@@ -1043,6 +1056,11 @@ class PhonePlayerActivity : Activity() {
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 sendDiscordPresence()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    triggerAmbientSample(immediate = true, delayMs = 120L)
+                }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -1134,11 +1152,14 @@ class PhonePlayerActivity : Activity() {
         controls.animate().cancel()
         controls.visibility = View.GONE
         loadingOverlay.visibility = View.VISIBLE
-        if (loadingActions.visibility == View.VISIBLE) {
-            loadingTitlePulse.visibility = View.VISIBLE
-            loadingTitlePulse.startPulse()
-        }
+        // Every time the loader shows (first episode, a switch, a retry) the mark
+        // plays from the start; hideLoading() stops it wherever it was.
+        loadingTitlePulse.visibility = View.VISIBLE
+        loadingTitlePulse.startPulse()
         loadingActions.visibility = View.GONE
+        // An error hides the speed line outright; give its slot back so the first
+        // reading after a retry doesn't make the layout jump.
+        loadingSpeed?.visibility = View.INVISIBLE
         setLoadErrorHeading(false)
         loadingStatus.visibility = View.VISIBLE
         loadingEpisode.text = episodeLabel ?: episodeText.text
@@ -1187,9 +1208,31 @@ class PhonePlayerActivity : Activity() {
         }
     }
 
+    /**
+     * Glass style on the portrait card: the two side buttons are the same
+     * back/forward 10 s as the landscape HUD, not previous/next episode.
+     */
+    private fun glassSeekCard() = glassStyle && watchPage &&
+        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
     private fun updateEpisodeNavigation() {
+        applyTransportButtons()
+        updateGlassNext()
+        refreshWatchInfo()
+    }
+
+    private fun applyTransportButtons() {
         val prev = findViewById<View>(R.id.btn_previous)
         val next = findViewById<View>(R.id.btn_next)
+        if (glassSeekCard()) {
+            for (v in listOf(prev, next)) {
+                v.visibility = View.VISIBLE
+                v.isEnabled = true
+                v.alpha = 1f
+                v.isFocusable = true
+            }
+            return
+        }
         val hasPrev = currentIndex > 0
         val hasNext = currentIndex + 1 < episodeCount
         prev.visibility = if (glassHudActive) View.GONE else if (hasPrev && !isMovie) View.VISIBLE else View.INVISIBLE
@@ -1200,8 +1243,6 @@ class PhonePlayerActivity : Activity() {
         next.alpha = if (hasNext) 1f else 0.4f
         prev.isFocusable = hasPrev
         next.isFocusable = hasNext
-        updateGlassNext()
-        refreshWatchInfo()
     }
 
     /** Like the classic Next: only when there is a next episode. */
@@ -1221,6 +1262,7 @@ class PhonePlayerActivity : Activity() {
         "fit" -> Triple(R.id.quick_display, R.string.phone_player_menu_display, { cycleDisplayMode() })
         "cast" -> if (castSupported) Triple(R.id.quick_cast, R.string.phone_player_menu_cast, { pickCast() }) else null
         "info" -> Triple(R.id.quick_info, R.string.phone_player_title_playback_info, { showInfo() })
+        "translate" -> Triple(R.id.quick_translate, R.string.phone_player_menu_translate, { translateSubtitle() })
         "lock" -> Triple(R.id.btn_controls_lock, R.string.phone_player_lock_controls, { setControlsLocked(true) })
         "settings" -> Triple(R.id.btn_controls_settings, R.string.phone_player_arrange_controls, { showControlArrangement() })
         else -> null
@@ -1259,6 +1301,7 @@ class PhonePlayerActivity : Activity() {
             "fit" -> R.drawable.phone_player_display
             "cast" -> R.drawable.phone_player_cast
             "info" -> R.drawable.phone_player_info
+            "translate" -> R.drawable.sheet_ic_translate
             "lock" -> android.R.drawable.ic_lock_lock
             else -> android.R.drawable.ic_menu_preferences
         }
@@ -1317,7 +1360,7 @@ class PhonePlayerActivity : Activity() {
 
     private fun showControlArrangement() {
         handler.removeCallbacks(hideRunnable)
-        val keys = listOf("speed", "tracks", "quality", "sources", "more", "episodes", "rotate", "fit", "cast", "info")
+        val keys = listOf("speed", "tracks", "quality", "sources", "more", "episodes", "rotate", "fit", "cast", "info", "translate")
             .filter { it != "episodes" || !isMovie }
         val labels = keys.map { key ->
             val label = when (key) {
@@ -1792,21 +1835,6 @@ class PhonePlayerActivity : Activity() {
         val video = findViewById<View>(R.id.player_root)
         val root = findViewById<View>(R.id.watch_root)
         if (portrait && watchPage) {
-            // Reattach the glow if a previous layout pass flattened it to black;
-            // a fresh page starts unfaded. Off (ambientEnabled == false) stays
-            // plain black and never (re)starts sampling.
-            val ambient = if (ambientEnabled) ambientLayer else null
-            if (ambient != null) {
-                ambientDrawable?.alpha = 255
-                ambientInfoDrawable?.alpha = 255
-                root.background = ambient
-            } else {
-                root.setBackgroundColor(android.graphics.Color.BLACK)
-                // applyAmbientColors only ever SETS this background from the
-                // sampling loop — stopping that loop leaves whatever glow it
-                // last painted here, so clear it explicitly.
-                watchPanel?.header?.background = null
-            }
             val edgeToEdge = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PORTRAIT_VIDEO_EDGE_TO_EDGE, false)
             val w = resources.displayMetrics.widthPixels
             val m = if (edgeToEdge) 0 else dp(12)
@@ -1822,9 +1850,8 @@ class PhonePlayerActivity : Activity() {
             restoreCardClip(video)
             val info = ensureWatchInfo()
             info?.visibility = View.VISIBLE
-            if (ambientEnabled) startAmbient()
+            updateAmbientState()
         } else {
-            root.setBackgroundColor(getColor(R.color.phone_player_background))
             val lp = video.layoutParams
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT
             if (lp is android.widget.LinearLayout.LayoutParams) {
@@ -1835,7 +1862,7 @@ class PhonePlayerActivity : Activity() {
             cardRadiusPx = 0f
             restoreCardClip(video)
             watchInfo?.visibility = View.GONE
-            stopAmbient()
+            updateAmbientState()
         }
         val topScrim = controls.findViewById<View>(R.id.top_scrim)
         topScrim.setBackgroundResource(if (portrait && watchPage)
@@ -1864,8 +1891,12 @@ class PhonePlayerActivity : Activity() {
             Triple(R.id.btn_previous, "previous", R.drawable.phone_player_previous),
             Triple(R.id.btn_next, "next", R.drawable.phone_player_next),
         )) {
+            val seekIcon = if (glassSeekCard() && id == R.id.btn_previous) R.drawable.phone_player_glass_rewind_10
+                else if (glassSeekCard() && id == R.id.btn_next) R.drawable.phone_player_glass_forward_10
+                else 0
             controls.findViewById<android.widget.ImageView>(id).setImageDrawable(
-                if (glassHudActive && id == R.id.btn_back) getDrawable(R.drawable.phone_player_glass_back)
+                if (seekIcon != 0) getDrawable(seekIcon)
+                else if (glassHudActive && id == R.id.btn_back) getDrawable(R.drawable.phone_player_glass_back)
                 else fullscreenIcon(if (mini && key == "back") "miniBack" else key) ?: getDrawable(fallback),
             )
         }
@@ -2030,6 +2061,7 @@ class PhonePlayerActivity : Activity() {
             timeText.text = timeLabel(player?.currentPosition ?: 0L, (player?.duration ?: 0L).coerceAtLeast(0L))
         }
         if (!glassHudActive) styleGlassPortraitCard(glassStyle && mini)
+        applyTransportButtons()
         if (::parentalGuide.isInitialized) {
             applyGuideMargins()
             syncGuidePlacement(animate = false)
@@ -2348,7 +2380,7 @@ class PhonePlayerActivity : Activity() {
             R.string.phone_player_title_quality to { showQualityMenu() },
             R.string.phone_player_menu_display to { showDisplayMenu() },
             R.string.phone_player_menu_decoder to { showDecoderMenu() },
-            (if (ambientEnabled) R.string.phone_player_menu_ambient_on
+            (if (ambientEnabled || ambientLandscape) R.string.phone_player_menu_ambient_on
                 else R.string.phone_player_menu_ambient_off) to { toggleAmbient() },
         )
         PhonePlayerSheet(this)
@@ -2488,49 +2520,173 @@ class PhonePlayerActivity : Activity() {
     private var ambientDrawable: android.graphics.drawable.GradientDrawable? = null
     private var ambientLayer: android.graphics.drawable.LayerDrawable? = null
     private var ambientInfoDrawable: android.graphics.drawable.GradientDrawable? = null
+    private var landscapeAmbientDrawable: LandscapeAmbientDrawable? = null
     private var ambientAnimator: android.animation.ValueAnimator? = null
     private var ambientTopColor = android.graphics.Color.BLACK
     private var ambientBottomColor = android.graphics.Color.BLACK
+    private var ambientEdgeColors = AmbientEdgeColors()
+    private var ambientTargetEdgeColors = AmbientEdgeColors()
+    private val landscapeAmbientInterpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
     private var ambientReady = false
+    private var isActivityResumed = false
+    private var inPipMode = false
+    private var forceNextAmbientSample = false
+    private var ambientSampleBitmap: android.graphics.Bitmap? = null
+    private val ambientPixelBuffer = IntArray(LANDSCAPE_SAMPLE_WIDTH * LANDSCAPE_SAMPLE_HEIGHT)
+    private val isLowRamDevice: Boolean by lazy {
+        getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+    }
+
+    private fun isPortraitWatchPage(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT && watchPage
+
+    internal fun ambientIntervalMs(): Long =
+        if (isLandscapeAmbientActive()) landscapeAmbientIntervalMs(isLowRamDevice) else 6_000L
+
+    internal fun triggerAmbientSample(immediate: Boolean = false, delayMs: Long = 0L) {
+        if (!shouldRunAmbient()) return
+        if (immediate) forceNextAmbientSample = true
+        val h = ambientHandler ?: handler.also { ambientHandler = it }
+        h.removeCallbacks(ambientRunnable)
+        if (delayMs > 0L) {
+            h.postDelayed(ambientRunnable, delayMs)
+        } else {
+            h.post(ambientRunnable)
+        }
+    }
+
+    internal fun isLandscapeAmbientActive(): Boolean =
+        shouldRunLandscapeAmbient(
+            ambientEnabled = ambientLandscape,
+            isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            watchPage = watchPage,
+            inPip = isInPictureInPictureMode || inPipMode,
+            docked = docked,
+            resizeModeFit = playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            resumed = isActivityResumed,
+        )
+
+    private fun shouldRunAmbient(): Boolean =
+        uiAlive() && isActivityResumed && !(isInPictureInPictureMode || inPipMode) && !docked &&
+            ((isPortraitWatchPage() && ambientEnabled) || isLandscapeAmbientActive())
+
+    private fun updateAmbientState() {
+        if (!::playerView.isInitialized) return
+        val root = findViewById<View>(R.id.watch_root) ?: return
+        if (isPortraitWatchPage()) {
+            val switchedFromLandscape = root.background is LandscapeAmbientDrawable
+            playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
+            // Reattach the glow if a previous layout pass flattened it to black;
+            // a fresh page starts unfaded. Off (ambientEnabled == false) stays
+            // plain black and never (re)starts sampling.
+            val ambient = if (ambientEnabled || isLandscapeAmbientActive()) ambientLayer else null
+            if (ambient != null) {
+                ambientDrawable?.alpha = 255
+                ambientInfoDrawable?.alpha = 255
+                root.background = ambient
+            } else {
+                root.setBackgroundColor(android.graphics.Color.BLACK)
+                // applyAmbientColors only ever SETS this background from the
+                // sampling loop — stopping that loop leaves whatever glow it
+                // last painted here, so clear it explicitly.
+                watchPanel?.header?.background = null
+            }
+            if (switchedFromLandscape) stopAmbient()
+            if (shouldRunAmbient()) startAmbient() else stopAmbient()
+            return
+        }
+
+        if (isLandscapeAmbientActive()) {
+            val wasLandscape = root.background is LandscapeAmbientDrawable
+            val drawable = landscapeAmbientDrawable ?: LandscapeAmbientDrawable().also {
+                landscapeAmbientDrawable = it
+            }
+            if (ambientReady) {
+                drawable.setEdgeColors(ambientEdgeColors)
+            }
+            root.background = drawable
+            playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            playerView.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+            if (!wasLandscape) {
+                stopAmbient()
+                forceNextAmbientSample = true
+            }
+            if (shouldRunAmbient()) startAmbient() else stopAmbient()
+        } else {
+            root.setBackgroundColor(getColor(R.color.phone_player_background))
+            playerView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
+            stopAmbient()
+        }
+    }
+
     private val ambientRunnable = object : Runnable {
         override fun run() {
-            if (!uiAlive() || watchInfo == null) return
+            if (!shouldRunAmbient()) return
+            val intervalMs = ambientIntervalMs()
+            val forced = forceNextAmbientSample
+            forceNextAmbientSample = false
             // A paused picture never changes — resampling it only burns
             // battery for identical colors (mpv's sampler does the same).
-            if (player?.isPlaying != true && ambientReady) {
-                ambientHandler?.postDelayed(this, 6_000L)
+            if (player?.isPlaying != true && ambientReady && !forced) {
+                ambientHandler?.postDelayed(this, intervalMs)
                 return
             }
-            // A tiny grab is enough to average a color from — no need for a
-            // full-resolution frame just to collapse it to one swatch. The
-            // crop drops letterbox bars so the average is the picture, not
-            // the black around it (mpv screenshots the frame, not the view).
             val view = textureView()
             val vw = view?.width ?: 0
             val vh = view?.height ?: 0
-            val frame = if (view != null && vw > 0 && vh > 0) {
-                runCatching { view.getBitmap(32, (32 * vh / vw).coerceAtLeast(1)) }.getOrNull()
-            } else null
-            if (frame != null) {
-                // Letterbox bars only exist in FIT mode — in FILL/ZOOM the
-                // video already covers the view, so cropping as if there
-                // were bars would sample the wrong sub-rect.
+            if (view != null && vw > 0 && vh > 0) {
                 val vs = if (playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
                     player?.videoSize
                 } else null
-                val r = videoSampleRect(frame.width, frame.height, vs?.width ?: 0, vs?.height ?: 0)
-                val cropped = if (r[0] != 0 || r[1] != 0 || r[2] != frame.width || r[3] != frame.height) {
-                    runCatching { android.graphics.Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]) }.getOrNull()
-                } else null
-                val (top, bottom) = ambientGlowColor(cropped ?: frame)
-                cropped?.recycle()
-                frame.recycle()
-                val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
-                    ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
-                // A fully unreadable grab must not paint an existing glow away.
-                if (lum >= 28 || !ambientReady) applyAmbientColors(top, bottom)
+                if (isPortraitWatchPage()) {
+                    val frame = runCatching {
+                        view.getBitmap(32, (32 * vh / vw).coerceAtLeast(1))
+                    }.getOrNull()
+                    if (frame != null) {
+                        val r = videoSampleRect(frame.width, frame.height, vs?.width ?: 0, vs?.height ?: 0)
+                        val cropped = if (r[0] != 0 || r[1] != 0 || r[2] != frame.width || r[3] != frame.height) {
+                            runCatching { android.graphics.Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]) }.getOrNull()
+                        } else null
+                        val (top, bottom) = ambientGlowColor(cropped ?: frame)
+                        cropped?.recycle()
+                        frame.recycle()
+                        val lum = (((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF) +
+                            ((bottom shr 16) and 0xFF) + ((bottom shr 8) and 0xFF) + (bottom and 0xFF)) / 6
+                        if (lum >= 28 || !ambientReady) {
+                            ambientEdgeColors = AmbientEdgeColors(top, top, top, bottom)
+                            ambientTargetEdgeColors = ambientEdgeColors
+                            applyAmbientColors(top, bottom)
+                        }
+                    }
+                } else if (isLandscapeAmbientActive()) {
+                    val sampleBmp = ambientSampleBitmap?.takeUnless { it.isRecycled }
+                        ?: android.graphics.Bitmap.createBitmap(
+                            LANDSCAPE_SAMPLE_WIDTH,
+                            LANDSCAPE_SAMPLE_HEIGHT,
+                            android.graphics.Bitmap.Config.ARGB_8888,
+                        ).also { ambientSampleBitmap = it }
+                    val grabbed = runCatching { view.getBitmap(sampleBmp) }.getOrNull()
+                    if (grabbed != null) {
+                        val r = videoSampleRect(grabbed.width, grabbed.height, vs?.width ?: 0, vs?.height ?: 0)
+                        val edges = ambientEdgeGlowColor(grabbed, ambientPixelBuffer, r)
+                        val lum = ambientEdgeLuminance(edges)
+                        if (lum >= 28 || !ambientReady) {
+                            val transition = resolveAmbientEdgeTransition(
+                                currentTarget = ambientTargetEdgeColors,
+                                sampled = edges,
+                                ready = ambientReady,
+                                forced = forced,
+                            )
+                            if (transition != null) {
+                                applyLandscapeAmbientColors(transition.colors, transition.durationMs)
+                            }
+                        }
+                    }
+                }
             }
-            ambientHandler?.postDelayed(this, 6_000L)
+            ambientHandler?.postDelayed(this, intervalMs)
         }
     }
 
@@ -2623,8 +2779,48 @@ class PhonePlayerActivity : Activity() {
         })
     }
 
+    private fun applyLandscapeAmbientColors(
+        newColors: AmbientEdgeColors,
+        durationMs: Long = LANDSCAPE_AMBIENT_FADE_MS,
+    ) {
+        if (!isLandscapeAmbientActive()) return
+        val root = findViewById<View>(R.id.watch_root) ?: return
+        if (root.width <= 0 || root.height <= 0) return
+        val drawable = landscapeAmbientDrawable ?: LandscapeAmbientDrawable().also {
+            landscapeAmbientDrawable = it
+        }
+        root.background = drawable
+        ambientTargetEdgeColors = newColors
+        val from = ambientEdgeColors
+        val evaluator = android.animation.ArgbEvaluator()
+        ambientAnimator?.cancel()
+        ambientAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            interpolator = landscapeAmbientInterpolator
+            addUpdateListener { anim ->
+                val f = anim.animatedValue as Float
+                val interpolated = AmbientEdgeColors(
+                    left = evaluator.evaluate(f, from.left, newColors.left) as Int,
+                    right = evaluator.evaluate(f, from.right, newColors.right) as Int,
+                    top = evaluator.evaluate(f, from.top, newColors.top) as Int,
+                    bottom = evaluator.evaluate(f, from.bottom, newColors.bottom) as Int,
+                    leftTop = evaluator.evaluate(f, from.leftTop, newColors.leftTop) as Int,
+                    leftBottom = evaluator.evaluate(f, from.leftBottom, newColors.leftBottom) as Int,
+                    rightTop = evaluator.evaluate(f, from.rightTop, newColors.rightTop) as Int,
+                    rightBottom = evaluator.evaluate(f, from.rightBottom, newColors.rightBottom) as Int,
+                )
+                drawable.setEdgeColors(interpolated)
+                ambientEdgeColors = interpolated
+                ambientTopColor = interpolated.top
+                ambientBottomColor = interpolated.bottom
+            }
+            start()
+        }
+        ambientReady = true
+    }
+
     private fun startAmbient() {
-        if (ambientHandler != null) return
+        if (ambientHandler != null || !shouldRunAmbient()) return
         ambientHandler = handler
         handler.post(ambientRunnable)
     }
@@ -3396,8 +3592,9 @@ class PhonePlayerActivity : Activity() {
                 subtitleForeground,
                 subtitleBackground,
                 android.graphics.Color.TRANSPARENT,
-                // The outline is drawn per word by SubtitleOutline instead.
-                CaptionStyleCompat.EDGE_TYPE_NONE,
+                // Two passes (outline, then fill); SubtitleOutline's word spans
+                // draw their own halo in the first one.
+                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                 subtitleEdgeColor,
                 subtitleTypeface,
             ))
@@ -3885,10 +4082,21 @@ class PhonePlayerActivity : Activity() {
      * [updateOrientationLayout] already knows how to apply/clear the glow and
      * start/stop sampling, so re-running it is the whole live-apply step. */
     private fun toggleAmbient() {
-        ambientEnabled = !ambientEnabled
-        updateOrientationLayout()
-        bumpControls()
-        PhonePlayerBridge.channel?.invokeMethod("setAmbientPlayer", mapOf("value" to ambientEnabled))
+        val items = arrayOf("Off", "Portrait", "Landscape", "Portrait and landscape")
+        val current = (if (ambientEnabled) 1 else 0) + (if (ambientLandscape) 2 else 0)
+        android.app.AlertDialog.Builder(this, R.style.PhonePlayerDialog)
+            .setTitle("Ambient glow")
+            .setSingleChoiceItems(items, current) { d, which ->
+                ambientEnabled = which and 1 != 0
+                ambientLandscape = which and 2 != 0
+                updateOrientationLayout()
+                bumpControls()
+                val ch = PhonePlayerBridge.channel
+                ch?.invokeMethod("setAmbientPlayer", mapOf("value" to ambientEnabled))
+                ch?.invokeMethod("setAmbientLandscape", mapOf("value" to ambientLandscape))
+                d.dismiss()
+            }
+            .showForPlayer()
     }
 
     private fun cycleDisplayMode() {
@@ -3896,6 +4104,7 @@ class PhonePlayerActivity : Activity() {
             AspectRatioFrameLayout.RESIZE_MODE_FILL, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
         resizeIndex = (resizeIndex + 1) % modes.size
         playerView.resizeMode = modes[resizeIndex]
+        updateAmbientState()
         bumpControls()
     }
 
@@ -3917,6 +4126,7 @@ class PhonePlayerActivity : Activity() {
                 dialog.dismiss()
                 resizeIndex = which
                 playerView.resizeMode = modes[which]
+                updateAmbientState()
                 bumpControls()
             }
             .setOnDismissListener { bumpControls() }
@@ -4049,7 +4259,7 @@ class PhonePlayerActivity : Activity() {
             add(R.string.phone_player_menu_decoder, R.drawable.phone_player_display) { showDecoderMenu() }
         }
         add(R.string.phone_player_menu_switch_player, R.drawable.phone_player_sources) { requestManualSwitch() }
-        val ambientLabel = if (ambientEnabled) R.string.phone_player_menu_ambient_on
+        val ambientLabel = if (ambientEnabled || ambientLandscape) R.string.phone_player_menu_ambient_on
             else R.string.phone_player_menu_ambient_off
         add(ambientLabel, R.drawable.phone_player_display) { toggleAmbient() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -5354,6 +5564,17 @@ class PhonePlayerActivity : Activity() {
         controls.alpha = 1f
         controls.scaleX = 1f
         controls.scaleY = 1f
+        // The hide animation slides the bars out; bringing the controls back
+        // mid-hide must also bring the bars back, or they stay shifted past the
+        // card edge (back arrow and the time row clipped).
+        for (id in listOf(R.id.top_bar, R.id.bottom_bar)) {
+            controls.findViewById<View>(id)?.let { it.animate().cancel(); it.translationY = 0f }
+        }
+        controls.findViewById<View>(R.id.transport_row)?.let {
+            it.animate().cancel()
+            it.scaleX = 1f
+            it.scaleY = 1f
+        }
     }
 
     /**
@@ -5590,6 +5811,8 @@ class PhonePlayerActivity : Activity() {
             glassResumed = false
             glassBackdrop.stop()
         }
+        isActivityResumed = false
+        updateAmbientState()
         resetRotationPull(animate = false)
         if (subtitleStyleDialog?.isShowing == true) PhonePlayerBridge.setSubtitleOverlayResumed(false)
         restoreSpeedAfterHold()
@@ -5628,6 +5851,8 @@ class PhonePlayerActivity : Activity() {
         if (subtitleStyleDialog?.isShowing == true) PhonePlayerBridge.setSubtitleOverlayResumed(true)
         orientationObserver?.enable()
         updateKeepScreenOn()
+        isActivityResumed = true
+        updateAmbientState()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
@@ -5652,6 +5877,7 @@ class PhonePlayerActivity : Activity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (glassStyle) glassBackdrop.refresh()
+        inPipMode = isInPictureInPictureMode
         scheduleSoftwareSurfaceRefresh()
         // The app behind a PiP window is live and visible; it must not stay frozen.
         PhonePlayerBridge.channel?.invokeMethod(
@@ -5670,6 +5896,7 @@ class PhonePlayerActivity : Activity() {
             bumpControls()
             updateNextUpPlacement(animate = false)
         }
+        updateAmbientState()
     }
 
     override fun onStop() {
@@ -5706,7 +5933,11 @@ class PhonePlayerActivity : Activity() {
         orientationObserver?.disable()
         orientationObserver = null
         watchPanel?.close()
+        isActivityResumed = false
         stopAmbient()
+        ambientSampleBitmap?.recycle()
+        ambientSampleBitmap = null
+        landscapeAmbientDrawable = null
         PhonePlayerBridge.clearWatchData(sessionId)
         val finalPosition = player?.currentPosition ?: 0L
         val finalDuration = (player?.duration ?: 0L).coerceAtLeast(0L)

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/settings_widgets.dart';
 
 import '../../core/app_mode.dart';
@@ -32,6 +33,7 @@ import 'mihon_sources_screen.dart';
 import 'nuvio_sources_screen.dart';
 import 'zangetsu_sources_screen.dart';
 import '../../l10n/l10n.dart';
+import 'package:watch_app/features/settings/settings_route.dart';
 
 const Widget _kChevron = Icon(
   Icons.chevron_right_rounded,
@@ -60,7 +62,10 @@ class ProvidersHubScreen extends StatefulWidget {
 
 class _ProvidersHubScreenState extends State<ProvidersHubScreen> {
   Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    await Navigator.push(
+      context,
+      SettingsContainerExpandRoute(builder: (_) => screen),
+    );
     if (mounted) setState(() {});
   }
 
@@ -176,7 +181,10 @@ class _HubPhoneView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: settingsAppBar(context.l10n.providers),
+      appBar: floatingGlassPageAppBar(
+        settingsAppBar(context.l10n.providers),
+        keepBottom: false,
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
@@ -581,7 +589,10 @@ class _HubTvView extends StatefulWidget {
 
 class _HubTvViewState extends State<_HubTvView> {
   Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    await Navigator.push(
+      context,
+      SettingsContainerExpandRoute(builder: (_) => screen),
+    );
     if (mounted) setState(() {});
   }
 

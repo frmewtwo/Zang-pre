@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../../core/theme/theme_controller.dart';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -22,9 +21,12 @@ import '../../core/profiles/viewer_profile_avatar.dart';
 import '../../core/profiles/profile_shell_scope.dart';
 import '../../core/profiles/profile_lock_store.dart';
 import '../../core/reading/read_history.dart';
+import '../../core/notify/home_in_app_messaging.dart';
 import '../../core/mode/content_mode.dart';
 import '../../core/mode/content_mode_cubit.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
+import '../../core/ui/animation_prefs.dart';
 import '../../core/ui/liquid_nav_glass.dart';
 import '../../core/ui/performance_prefs.dart';
 import '../../core/zmode/zmode_prefs.dart';
@@ -160,13 +162,17 @@ class _RootShellState extends State<RootShell>
   /// Double-back-to-exit: timestamp of the last root Back press. A second Back
   /// within 2s exits the app; the first just shows the "press back again" toast.
   DateTime? _lastBackPress;
+  final ValueNotifier<int> _searchFocusSignal = ValueNotifier<int>(0);
   final GlobalKey _profileDockKey = GlobalKey();
   late final _homePage = HomeScreen(activeDockTab: _selectedTab);
   late final _deferredHomePage = HomeScreen(
     activeDockTab: _selectedTab,
     deferStartupPrompts: true,
   );
-  SearchScreen _searchPage = const SearchScreen(showBack: false);
+  late SearchScreen _searchPage = SearchScreen(
+    showBack: false,
+    focusSignal: _searchFocusSignal,
+  );
 
   /// Tab-switch entrance: the visible page swaps immediately and the INCOMING
   /// tab fades + slides up into place (200ms, ease-out). We never fade the old
@@ -287,10 +293,14 @@ class _RootShellState extends State<RootShell>
     }
     _switchCtrl.dispose();
     _selectedTab.dispose();
+    _searchFocusSignal.dispose();
     super.dispose();
   }
 
   void _onTabSelected(DockTab tab, [BuildContext? originContext]) {
+    if (tab == DockTab.search) {
+      _searchFocusSignal.value++;
+    }
     if (tab == _tab) return; // Re-tapping the current tab: no transition.
     DockScrollCollapse.reset();
     _selectedTab.value = tab;
@@ -359,7 +369,11 @@ class _RootShellState extends State<RootShell>
     if (_visitedTabs.contains(DockTab.search)) {
       final sourceId = dockSearchFixedSourceId();
       if (sourceId != _searchPage.fixedSourceId) {
-        _searchPage = SearchScreen(showBack: false, fixedSourceId: sourceId);
+        _searchPage = SearchScreen(
+          showBack: false,
+          focusSignal: _searchFocusSignal,
+          fixedSourceId: sourceId,
+        );
       }
     }
     return [
@@ -374,8 +388,10 @@ class _RootShellState extends State<RootShell>
           child: !_visitedTabs.contains(t)
               ? const SizedBox.shrink()
               : switch (t) {
-                  DockTab.home =>
-                    deferInactiveTabs ? _deferredHomePage : _homePage,
+                  DockTab.home => HomeInAppMessaging(
+                    selected: _tab == DockTab.home,
+                    child: deferInactiveTabs ? _deferredHomePage : _homePage,
+                  ),
                   DockTab.search => _searchPage,
                   DockTab.myList => const MyListScreen(),
                   DockTab.profile => const SettingsScreen(showBackButton: false),
@@ -558,11 +574,13 @@ class _RootShellState extends State<RootShell>
                           valueListenable: dockCollapsedByScroll,
                           builder: (context, collapsed, child) {
                             final tabs = _visibleTabs();
+                            final effectiveCollapsed =
+                                collapsed && !_keepDockExpanded;
                             if (_effectiveNavStyle == NavBarStyle.liquid) {
                               return _LiquidNavDock(
                                 tabs: tabs,
                                 active: _tab,
-                                collapsed: collapsed && !_keepDockExpanded,
+                                collapsed: effectiveCollapsed,
                                 glassTint: _navPrefs.glassTint,
                                 glassVisibility: _navPrefs.glassVisibility,
                                 glassQuality: _navPrefs.glassQuality,
@@ -579,11 +597,10 @@ class _RootShellState extends State<RootShell>
                               );
                             }
                             return _FloatingDock(
-                              collapsed: collapsed && !_keepDockExpanded,
+                              collapsed: effectiveCollapsed,
                               tabs: tabs,
                               active: _tab,
                               onSelected: _onTabSelected,
-                              profileTabKey: _profileDockKey,
                               centre: modesEnabled
                                   ? BlocBuilder<ContentModeCubit, ContentMode>(
                                       bloc: sl<ContentModeCubit>(),
@@ -593,9 +610,9 @@ class _RootShellState extends State<RootShell>
                                           mode,
                                           ZModePrefs.streamKind,
                                         ),
-                                        onTap: () => setState(
-                                          () => _modeBarOpen = !_modeBarOpen,
-                                        ),
+                                        onTap: () => setState(() {
+                                          _modeBarOpen = !_modeBarOpen;
+                                        }),
                                       ),
                                     )
                                   : null,
@@ -637,7 +654,7 @@ class _LiquidNavDock extends StatelessWidget {
   final double glassVisibility;
   final GlassQuality glassQuality;
   final bool glassBlurEnabled;
-  final void Function(DockTab, [BuildContext? originContext]) onSelected;
+  final ValueChanged<DockTab> onSelected;
   final bool modesEnabled;
   final void Function(ContentMode, StreamKind) onModeSelected;
 
@@ -680,13 +697,11 @@ class _LiquidNavDock extends StatelessWidget {
     BuildContext context,
     DockTab tab, {
     required bool selected,
-  }) => Builder(
-    builder: (itemContext) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onSelected(tab, itemContext),
-      onLongPress: () => unawaited(openProfileSwitcher(context)),
-      child: _icon(tab, selected: selected),
-    ),
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => onSelected(tab),
+    onLongPress: () => unawaited(openProfileSwitcher(context)),
+    child: _icon(tab, selected: selected),
   );
 
   @override
@@ -846,9 +861,14 @@ class _LiquidGlassTabBar extends StatelessWidget {
       final expandedWidth = modesEnabled
           ? constraints.maxWidth
           : math.max(compactWidth, constraints.maxWidth - 64);
+      final reduceMotion =
+          !AnimationPrefs.listAnimations ||
+          MediaQuery.disableAnimationsOf(context);
       return TweenAnimationBuilder<double>(
         tween: Tween(end: collapsed ? 1 : 0),
-        duration: const Duration(milliseconds: 180),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         builder: (context, progress, _) {
           return Align(
@@ -904,7 +924,6 @@ class _FloatingDock extends StatelessWidget {
     required this.tabs,
     required this.active,
     required this.onSelected,
-    this.profileTabKey,
     this.collapsed = false,
     this.centre,
   });
@@ -919,7 +938,6 @@ class _FloatingDock extends StatelessWidget {
   final List<DockTab> tabs;
   final DockTab active;
   final ValueChanged<DockTab> onSelected;
-  final Key? profileTabKey;
 
   /// The Z Mode centre button. Not a [DockTab] — it isn't reorderable,
   /// hideable, or counted toward the tab limit. Null when Z Mode is off.
@@ -928,7 +946,6 @@ class _FloatingDock extends StatelessWidget {
   Widget _item(BuildContext context, DockTab t, double labels) =>
       t == DockTab.profile
       ? _ProfileDockItem(
-          key: profileTabKey,
           selected: active == t,
           onTap: () => onSelected(t),
           labelOpacity: labels,
@@ -1298,7 +1315,6 @@ Future<void> _switchProfile(
 /// the gear used to.
 class _ProfileDockItem extends StatelessWidget {
   const _ProfileDockItem({
-    super.key,
     required this.selected,
     required this.onTap,
     this.labelOpacity = 1,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -7,6 +8,7 @@ import '../di/injector.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_controller.dart';
 import 'liquid_nav_glass.dart';
+import 'glass_prefs.dart';
 import 'nav_prefs.dart';
 import 'performance_prefs.dart';
 import 'settings_widgets.dart';
@@ -76,6 +78,7 @@ Listenable _glassListenable() {
     ?navPrefs,
     ThemeController.revision,
     PerformancePrefs.revision,
+    GlassPrefs.revision,
   ]);
 }
 
@@ -147,7 +150,7 @@ class FloatingGlassTopScrim extends StatelessWidget {
   }
 }
 
-/// Subtle, interruptible vertical settle as content scrolls under the header.
+/// Keeps the header still while content scrolls under it (no vertical drift).
 class FloatingGlassMotion extends StatelessWidget {
   const FloatingGlassMotion({
     super.key,
@@ -159,10 +162,7 @@ class FloatingGlassMotion extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: Offset(0, -1.5 * scrollProgress.clamp(0.0, 1.0)),
-    child: child,
-  );
+  Widget build(BuildContext context) => child;
 }
 
 /// Performance mode stand-in for a glass surface: flat, opaque, no blur, no
@@ -176,14 +176,22 @@ Widget _flatSurface(
   EdgeInsetsGeometry padding = EdgeInsets.zero,
 }) {
   final scheme = Theme.of(context).colorScheme;
+  // Glass off (and not in Performance mode): the old see-through look, a 50%
+  // tint with a hairline and no blur. Performance mode stays opaque.
+  final seeThrough = !GlassPrefs.glass && !PerformancePrefs.enabled;
+  final isLight = Theme.of(context).brightness == Brightness.light;
   return Container(
     width: width,
     height: height,
     padding: padding,
     decoration: BoxDecoration(
-      color: scheme.surfaceContainerHigh,
+      color: seeThrough
+          ? (isLight ? Colors.white : Colors.black).withValues(alpha: 0.5)
+          : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
+      border: Border.all(
+        color: scheme.onSurface.withValues(alpha: seeThrough ? 0.16 : 0.08),
+      ),
     ),
     child: Material(type: MaterialType.transparency, child: child),
   );
@@ -225,7 +233,7 @@ class FloatingGlassCircleButton extends StatelessWidget {
       final fg = iconColor ?? style.foreground;
       final effectiveFg = onPressed == null ? fg.withValues(alpha: 0.42) : fg;
       final content = child ?? Icon(icon, size: iconSize, color: effectiveFg);
-      if (PerformancePrefs.enabled) {
+      if (PerformancePrefs.enabled || !GlassPrefs.glass) {
         Widget flat = _flatSurface(
           context,
           width: size,
@@ -360,7 +368,7 @@ class FloatingGlassActionGroup extends StatelessWidget {
           context,
           scrollProgress: scrollProgress,
         );
-        if (PerformancePrefs.enabled) {
+        if (PerformancePrefs.enabled || !GlassPrefs.glass) {
           return _GlassClusterScope(
             scrollProgress: scrollProgress,
             child: _flatSurface(
@@ -423,7 +431,7 @@ class FloatingGlassPill extends StatelessWidget {
         scrollProgress: scrollProgress,
       );
       final radius = borderRadius ?? ((height ?? 44) / 2);
-      if (PerformancePrefs.enabled) {
+      if (PerformancePrefs.enabled || !GlassPrefs.glass) {
         return _flatSurface(
           context,
           width: width,
@@ -633,4 +641,64 @@ class _FloatingGlassPageAppBar extends StatelessWidget
       ),
     );
   }
+}
+
+/// Tracks scroll direction so a floating top bar can slide away on the way
+/// down and come back on the way up. Feed it from a [NotificationListener].
+class FloatingGlassScrollHide {
+  final ValueNotifier<bool> hidden = ValueNotifier<bool>(false);
+
+  /// Past this much scroll the bar may hide; near the top it always shows.
+  static const _topZone = 56.0;
+
+  void onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return;
+    final mode = GlassPrefs.barMode;
+    if (mode == BarMode.pinned) {
+      hidden.value = false;
+      return;
+    }
+    if (mode == BarMode.sticky) {
+      // Gone as soon as you leave the top, back only when you return to it.
+      hidden.value = n.metrics.pixels > _topZone;
+      return;
+    }
+    final pixels = n.metrics.pixels;
+    if (pixels <= _topZone) {
+      hidden.value = false;
+    } else if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (d > 3) {
+        hidden.value = true;
+      } else if (d < -3) {
+        hidden.value = false;
+      }
+    }
+  }
+
+  void dispose() => hidden.dispose();
+}
+
+/// Slides [child] up out of view while [hide] is true.
+class FloatingGlassHideOnScroll extends StatelessWidget {
+  const FloatingGlassHideOnScroll({
+    super.key,
+    required this.hide,
+    required this.child,
+  });
+
+  final ValueListenable<bool> hide;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: hide,
+    builder: (context, hidden, child) => AnimatedSlide(
+      offset: hidden ? const Offset(0, -1.4) : Offset.zero,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      child: IgnorePointer(ignoring: hidden, child: child),
+    ),
+    child: child,
+  );
 }

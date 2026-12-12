@@ -291,42 +291,43 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.of(context).size.height * 0.6,
                     ),
-                    child: ListView(
-                      shrinkWrap: true,
+                    child: SingleChildScrollView(
                       clipBehavior: Clip.none,
                       padding: const EdgeInsets.only(bottom: 12),
-                      children: [
-                        for (final (value, label) in options)
-                          TvListFocusable(
-                            autofocus: value == current,
-                            semanticLabel: label,
-                            onTap: () => Navigator.pop(ctx, value),
-                            child: ExcludeSemantics(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 24,
-                                  vertical: 14,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        label,
-                                        style: AppText.headline,
+                      child: Column(
+                        children: [
+                          for (final (value, label) in options)
+                            TvListFocusable(
+                              autofocus: value == current,
+                              semanticLabel: label,
+                              onTap: () => Navigator.pop(ctx, value),
+                              child: ExcludeSemantics(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          label,
+                                          style: AppText.headline,
+                                        ),
                                       ),
-                                    ),
-                                    if (value == current)
-                                      Icon(
-                                        Icons.check,
-                                        color: AppColors.accent,
-                                        size: 20,
-                                      ),
-                                  ],
+                                      if (value == current)
+                                        Icon(
+                                          Icons.check,
+                                          color: AppColors.accent,
+                                          size: 20,
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -412,6 +413,23 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     );
     if (picked == null) return;
     await _prefs.setDoubleTapSeconds(picked);
+    if (mounted) setState(() {});
+  }
+
+  static const List<(String, String)> _aspectOptions = [
+    ('fit', 'Fit'),
+    ('zoom', 'Zoom'),
+    ('stretch', 'Stretch'),
+  ];
+
+  Future<void> _pickAspect() async {
+    final picked = await _pick<String>(
+      title: 'Default aspect ratio',
+      options: _aspectOptions,
+      current: _prefs.defaultAspect,
+    );
+    if (picked == null) return;
+    await _prefs.setDefaultAspect(picked);
     if (mounted) setState(() {});
   }
 
@@ -551,6 +569,25 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
       ),
     ),
   );
+
+  Future<void> _pickNextEpisodeCountdown() async {
+    final l10n = context.l10n;
+    final picked = await _pick<int>(
+      title: l10n.nextEpisodeCountdown,
+      options: [
+        for (
+          var seconds = PlaybackPrefs.nextEpisodeCountdownMin;
+          seconds <= PlaybackPrefs.nextEpisodeCountdownMax;
+          seconds++
+        )
+          (seconds, l10n.secondsShort(seconds)),
+      ],
+      current: _prefs.nextEpisodeCountdownSeconds,
+    );
+    if (picked == null) return;
+    await _prefs.setNextEpisodeCountdownSeconds(picked);
+    if (mounted) setState(() {});
+  }
 
   Widget _nextEpisodeCountdownRow() {
     double val = _prefs.nextEpisodeCountdownSeconds.toDouble();
@@ -860,6 +897,8 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
             'playerControls',
             'portraitVideoEdgeToEdge',
             'ambientPlayer',
+            'ambientLandscape',
+            'defaultAspect',
             'orientationLock',
           ],
           id: 'display',
@@ -1224,7 +1263,16 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           if (_prefs.showNextEpisodePopup)
             SettingsAnchoredRow(
               id: 'nextEpisodeCountdown',
-              child: _nextEpisodeCountdownRow(),
+              child: sl<AppMode>().isTv
+                  ? SettingsTile(
+                      icon: Icons.timer_outlined,
+                      title: context.l10n.nextEpisodeCountdown,
+                      subtitle: context.l10n.secondsShort(
+                        _prefs.nextEpisodeCountdownSeconds,
+                      ),
+                      onTap: _pickNextEpisodeCountdown,
+                    )
+                  : _nextEpisodeCountdownRow(),
             ),
           SettingsAnchoredRow(
             id: 'autoSkipFillerEpisodes',
@@ -1399,6 +1447,20 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
               },
             ),
           ),
+          if (!sl<AppMode>().isTv)
+            SettingsAnchoredRow(
+              id: 'defaultAspect',
+              child: SettingsTile(
+                icon: Icons.aspect_ratio_rounded,
+                title: 'Default aspect ratio',
+                subtitle: _labelFor(
+                  _aspectOptions,
+                  _prefs.defaultAspect,
+                  'Fit',
+                ),
+                onTap: _pickAspect,
+              ),
+            ),
           // Orientation also controls the phone player's opening layout.
           if (!sl<AppMode>().isTv)
             SettingsAnchoredRow(
@@ -1443,6 +1505,22 @@ _toggleRow(
                   if (mounted) setState(() {});
                 },
               ),
+              ),
+            ),
+          if (!sl<AppMode>().isTv)
+            SettingsAnchoredRow(
+              id: 'ambientLandscape',
+              child: _lockedByPerformance(
+                _toggleRow(
+                  icon: Icons.gradient_outlined,
+                  title: 'Ambient in landscape',
+                  subtitle: 'Soft glow around the video in fullscreen',
+                  value: _prefs.ambientLandscape,
+                  onChanged: (v) async {
+                    await _prefs.setAmbientLandscape(v);
+                    if (mounted) setState(() {});
+                  },
+                ),
               ),
             ),
           if (!sl<AppMode>().isTv)

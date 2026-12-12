@@ -1074,6 +1074,24 @@ class PlaybackPrefs {
       (_box.get('ambientPlayer', defaultValue: true) as bool);
   Future<void> setAmbientPlayer(bool value) => _box.put('ambientPlayer', value);
 
+  /// Aspect ratio a video opens with: 'fit', 'zoom' or 'stretch'. The player's
+  /// own button still cycles it for the current video.
+  String get defaultAspect {
+    final v = _box.get('defaultAspect', defaultValue: 'fit') as String;
+    return const {'fit', 'zoom', 'stretch'}.contains(v) ? v : 'fit';
+  }
+
+  Future<void> setDefaultAspect(String value) =>
+      _box.put('defaultAspect', value);
+
+  /// The same glow in landscape fullscreen, switched on its own. Off by
+  /// default: it samples the video far more often than the portrait glow.
+  bool get ambientLandscape =>
+      !PerformancePrefs.enabled &&
+      (_box.get('ambientLandscape', defaultValue: false) as bool);
+  Future<void> setAmbientLandscape(bool value) =>
+      _box.put('ambientLandscape', value);
+
   /// Show the link list before every episode plays, instead of auto-picking.
   bool get chooseLinkFirst =>
       _box.get('chooseLinkFirst', defaultValue: false) as bool;

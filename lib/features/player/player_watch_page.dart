@@ -354,33 +354,18 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
   /// Decodes one grab tiny and keeps its mood color. Decoding small keeps
   /// this cheap; a corrupt read never swaps the glow out.
   Future<void> _applyAmbientBytes(Uint8List bytes) async {
-    try {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 64);
-      final frame = await codec.getNextFrame();
-      final img = frame.image;
-      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final w = img.width;
-      final h = img.height;
-      img.dispose();
-      if (data == null || !mounted) return;
-      final c = ambientGlowColor(data, w, h);
-      if (!mounted) return;
-      // A near-black grab on top of an existing glow adds nothing — a
-      // paused black frame must not paint the wash away.
-      final lum = _luminance(c.top) + _luminance(c.bottom);
-      if (lum < 28 && _glowRev > 0) return;
-      setState(() {
-        _glowTop = c.top;
-        _glowBottom = c.bottom;
-        _glowRev++;
-      });
-    } catch (_) {
-      // Undecodable grab — keep the previous glow.
-    }
+    final c = await decodeAmbientGlowColor(bytes);
+    if (c == null || !mounted) return;
+    // A near-black grab on top of an existing glow adds nothing — a
+    // paused black frame must not paint the wash away.
+    final lum = ambientLuminance(c.top) + ambientLuminance(c.bottom);
+    if (lum < 28 && _glowRev > 0) return;
+    setState(() {
+      _glowTop = c.top;
+      _glowBottom = c.bottom;
+      _glowRev++;
+    });
   }
-
-  static int _luminance(Color c) =>
-      ((c.r * 255).round() + (c.g * 255).round() + (c.b * 255).round()) ~/ 3;
 
   /// Seeds the wash from the cover art so the page glows before (or without)
   /// any live frame. Runs once per cover; live frames always win afterwards.
@@ -510,6 +495,17 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
       _sampledCover = null;
       unawaited(_sampleCoverArt());
     }
+  }
+
+  /// Glass style: the card shows back/forward 10 s like the landscape dock,
+  /// instead of the episode arrows.
+  bool get _glassSeek =>
+      sl.isRegistered<PlaybackPrefs>() &&
+      sl<PlaybackPrefs>().playerUiStyle == PlaybackPrefs.playerUiGlassDock;
+
+  void _seekTen(int seconds) {
+    widget.onSeekBy?.call(Duration(seconds: seconds));
+    _armHide();
   }
 
   void _armHide() {
@@ -1075,11 +1071,17 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 maintainAnimation: true,
                                 maintainSize: true,
                                 child: WatchPlayerButton(
-                                  icon: Icons.skip_previous_rounded,
-                                  label: context.l10n.previousEpisode,
+                                  icon: _glassSeek
+                                      ? Icons.replay_10_rounded
+                                      : Icons.skip_previous_rounded,
+                                  label: _glassSeek
+                                      ? context.l10n.rewind10Seconds
+                                      : context.l10n.previousEpisode,
                                   size: 44,
                                   iconSize: 24,
-                                  onTap: widget.hasPrevious
+                                  onTap: _glassSeek
+                                      ? () => _seekTen(-10)
+                                      : widget.hasPrevious
                                       ? widget.onPrevious
                                       : null,
                                 ),
@@ -1112,11 +1114,17 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 maintainAnimation: true,
                                 maintainSize: true,
                                 child: WatchPlayerButton(
-                                  icon: Icons.skip_next_rounded,
-                                  label: context.l10n.nextEpisode,
+                                  icon: _glassSeek
+                                      ? Icons.forward_10_rounded
+                                      : Icons.skip_next_rounded,
+                                  label: _glassSeek
+                                      ? context.l10n.forward10Seconds
+                                      : context.l10n.nextEpisode,
                                   size: 44,
                                   iconSize: 24,
-                                  onTap: widget.nextTitle != null
+                                  onTap: _glassSeek
+                                      ? () => _seekTen(10)
+                                      : widget.nextTitle != null
                                       ? widget.onNext
                                       : null,
                                 ),
@@ -1223,9 +1231,8 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                 stream: widget.bufferStream,
                                 initialData: Duration.zero,
                                 builder: (context, bufSnap) {
-                                  final bufMs =
-                                      (bufSnap.data ?? Duration.zero)
-                                          .inMilliseconds;
+                                  final bufMs = (bufSnap.data ?? Duration.zero)
+                                      .inMilliseconds;
                                   final bufferedFrac = total.inMilliseconds > 0
                                       ? (bufMs / total.inMilliseconds).clamp(
                                           0.0,
@@ -1263,10 +1270,9 @@ class _PlayerWatchPageState extends State<PlayerWatchPage>
                                     thumbShape: const RoundSliderThumbShape(
                                       enabledThumbRadius: 5,
                                     ),
-                                    overlayShape:
-                                        const RoundSliderOverlayShape(
-                                          overlayRadius: 10,
-                                        ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 10,
+                                    ),
                                     trackHeight: 3,
                                     trackShape:
                                         const RectangularSliderTrackShape(),

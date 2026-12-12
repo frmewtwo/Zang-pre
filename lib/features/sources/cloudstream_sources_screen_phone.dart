@@ -31,16 +31,19 @@ class _CsPhoneViewState extends State<_CsPhoneView> {
         appBar: floatingGlassPageAppBar(
           AppBar(
             title: Text(context.l10n.cloudStream, style: AppText.barTitle),
+            actions: [
+              FloatingGlassClusterAction(
+                icon: Icons.add_rounded,
+                tooltip: context.l10n.addCloudStreamRepo,
+                onPressed: () => _showAddCsRepoDialog(context),
+              ),
+            ],
             bottom: sourcesTabBar([
               context.l10n.installed,
               context.l10n.repositories,
               'Updates',
             ]),
           ),
-        ),
-        floatingActionButton: sourcesFab(
-          onPressed: () => _showAddCsRepoDialog(context),
-          label: context.l10n.addCloudStreamRepo,
         ),
         // NOT const: a const TabBarView is canonicalized, so the outer
         // ListenableBuilder's rebuild would hand Flutter the identical subtree
@@ -458,7 +461,7 @@ class _CsScreenSourceRowState extends State<_CsScreenSourceRow> {
               icon: const Icon(Icons.tune_rounded, size: 20),
               color: AppColors.textSecondary,
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
+                SettingsContainerExpandRoute(
                   builder: (_) => SourceSettingsScreen(
                     sourceId: source.sourceId,
                     repoUrl: '',
