@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../app_mode.dart';
 import '../cache/app_image_cache.dart';
 import '../di/injector.dart';
@@ -174,7 +175,7 @@ class _ContentRowState extends State<ContentRow> {
             final status = await provider.obtainCacheStatus(
               configuration: createLocalImageConfiguration(context),
             );
-            if (!current() || status?.tracked == true) return;
+            if (!mounted || !current() || status?.tracked == true) return;
             await precacheImage(provider, context, onError: (_, _) {});
           } catch (_) {
             // Visible cards retain their normal loading and retry path.
@@ -216,9 +217,9 @@ class _ContentRowState extends State<ContentRow> {
               // it — otherwise horizontal swipe navigation stalls at the first few.
               // Sighted users get the 600px lazy window, so cards are already
               // there when a row is swiped.
-              cacheExtent: MediaQuery.accessibleNavigationOf(context)
-                  ? double.infinity
-                  : 600,
+              scrollCacheExtent: MediaQuery.accessibleNavigationOf(context)
+                  ? const ScrollCacheExtent.pixels(double.infinity)
+                  : const ScrollCacheExtent.pixels(600),
               itemCount: widget.itemCount,
               // Keyed cells: each entry's element (image included) travels to
               // its new slot instead of a fresh card remounting there with a
