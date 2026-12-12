@@ -1,0 +1,43 @@
+name: Scroll performance checks
+
+on:
+  push:
+    branches:
+      - 'perf/scroll-jank-*'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/core/ui/**'
+      - 'lib/features/home/**'
+      - 'lib/features/shell/**'
+      - 'test/core/ui/**'
+      - 'test/features/home/**'
+      - '.github/workflows/scroll-performance-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scroll-performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Targeted analysis
+        run: |
+          flutter analyze lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart
+      - name: Scroll and artwork regression tests
+        run: |
+          flutter test test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/home/home_rows_slivers_test.dart
