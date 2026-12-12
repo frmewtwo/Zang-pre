@@ -162,7 +162,16 @@ class LibraryTabsState extends State<LibraryTabs>
         Expanded(
           child: TabBarView(
             controller: _c,
-            children: [for (final t in widget.tabs) widget.bodyFor(t)],
+            // Each page is a Builder keyed by tab id: bodyFor() runs only when
+            // PageView actually mounts that page (selected ± swipe cache), not
+            // for every tab on every rebuild. MyList's bodyFor filters and
+            // sorts the whole library, so evaluating it for all tabs per
+            // keystroke was T×O(N log N) of invisible work; results are
+            // identical, just computed when the page is shown.
+            children: [
+              for (final t in widget.tabs)
+                Builder(key: ValueKey(t.id), builder: (_) => widget.bodyFor(t)),
+            ],
           ),
         ),
       ],

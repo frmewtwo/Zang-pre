@@ -167,6 +167,32 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
 
   LibraryCategoryCounts? _categoryCounts;
 
+  // Categories list cache, keyed by the store's revision + profile: all()
+  // re-reads the Hive box, re-maps and re-sorts on every call, and the grid
+  // asked for it on every rebuild (per search keystroke included). The
+  // revision bumps on every category write, so a hit is always current.
+  List<ListCategory>? _catsAllCache;
+  int _catsAllCacheRevision = -1;
+  String? _catsAllCacheProfile;
+
+  List<ListCategory> _allCategories() {
+    final cats = _cats;
+    if (cats == null) return const <ListCategory>[];
+    final revision = cats.revision.value;
+    final profile = cats.profileId;
+    final cached = _catsAllCache;
+    if (cached != null &&
+        _catsAllCacheRevision == revision &&
+        _catsAllCacheProfile == profile) {
+      return cached;
+    }
+    final all = cats.all();
+    _catsAllCache = all;
+    _catsAllCacheRevision = revision;
+    _catsAllCacheProfile = profile;
+    return all;
+  }
+
   void _onCategoriesChanged() {
     if (mounted) setState(() {});
   }
@@ -746,7 +772,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
               final counts =
                   _categoryCounts?.forEntries(entries, mode) ??
                   const <String, int>{};
-              final categories = (_cats?.all() ?? const <ListCategory>[])
+              final categories = _allCategories()
                   .where(_categoryFitsKind(counts))
                   .toList();
               final profileId = _cats?.profileId ?? kDefaultProfileId;
@@ -1334,10 +1360,6 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         .where((e) => mode.matchesProvider(e.item.type))
         .toList();
 
-    final presentStatuses = tabOrder
-        .where((s) => modeEntries.any((e) => e.status == s))
-        .toList();
-
     // Which list is on screen. Gates the category tabs and their filter, and
     // picks the sort defaults below — the tracker lists share this widget.
     final trackerState = context.read<TrackerListCubit>().state;
@@ -1346,16 +1368,62 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         ? (_categoryCounts?.forEntries(live, mode) ?? const <String, int>{})
         : const <String, int>{};
 
+    // One pass over the mode entries for everything the tab row needs: which
+    // statuses are present, their counts, and (tracker lists only) the
+    // custom-list union + counts. This replaced an any() scan per status, a
+    // where().length per tab, and a linear contains() over the growing name
+    // list per entry name — all on every rebuild. Same counts, same order.
+    final statusCounts = <WatchStatus, int>{};
     // The account's own list names first — a list created but not yet filled
     // still deserves a tab. Anything an entry claims to be in is unioned on
     // top, so a stale name-fetch can't hide a tab that clearly has titles.
     final customLists = <String>[...trackerState.customListNames];
-    for (final e in modeEntries) {
-      for (final name in e.customLists) {
-        if (!customLists.contains(name)) customLists.add(name);
+    final customListCounts = <String, int>{};
+    if (!isMyList) {
+      final seenNames = customLists.toSet();
+      for (final e in modeEntries) {
+        statusCounts[e.status] = (statusCounts[e.status] ?? 0) + 1;
+        for (final name in e.customLists.toSet()) {
+          customListCounts[name] = (customListCounts[name] ?? 0) + 1;
+          if (seenNames.add(name)) customLists.add(name);
+        }
+      }
+      // Lowercase keys once; the comparator ran them per comparison.
+      final lower = <String, String>{
+        for (final n in customLists) n: n.toLowerCase(),
+      };
+      customLists.sort((a, b) => lower[a]!.compareTo(lower[b]!));
+    } else {
+      for (final e in modeEntries) {
+        statusCounts[e.status] = (statusCounts[e.status] ?? 0) + 1;
       }
     }
-    customLists.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final presentStatuses = tabOrder
+        .where((s) => statusCounts.containsKey(s))
+        .toList();
+
+    // Category membership, memoized for this build: isIn() is a Hive read +
+    // set build per entry, and the selected category's test runs for both
+    // the shuffle candidates and its page filter. One scan per category per
+    // build, then O(1) lookups. (Scoped to this _grid call on purpose — no
+    // cross-build staleness.)
+    final catMembers = <String, Set<String>>{};
+    Set<String> membersOf(String categoryId) =>
+        catMembers.putIfAbsent(categoryId, () {
+          final cats = _cats;
+          if (cats == null) return const <String>{};
+          return <String>{
+            for (final e in modeEntries)
+              if (cats.isIn(e.item, categoryId)) _entryKey(e),
+          };
+        });
+
+    // Search query, lowered once per build instead of per entry per tab.
+    final queryLower = _query.toLowerCase();
+    bool matchesQuery(MyListEntry e) =>
+        _query.isEmpty ||
+        e.item.title.toLowerCase().contains(queryLower) ||
+        (e.item.englishTitle?.toLowerCase() ?? '').contains(queryLower);
 
     // One entry per tab, in the order the row draws them. Each carries its own
     // test rather than a shared filter field, so the pages can live side by
@@ -1371,7 +1439,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         LibraryTab(
           id: 'status:${st.name}',
           label: shortLabelFor(st, reading: mode.isReading),
-          count: modeEntries.where((e) => e.status == st).length,
+          count: statusCounts[st] ?? 0,
           test: (e) => e.status == st,
         ),
       // User-made categories follow the statuses by default.
@@ -1381,14 +1449,14 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       // is not tied to a kind, so one made under Streaming used to appear
       // under Manga and Novel as an empty tab.
       if (isMyList)
-        for (final c in (_cats?.all() ?? const <ListCategory>[]).where(
+        for (final c in _allCategories().where(
           _categoryFitsKind(categoryCounts),
         ))
           LibraryTab(
             id: 'cat:${c.id}',
             label: c.name,
             count: categoryCounts[c.id] ?? 0,
-            test: (e) => _cats?.isIn(e.item, c.id) ?? false,
+            test: (e) => membersOf(c.id).contains(_entryKey(e)),
             onLongPress: () => _manageCategory(context, c),
           ),
       // AniList's own custom lists. Only ever non-empty on that tab — MAL and
@@ -1398,9 +1466,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
           LibraryTab(
             id: 'list:$name',
             label: name,
-            count: modeEntries
-                .where((e) => e.customLists.contains(name))
-                .length,
+            count: customListCounts[name] ?? 0,
             test: (e) => e.customLists.contains(name),
           ),
     ];
@@ -1432,7 +1498,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         .where(
           (entry) =>
               selectedView.test(entry) &&
-              _matchesQuery(entry) &&
+              matchesQuery(entry) &&
               (isMyList || playableTrackerItem(entry.item) != null),
         )
         .toList();
@@ -1450,7 +1516,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       onAdd: onAdd,
       bodyFor: (view) {
         final filtered = modeEntries
-            .where((e) => view.test(e) && _matchesQuery(e))
+            .where((e) => view.test(e) && matchesQuery(e))
             .toList();
         final shown = sortLibrary(
           filtered,
@@ -1591,16 +1657,11 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
     );
   }
 
-  /// Search narrows every tab, not just the one on screen — the counts in the
-  /// row stay whole so you can still see where the rest of your list is.
-  bool _matchesQuery(MyListEntry e) {
-    if (_query.isEmpty) return true;
-    // English titles count too: plenty of entries are filed under a romaji
-    // name nobody would think to type.
-    final q = _query.toLowerCase();
-    return e.item.title.toLowerCase().contains(q) ||
-        (e.item.englishTitle?.toLowerCase() ?? '').contains(q);
-  }
+  // Search narrows every tab, not just the one on screen — the counts in the
+  // row stay whole so you can still see where the rest of your list is. The
+  // matcher itself lives in _grid (query lowered once per build, English
+  // titles included — plenty of entries are filed under a romaji name nobody
+  // would think to type).
 
   /// The selection, in the same id space the tabs use.
   String get _selectedTabId {
