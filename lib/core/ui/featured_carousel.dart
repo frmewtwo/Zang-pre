@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show ValueListenable, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/media_item.dart';
 import 'backdrop_focus.dart';
@@ -234,10 +235,24 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
     }
   }
 
+  // Check only at the existing timer tick, after layout, rather than listening
+  // to every scroll frame. A standalone carousel has no ancestor viewport.
+  bool get _isInViewport {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return true;
+    final bounds = MatrixUtils.transformRect(
+      box.getTransformTo(viewport),
+      box.paintBounds,
+    );
+    return bounds.overlaps(viewport.paintBounds);
+  }
+
   /// Auto-advance — mode-aware. Cinematic bumps the index (cross-fade); parallax
   /// slides the PageView forward.
   void _advance() {
-    if (!mounted || !_shouldAutoAdvance) return;
+    if (!mounted || !_shouldAutoAdvance || !_isInViewport) return;
     if (widget.style == HeroTransition.cinematic) {
       setState(() => _index++);
       _syncActiveTint();

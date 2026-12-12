@@ -381,6 +381,33 @@ void main() {
   });
 
   for (final adaptive in [false, true]) {
+    testWidgets('concurrent palette requests share extraction ($adaptive)', (
+      tester,
+    ) async {
+      final red = _CountingImage(_redPng);
+      final blue = _CountingImage(_bluePng);
+      final result = await tester.runAsync(() async {
+        final first = extractDominantColorFrom(
+          red,
+          cacheKey: 'concurrent-$adaptive',
+          adaptive: adaptive,
+        );
+        final second = extractDominantColorFrom(
+          blue,
+          cacheKey: 'concurrent-$adaptive',
+          adaptive: adaptive,
+        );
+        expect(identical(first, second), isTrue);
+        return Future.wait([first, second]);
+      });
+      expect(result!.first, isNotNull);
+      expect(result.last, result.first);
+      expect(red.loads, 1);
+      expect(blue.loads, 0);
+    });
+  }
+
+  for (final adaptive in [false, true]) {
     testWidgets(
       'extractDominantColorFrom retries a bad provider (adaptive=$adaptive)',
       (tester) async {
