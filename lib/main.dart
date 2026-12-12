@@ -24,6 +24,7 @@ import 'core/di/injector.dart';
 import 'core/ui/glass_prefs.dart';
 import 'core/ui/performance_prefs.dart';
 import 'core/ui/frame_timing_probe.dart';
+import 'core/ui/frame_bench_scroll_scope.dart';
 import 'core/ui/splash_style.dart';
 import 'core/hive/safe_box.dart';
 import 'core/discord/discord_rpc.dart';
@@ -194,11 +195,15 @@ Future<void> main() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      unawaited(LiquidGlassWidgets.initialize(enablePerformanceMonitor: false));
       await AppLogger.instance.init();
-      if (const bool.fromEnvironment('ZANGETSU_FRAME_BENCH')) {
+      if (frameBenchmarkEnabled) {
         FrameTimingProbe(log: AppLogger.instance.log).start();
+        if (frameBenchmarkVariant == 'minimal') {
+          runApp(const MinimalBenchmarkApp());
+          return;
+        }
       }
+      unawaited(LiquidGlassWidgets.initialize(enablePerformanceMonitor: false));
       // Mirror debugPrint into the log (still prints to the console too).
       final origDebugPrint = debugPrint;
       debugPrint = (String? message, {int? wrapWidth}) {
@@ -1155,7 +1160,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
                 )
               : (child ?? const SizedBox.shrink());
           final isTv = sl.isRegistered<AppMode>() && sl<AppMode>().isTv;
-          return MediaQuery(
+          final app = MediaQuery(
             // Performance mode: anything that honours reduce-motion stops.
             data: MediaQuery.of(context).copyWith(
               disableAnimations:
@@ -1176,6 +1181,9 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
               ),
             ),
           );
+          return frameBenchmarkEnabled
+              ? FrameBenchScrollScope(child: app)
+              : app;
         },
       ),
       brightnessResolver: Theme.maybeBrightnessOf,

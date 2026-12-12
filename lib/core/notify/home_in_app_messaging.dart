@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_in_app_messaging/firebase_in_app_messaging.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -29,6 +30,7 @@ class HomeInAppMessaging extends StatefulWidget {
     // Phones and tablets only: no Android TV, no Apple TV.
     if (!(Platform.isAndroid || Platform.isIOS) || isAppleTv) return;
     if (sl.isRegistered<AppMode>() && sl<AppMode>().isTv) return;
+    if (Firebase.apps.isEmpty) return;
     try {
       final messaging = FirebaseInAppMessaging.instance;
       if (Platform.isAndroid) {

@@ -49,6 +49,7 @@ import 'mode_bar.dart';
 import '../../core/ui/dock_visibility.dart';
 import 'root_shell_tv.dart';
 import 'retained_tab_stack.dart';
+import '../../core/ui/frame_timing_probe.dart';
 
 /// Main pages for [RootShellTv]'s navigation rail.
 ///
@@ -126,7 +127,9 @@ class RootShell extends StatefulWidget {
 
 /// Performance mode forces the plain floating dock (no glass shader).
 NavBarStyle _effectiveNavStyleOf(NavPrefs prefs) =>
-    PerformancePrefs.enabled ? NavBarStyle.dock : prefs.style;
+    PerformancePrefs.enabled || benchmarkFlatDock
+        ? NavBarStyle.dock
+        : prefs.style;
 
 class _RootShellState extends State<RootShell>
     with SingleTickerProviderStateMixin {
@@ -1088,7 +1091,9 @@ class _FloatingDock extends StatelessWidget {
         key: const ValueKey('dockPill'),
         borderRadius: BorderRadius.circular(26),
         opacity: 0.55,
-        blur: true,
+        // Performance mode explicitly promises no live glass blur. Normal
+        // appearance remains unchanged; the benchmark can isolate this cost.
+        blur: !PerformancePrefs.enabled && !benchmarkFlatDock,
         blurSigma: 14,
         padding: EdgeInsets.symmetric(horizontal: 6, vertical: pillPad),
         child: Row(

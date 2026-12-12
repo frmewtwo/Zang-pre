@@ -13,3 +13,14 @@ The Scroll performance checks workflow builds a separate ARM64 AOT profile APK a
 - Aim for fewer over-budget frames and consistent p95/p99 without changing visuals or features. Do not force the display to 120 Hz or modify the player refresh-rate policy; Android/Flutter own vsync.
 
 Normal app builds do not enable the probe; it is activated only via the explicit Dart define.
+
+
+## Rendering isolation matrix
+
+Four independently installable profile artifacts share the same revision and instrumentation:
+- baseline: unchanged renderer and app defaults, package com.spyou.watch_app.perf.
+- skia: manifest opts out of Impeller only in its CI checkout, package com.spyou.watch_app.perf.skia. This is experimental: prior builds had black-screen issues. If it fails to render, stop and report it. Verify the actual renderer via logcat when possible; the manifest is a request, not proof.
+- flat-dock: conventional navigation dock with its live backdrop filter disabled, package com.spyou.watch_app.perf.flat. To isolate the filter, set the baseline and Skia apps to conventional dock and leave performance mode OFF in all three. Keep header glass and all other settings matched. The flat-dock variant retains navigation and animations.
+- minimal: plain Flutter list without normal app bootstrap, package com.spyou.watch_app.perf.minimal. Scroll for 20 seconds repeatedly and use the app-bar Copy button to share the log. Same native host, no glass or artwork.
+
+Do not compare different cold caches, temperatures or settings. Screen labels in frame logs are inferred from the nearest screen/scaffold ancestor of vertical scroll notifications and the raw engine timestamp; boundaries can include one transition frame. Unknown/idle batches are not screen-specific. The summary does not count physical display presentation misses. A black-screen Skia variant or an inconclusive minimal test is a diagnostic result, not permission to change the default renderer.

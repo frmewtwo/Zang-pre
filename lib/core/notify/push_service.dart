@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../announce/announcement.dart';
@@ -36,6 +37,7 @@ class PushService {
 
   Future<void> init() async {
     if (_inited || !(Platform.isAndroid || Platform.isIOS)) return;
+    if (Firebase.apps.isEmpty) return;
     _inited = true;
     final fm = FirebaseMessaging.instance;
     // Android 13+ POST_NOTIFICATIONS; on iOS this is the system prompt.

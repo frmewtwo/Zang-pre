@@ -13,6 +13,23 @@ FrameTiming frame(int build, int raster) => FrameTiming(
 );
 
 void main() {
+  test('delayed timings use the scene at frame time, not arrival time', () {
+    final timeline = FrameSceneTimeline()
+      ..mark(100, 'HomeScreen')
+      ..mark(200, 'idle')
+      ..mark(300, 'SettingsScaffold');
+    expect(timeline.sceneAt(99), 'unmarked');
+    expect(timeline.sceneAt(100), 'HomeScreen');
+    expect(timeline.sceneAt(199), 'HomeScreen');
+    expect(timeline.sceneAt(200), 'idle');
+    expect(timeline.sceneAt(350), 'SettingsScaffold');
+    timeline.mark(300, 'DetailScreen');
+    expect(timeline.sceneAt(350), 'DetailScreen');
+    timeline.mark(250, 'stale');
+    expect(timeline.sceneAt(350), 'DetailScreen');
+  });
+
+
   test('frame budgets count each overrun once, not combined stage latency', () {
     final summary = FrameTimingSummary([
       frame(4000, 4000),

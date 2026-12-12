@@ -10,6 +10,11 @@ on:
       - 'lib/core/ui/**'
       - 'lib/features/home/**'
       - 'lib/features/shell/**'
+      - 'lib/features/settings/**'
+      - 'lib/features/detail/**'
+      - 'lib/core/notify/**'
+      - 'lib/main.dart'
+      - 'android/app/**'
       - 'test/core/ui/**'
       - 'test/features/home/**'
       - '.github/workflows/scroll-performance-checks.yml'
@@ -38,7 +43,7 @@ jobs:
       - name: Targeted analysis
         id: targeted_analysis
         run: |
-          flutter analyze lib/core/ui/frame_timing_probe.dart test/core/ui/frame_timing_probe_test.dart lib/core/ui/artwork_work_queue.dart test/core/ui/artwork_work_queue_test.dart lib/core/ui/featured_hero.dart lib/features/shell/retained_tab_stack.dart test/features/shell/retained_tab_stack_test.dart lib/features/shell/root_shell.dart lib/core/ui/banner_image_preloader.dart test/core/ui/banner_image_preloader_test.dart lib/core/ui/backdrop_focus.dart test/core/ui/backdrop_focus_test.dart lib/features/home/home_screen.dart lib/core/ui/floating_glass_header.dart lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart lib/core/ui/settings_search_target.dart lib/features/settings/settings_scaffold.dart lib/features/detail/detail_screen.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/settings/settings_mobile_visuals_test.dart
+          flutter analyze lib/core/ui/frame_bench_scroll_scope.dart lib/core/notify/home_in_app_messaging.dart lib/core/notify/push_service.dart lib/core/ui/frame_timing_probe.dart test/core/ui/frame_timing_probe_test.dart lib/core/ui/artwork_work_queue.dart test/core/ui/artwork_work_queue_test.dart lib/core/ui/featured_hero.dart lib/features/shell/retained_tab_stack.dart test/features/shell/retained_tab_stack_test.dart lib/features/shell/root_shell.dart lib/core/ui/banner_image_preloader.dart test/core/ui/banner_image_preloader_test.dart lib/core/ui/backdrop_focus.dart test/core/ui/backdrop_focus_test.dart lib/features/home/home_screen.dart lib/core/ui/floating_glass_header.dart lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart lib/core/ui/settings_search_target.dart lib/features/settings/settings_scaffold.dart lib/features/detail/detail_screen.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/settings/settings_mobile_visuals_test.dart
       - name: Scroll and artwork regression tests
         # Keep analysis failures fatal, but collect test failures in the same run.
         if: ${{ !cancelled() && (steps.targeted_analysis.outcome == 'success' || steps.targeted_analysis.outcome == 'failure') }}
@@ -46,9 +51,13 @@ jobs:
           flutter test test/core/ui/frame_timing_probe_test.dart test/core/ui/artwork_work_queue_test.dart test/features/shell/retained_tab_stack_test.dart test/features/shell/dock_search_scope_test.dart test/core/ui/banner_image_preloader_test.dart test/core/ui/backdrop_focus_test.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/home/home_rows_slivers_test.dart test/features/settings/settings_mobile_visuals_test.dart test/features/settings/settings_screen_test.dart test/features/detail/episode_filter_test.dart
 
   benchmark-apk:
-    name: ARM64 performance APK
+    name: ARM64 benchmark (${{ matrix.variant }})
     needs: regression
     if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, skia, flat-dock, minimal]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -64,16 +73,29 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter gen-l10n
+      - name: Opt out of Impeller for Skia comparison only
+        if: matrix.variant == 'skia'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          text = p.read_text()
+          marker = '<!-- No Impeller flag on purpose.'
+          assert text.count(marker) == 1
+          p.write_text(text.replace(marker,
+              '<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        ' + marker))
+          PY
       - name: Build standalone AOT profile APK
         env:
           ZANGETSU_NO_DISCORD: '1'
           ZANGETSU_FRAME_BENCH: '1'
+          ZANGETSU_BENCH_VARIANT: ${{ matrix.variant }}
         run: |
-          flutter build apk --profile --target-platform android-arm64 --dart-define=ZANGETSU_FRAME_BENCH=true
+          flutter build apk --profile --target-platform android-arm64 --dart-define=ZANGETSU_FRAME_BENCH=true --dart-define=ZANGETSU_BENCH_VARIANT="$ZANGETSU_BENCH_VARIANT"
           test -s build/app/outputs/flutter-apk/app-profile.apk
       - name: Upload benchmark APK
         uses: actions/upload-artifact@v4
         with:
-          name: zangetsu-arm64-benchmark
+          name: zangetsu-arm64-benchmark-${{ matrix.variant }}
           path: build/app/outputs/flutter-apk/app-profile.apk
           retention-days: 14
