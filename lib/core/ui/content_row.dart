@@ -111,21 +111,65 @@ class _ContentRowState extends State<ContentRow> {
     super.dispose();
   }
 
-  // Indices already queued, so a rebuild never queues the same poster twice.
-  final Set<int> _prefetched = {};
+  // Warm-up keys already queued ('url|pxWidth'), so a rebuild — or the same
+  // poster appearing twice in a row — never decodes it twice. Keyed by URL,
+  // not index: reordered/refreshed rows re-warm exactly the posters that
+  // actually arrived, and a null URL never burns a slot.
+  final Set<String> _prefetched = {};
+  final Set<int> _prefetchQueue = {};
+  bool _prefetchScheduled = false;
 
-  void _prefetchAhead(int built) {
-    final url = widget.prefetchUrl;
-    if (url == null) return;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+  /// How many posters one row may decode ahead per frame. Every built item
+  /// used to post-frame-precache six more, so a screenful of rows landing in
+  /// the viewport at once burst dozens of decodes into the first frames,
+  /// competing with the visible cards. Two per frame still warms a swipe
+  /// ahead (frames keep coming while the row travels) without the burst.
+  static const int _prefetchPerFrame = 2;
+
+  void _queuePrefetch(int built) {
     // Skip the cards the lazy window already builds; warm the ones after it.
     for (var i = built + 3; i <= built + 8 && i < widget.itemCount; i++) {
-      if (!_prefetched.add(i)) continue;
+      _prefetchQueue.add(i);
+    }
+    _schedulePrefetch();
+  }
+
+  void _schedulePrefetch() {
+    if (_prefetchScheduled) return;
+    _prefetchScheduled = true;
+    // One coalesced callback per row (not one per built item): items built
+    // in the same frame share it, and the queue paces itself across frames.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prefetchScheduled = false;
+      if (!mounted) {
+        _prefetchQueue.clear();
+        return;
+      }
+      _drainPrefetch();
+      if (_prefetchQueue.isNotEmpty) _schedulePrefetch();
+    });
+  }
+
+  void _drainPrefetch() {
+    final url = widget.prefetchUrl;
+    if (url == null) {
+      _prefetchQueue.clear();
+      return;
+    }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    var done = 0;
+    while (_prefetchQueue.isNotEmpty && done < _prefetchPerFrame) {
+      final i = _prefetchQueue.first;
+      _prefetchQueue.remove(i);
+      if (i >= widget.itemCount) continue;
       final u = url(i);
       if (u == null || u.isEmpty) continue;
       final w = widget.itemWidthForIndex?.call(i) ?? widget.itemWidth;
+      final px = (w * dpr).round();
+      if (!_prefetched.add('$u|$px')) continue;
+      done++;
       final provider = ResizeImage.resizeIfNeeded(
-        (w * dpr).round(),
+        px,
         null,
         CachedNetworkImageProvider(
           u,
@@ -134,7 +178,12 @@ class _ContentRowState extends State<ContentRow> {
         ),
       );
       // Best effort: a failed warm-up just means the card loads itself later.
-      precacheImage(provider, context, onError: (_, _) {});
+      // Free the key so a later scroll back can retry it.
+      precacheImage(
+        provider,
+        context,
+        onError: (_, _) => _prefetched.remove('$u|$px'),
+      );
     }
   }
 
@@ -188,9 +237,7 @@ class _ContentRowState extends State<ContentRow> {
               },
               itemBuilder: (context, index) {
                 if (widget.prefetchUrl != null) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => mounted ? _prefetchAhead(index) : null,
-                  );
+                  _queuePrefetch(index);
                 }
                 final keys = widget.itemKeys;
                 final key = keys != null && index < keys.length

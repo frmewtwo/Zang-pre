@@ -1152,33 +1152,36 @@ class _HomeViewState extends State<_HomeView>
   /// already guaranteed non-empty by [SourceRepository.home].
   Widget _sectionRow(HomeSection section, {bool sourceCatalogue = false}) {
     final items = section.items;
+    // Layout inputs are context-wide: read them once per row build instead
+    // of per item (each read also re-watches the poster scope). Same values,
+    // one synchronous build either way.
+    final landscapeLayout = posterLayout(context) == PosterCardLayout.wide;
+    final cardScale = posterCardScale(context);
+    final rowWidth = posterRowWidth(context);
+    final rowHeight = posterRowHeight(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     final aspects = items
-        .map(
-          (item) => stremioPosterAspect(
-            item,
-            landscape: posterLayout(context) == PosterCardLayout.wide,
-          ),
-        )
+        .map((item) => stremioPosterAspect(item, landscape: landscapeLayout))
         .toList();
     final widths = [
       for (final aspect in aspects)
         aspect == null
-            ? posterRowWidth(context)
+            ? rowWidth
             : (aspect > 1
                       ? 184
                       : aspect == 1
                       ? 144
                       : 116) *
-                  posterCardScale(context),
+                  cardScale,
     ];
     final heights = [
       for (var i = 0; i < items.length; i++)
         aspects[i] == null
-            ? posterRowHeight(context)
+            ? rowHeight
             : posterCellHeight(
                 widths[i],
                 artAspectRatio: aspects[i],
-                textScaler: MediaQuery.textScalerOf(context),
+                textScaler: textScaler,
                 titleInside: posterTitleInside(
                   context,
                   wide: aspects[i]! > 1,
@@ -1186,15 +1189,46 @@ class _HomeViewState extends State<_HomeView>
                 ),
               ),
     ];
+    // The URL this row's card will actually render for [i] (custom art →
+    // shape-specific candidate → cover) so prefetch warms the rendered
+    // entry. Aniyomi/Mihon covers render through native providers carrying
+    // CF cookies; warming them via CachedNetworkImage would fetch a
+    // different, likely-blocked entry — skip those instead.
+    String? resolvedPrefetchUrl(int i) {
+      final item = items[i];
+      final urls = posterArtUrls(
+        imageUrl: item.cover,
+        wideImageUrl: item.banner,
+        wideOverride: aspects[i] == null ? null : aspects[i]! > 1,
+        landscapeLayout: landscapeLayout,
+        logoItem: item,
+        surface: CustomPosterSurface.home,
+      );
+      final resolved = urls.customUrl ?? urls.originalUrl;
+      if (urls.customUrl != null) return resolved;
+      final headers = item.coverHeaders;
+      if (resolved == item.cover &&
+          headers != null &&
+          (headers.containsKey('x-ani-src') ||
+              headers.containsKey('x-mihon-src'))) {
+        return null;
+      }
+      return resolved;
+    }
     return _animated(
       ContentRow(
         title: section.title,
-        itemWidth: posterRowWidth(context),
+        itemWidth: rowWidth,
         itemWidthForIndex: (i) => widths[i],
         itemHeight: heights.fold<double>(0, (a, b) => a > b ? a : b),
         itemCount: items.length,
-        prefetchUrl: (i) => items[i].cover,
-        prefetchHeaders: (i) => items[i].coverHeaders,
+        prefetchUrl: resolvedPrefetchUrl,
+        // Headers ride only on the cover itself (matching PosterCard's
+        // networkArtwork); custom/wide URLs are warmed header-free.
+        prefetchHeaders: (i) =>
+            resolvedPrefetchUrl(i) == items[i].cover
+            ? items[i].coverHeaders
+            : null,
         onSeeAll: () => _openSeeAll(section, sourceCatalogue: sourceCatalogue),
         itemBuilder: (c, i) => Align(
           alignment: Alignment.topLeft,

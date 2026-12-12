@@ -270,6 +270,40 @@ bool posterTitleInside(
   };
 }
 
+/// The two artwork URLs a [PosterCard] chooses between: the item's real art
+/// ([originalUrl]) and the custom-poster service URL ([customUrl], when one
+/// applies). Shared with prefetch callers so warming a row ahead decodes the
+/// exact URLs the cards will render — not just the plain cover, which is the
+/// wrong entry whenever custom art, a wide banner or a Stremio shape-specific
+/// candidate applies. [customUrl] is null when the settings preview renders
+/// ([surface] null) since that preview keeps the real artwork, and whenever
+/// the item has no logo identity to resolve a pattern against.
+({String? originalUrl, String? customUrl}) posterArtUrls({
+  required String? imageUrl,
+  required String? wideImageUrl,
+  required bool? wideOverride,
+  required bool landscapeLayout,
+  required MediaItem? logoItem,
+  required CustomPosterSurface? surface,
+}) {
+  final wide = wideOverride ?? landscapeLayout;
+  final stremio = logoItem?.sourceId == 'stremio';
+  final originalUrl = stremio
+      ? stremioPosterImage(logoItem!, landscape: landscapeLayout)
+      : wideOverride == null && wide && wideImageUrl?.isNotEmpty == true
+      ? wideImageUrl
+      : imageUrl;
+  final customUrl =
+      surface == null || logoItem == null
+          ? null
+          : CustomPosterSource.urlForItem(
+              logoItem,
+              surface: surface,
+              shape: wide ? 'landscape' : 'poster',
+            );
+  return (originalUrl: originalUrl, customUrl: customUrl);
+}
+
 class _PosterCardState extends State<PosterCard> {
   bool _pressed = false;
 
@@ -287,6 +321,24 @@ class _PosterCardState extends State<PosterCard> {
   void _refresh() {
     if (!mounted) return;
     setState(() => _customArtFailed = false);
+  }
+
+  @override
+  void didUpdateWidget(PosterCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Element reuse across items (unkeyed rows/grids recycle slots): the
+    // custom-art failure flag and press state belong to the previous item,
+    // so a different item landing in this slot starts clean. Identity is the
+    // cover URL + item id/source — same item rebuilt with a fresh MediaItem
+    // instance keeps its state (and a broken custom URL is not retried).
+    if (oldWidget.imageUrl != widget.imageUrl ||
+        oldWidget.logoItem?.id != widget.logoItem?.id ||
+        oldWidget.logoItem?.sourceId != widget.logoItem?.sourceId ||
+        oldWidget.surface != widget.surface ||
+        oldWidget.wideOverride != widget.wideOverride) {
+      _customArtFailed = false;
+      _pressed = false;
+    }
   }
 
   @override
@@ -330,23 +382,18 @@ class _PosterCardState extends State<PosterCard> {
     );
     final titleBoxHeight = _posterTitleHeight(MediaQuery.textScalerOf(context));
     final stremio = widget.logoItem?.sourceId == 'stremio';
-    final originalArtUrl = stremio
-        ? stremioPosterImage(widget.logoItem!, landscape: landscapeMode)
-        : widget.wideOverride == null &&
-              wide &&
-              widget.wideImageUrl?.isNotEmpty == true
-        ? widget.wideImageUrl
-        : widget.imageUrl;
-    // The settings preview (surface == null) keeps the real artwork. Every
-    // other caller opts into a surface so the per-surface toggles are honest.
-    final customArtUrl =
-        _customArtFailed || widget.surface == null || widget.logoItem == null
-        ? null
-        : CustomPosterSource.urlForItem(
-            widget.logoItem!,
-            surface: widget.surface!,
-            shape: wide ? 'landscape' : 'poster',
-          );
+    // Shared with prefetch callers (see [posterArtUrls]) so the URLs they
+    // warm ahead are the ones rendered here.
+    final artUrls = posterArtUrls(
+      imageUrl: widget.imageUrl,
+      wideImageUrl: widget.wideImageUrl,
+      wideOverride: widget.wideOverride,
+      landscapeLayout: landscapeMode,
+      logoItem: widget.logoItem,
+      surface: widget.surface,
+    );
+    final originalArtUrl = artUrls.originalUrl;
+    final customArtUrl = _customArtFailed ? null : artUrls.customUrl;
     final usingCustomArt = customArtUrl != null;
     // Services like RPDB bake ratings into the artwork. When enabled, drop
     // every overlay label for this card so nothing is drawn on top of it.
@@ -746,11 +793,16 @@ class _PosterCardTitleState extends State<PosterCardTitle> {
         ? _logoUrl
         : null;
     if (logo != null) {
+      // Decode at display size: logos ship far larger than their cell, and
+      // the full-intrinsic decode was paid by every card during scroll.
+      final memW = (widget.width * MediaQuery.devicePixelRatioOf(context))
+          .round();
       return CachedNetworkImage(
         imageUrl: logo,
         cacheManager: AppImageCache.manager,
         width: widget.width,
         height: widget.maxHeight,
+        memCacheWidth: memW > 0 ? memW : null,
         fit: BoxFit.contain,
         alignment: Alignment.centerLeft,
         fadeInDuration: const Duration(milliseconds: 180),
