@@ -1389,7 +1389,9 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
     // custom-list union + counts. This replaced an any() scan per status, a
     // where().length per tab, and a linear contains() over the growing name
     // list per entry name — all on every rebuild. Same counts, same order.
-    final statusCounts = <WatchStatus, int>{};
+    // Entry status is nullable (unfiled entries sit only under All, exactly
+    // as the old per-status any() scans treated them).
+    final statusCounts = <WatchStatus?, int>{};
     // The account's own list names first — a list created but not yet filled
     // still deserves a tab. Anything an entry claims to be in is unioned on
     // top, so a stale name-fetch can't hide a tab that clearly has titles.
