@@ -1,12 +1,12 @@
 name: Perf Validation
 
-# Validation gate for feat/120hz-scroll-perf: format, analyze (fail on
-# errors), and the full Flutter test suite — GitHub Actions only.
+# Validation gate for perf/scroll-smoothness: format, analyze (fail on
+# errors), and the scoped Flutter test suite — GitHub Actions only.
 
 on:
   push:
     branches:
-      - "feat/120hz-scroll-perf"
+      - "perf/scroll-smoothness"
   workflow_dispatch:
 
 concurrency:

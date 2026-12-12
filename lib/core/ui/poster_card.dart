@@ -616,24 +616,6 @@ class _PosterCardState extends State<PosterCard> {
                             ],
                           ),
                         ),
-                      // Crisp hairline edge instead of any shadow: keeps
-                      // neighbouring cards separated on dark/AMOLED and
-                      // light themes for the cost of one stroke, with no
-                      // blurred raster per card while scrolling.
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.onSurface
-                                    .withValues(alpha: 0.08),
-                                width: 0.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -914,13 +896,17 @@ class _CountChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.accent,
         borderRadius: BorderRadius.circular(999),
-        // Hairline only, no shadow: this chip sits on hundreds of cards
-        // scrolling at 120Hz, and a blurred shadow is a per-card raster
-        // the crisp border (already here) replaces at zero cost.
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.35),
           width: 0.5,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       child: Text(
         text,
