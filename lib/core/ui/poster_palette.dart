@@ -16,6 +16,17 @@ import 'adaptive_palette.dart';
 /// through a carousel never re-decodes the same artwork.
 final Map<(String, bool), Color> _dominantCache = {};
 
+/// Extractions currently running, keyed the same way. Cards entering view
+/// during a fling used to each start their own scan of the same URL (the
+/// result cache is only written after success); concurrent callers now share
+/// the one in-flight future and its single decode.
+final Map<(String, bool), Future<Color?>> _dominantInFlight = {};
+
+/// Bound on [_dominantCache]: a long session scrolling many rows otherwise
+/// accumulates one entry per distinct URL forever. Oldest (insertion order)
+/// evicted first; eviction only costs a re-scan if the URL returns.
+const int _dominantCacheLimit = 512;
+
 const adaptiveColourBlend = 0.36;
 const adaptiveColourDuration = Duration(milliseconds: 600);
 const detailAdaptiveColourDuration = Duration(milliseconds: 320);
@@ -33,6 +44,24 @@ Future<Color?> extractDominantColorFrom(
   final key = (cacheKey, adaptive);
   final cached = _dominantCache[key];
   if (cached != null) return cached;
+  final running = _dominantInFlight[key];
+  if (running != null) return running;
+  final future = _extractDominantColor(provider, key, adaptive);
+  _dominantInFlight[key] = future;
+  try {
+    return await future;
+  } finally {
+    if (identical(_dominantInFlight[key], future)) {
+      _dominantInFlight.remove(key);
+    }
+  }
+}
+
+Future<Color?> _extractDominantColor(
+  ImageProvider provider,
+  (String, bool) key,
+  bool adaptive,
+) async {
   try {
     Color? c;
     if (adaptive) {
@@ -83,7 +112,12 @@ Future<Color?> extractDominantColorFrom(
         image.dispose();
       }
     }
-    if (c != null) _dominantCache[key] = c;
+    if (c != null) {
+      _dominantCache[key] = c;
+      while (_dominantCache.length > _dominantCacheLimit) {
+        _dominantCache.remove(_dominantCache.keys.first);
+      }
+    }
     return c;
   } catch (_) {
     return null;
