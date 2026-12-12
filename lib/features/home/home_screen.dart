@@ -1141,33 +1141,34 @@ class _HomeViewState extends State<_HomeView>
   /// already guaranteed non-empty by [SourceRepository.home].
   Widget _sectionRow(HomeSection section, {bool sourceCatalogue = false}) {
     final items = section.items;
+    // Read invariant preferences and text geometry once per shelf rather
+    // than repeatedly for every card in a long catalogue.
+    final landscape = posterLayout(context) == PosterCardLayout.wide;
+    final scale = posterCardScale(context);
+    final rowWidth = posterRowWidth(context);
+    final rowHeight = posterRowHeight(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     final aspects = items
-        .map(
-          (item) => stremioPosterAspect(
-            item,
-            landscape: posterLayout(context) == PosterCardLayout.wide,
-          ),
-        )
+        .map((item) => stremioPosterAspect(item, landscape: landscape))
         .toList();
     final widths = [
       for (final aspect in aspects)
         aspect == null
-            ? posterRowWidth(context)
+            ? rowWidth
             : (aspect > 1
                       ? 184
                       : aspect == 1
                       ? 144
-                      : 116) *
-                  posterCardScale(context),
+                      : 116) * scale,
     ];
     final heights = [
       for (var i = 0; i < items.length; i++)
         aspects[i] == null
-            ? posterRowHeight(context)
+            ? rowHeight
             : posterCellHeight(
                 widths[i],
                 artAspectRatio: aspects[i],
-                textScaler: MediaQuery.textScalerOf(context),
+                textScaler: textScaler,
                 titleInside: posterTitleInside(
                   context,
                   wide: aspects[i]! > 1,
@@ -1178,7 +1179,7 @@ class _HomeViewState extends State<_HomeView>
     return _animated(
       ContentRow(
         title: section.title,
-        itemWidth: posterRowWidth(context),
+        itemWidth: rowWidth,
         itemWidthForIndex: (i) => widths[i],
         itemHeight: heights.fold<double>(0, (a, b) => a > b ? a : b),
         itemCount: items.length,

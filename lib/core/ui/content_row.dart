@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../app_mode.dart';
@@ -8,6 +10,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'placement_slide.dart';
 import 'reveal_item.dart';
+import 'shelf_artwork_prefetcher.dart';
+import 'native_cover_provider.dart';
 
 /// An edge-bleed horizontal content row with an optional header and "See All" link.
 ///
@@ -111,30 +115,73 @@ class _ContentRowState extends State<ContentRow> {
     super.dispose();
   }
 
-  // Indices already queued, so a rebuild never queues the same poster twice.
-  final Set<int> _prefetched = {};
+  // Coalesce all cells built during a frame into one speculative batch.
+  final Set<int> _builtForPrefetch = {};
+  final Map<int, ImageProvider> _prefetched = {};
+  bool _prefetchScheduled = false;
 
-  void _prefetchAhead(int built) {
+  void _schedulePrefetch(int built) {
+    _builtForPrefetch.add(built);
+    if (_prefetchScheduled) return;
+    _prefetchScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prefetchScheduled = false;
+      if (!mounted) return;
+      final wanted = <int>{
+        for (final index in _builtForPrefetch)
+          for (var i = index + 3; i <= index + 8 && i < widget.itemCount; i++)
+            i,
+      };
+      _builtForPrefetch.clear();
+      _prefetchAhead(wanted);
+    });
+  }
+
+  void _prefetchAhead(Set<int> wanted) {
     final url = widget.prefetchUrl;
     if (url == null) return;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    // Skip the cards the lazy window already builds; warm the ones after it.
-    for (var i = built + 3; i <= built + 8 && i < widget.itemCount; i++) {
-      if (!_prefetched.add(i)) continue;
+    for (final i in wanted) {
       final u = url(i);
       if (u == null || u.isEmpty) continue;
       final w = widget.itemWidthForIndex?.call(i) ?? widget.itemWidth;
+      final headers = widget.prefetchHeaders?.call(i);
+      // Use the same native provider as the visible card when applicable.
+      final native = int.tryParse(headers?['x-ani-src'] ?? '') != null ||
+          int.tryParse(headers?['x-mihon-src'] ?? '') != null;
       final provider = ResizeImage.resizeIfNeeded(
         (w * dpr).round(),
         null,
-        CachedNetworkImageProvider(
-          u,
-          cacheManager: AppImageCache.manager,
-          headers: widget.prefetchHeaders?.call(i),
-        ),
+        native
+            ? nativeCoverProvider(u, headers)
+            : CachedNetworkImageProvider(
+                u,
+                cacheManager: AppImageCache.manager,
+                headers: headers,
+              ),
       );
-      // Best effort: a failed warm-up just means the card loads itself later.
-      precacheImage(provider, context, onError: (_, _) {});
+      if (_prefetched[i] == provider) continue;
+      _prefetched[i] = provider;
+      bool current() => mounted &&
+          i < widget.itemCount &&
+          _prefetched[i] == provider &&
+          widget.prefetchUrl?.call(i) == u;
+      unawaited(shelfArtworkPrefetcher.warm(
+        provider,
+        () async {
+          // Already pending/live/cached images need no additional decode.
+          try {
+            final status = await provider.obtainCacheStatus(
+              configuration: createLocalImageConfiguration(context),
+            );
+            if (!current() || status?.tracked == true) return;
+            await precacheImage(provider, context, onError: (_, _) {});
+          } catch (_) {
+            // Visible cards retain their normal loading and retry path.
+          }
+        },
+        isCurrent: current,
+      ));
     }
   }
 
@@ -188,9 +235,7 @@ class _ContentRowState extends State<ContentRow> {
               },
               itemBuilder: (context, index) {
                 if (widget.prefetchUrl != null) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => mounted ? _prefetchAhead(index) : null,
-                  );
+                  _schedulePrefetch(index);
                 }
                 final keys = widget.itemKeys;
                 final key = keys != null && index < keys.length
