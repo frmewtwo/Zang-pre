@@ -26,6 +26,7 @@ class FeaturedBannerEdge extends StatefulWidget {
     this.meta,
     this.reading = false,
     this.isActive = true,
+    this.autoAdvancePaused = false,
     this.onArtColor,
     this.backgroundTint,
     this.paletteLoader,
@@ -36,6 +37,10 @@ class FeaturedBannerEdge extends StatefulWidget {
   final Future<HeroMeta?> Function(MediaItem)? meta;
   final bool reading;
   final bool isActive;
+
+  /// Pauses the 5-second auto-advance while the banner is scrolled
+  /// offscreen (mirrors FeaturedCarousel).
+  final bool autoAdvancePaused;
 
   /// Reports the visible artwork's dominant colour (null when there is none),
   /// so Home can tint its background. Mirrors [FeaturedCarousel].
@@ -66,7 +71,8 @@ class _FeaturedBannerEdgeState extends State<FeaturedBannerEdge>
   /// just keep their own banner.
   final Map<String, String> _tmdbBanners = {};
 
-  bool get _isVisible => widget.isActive && _routeIsCurrent;
+  bool get _isVisible =>
+      widget.isActive && _routeIsCurrent && !widget.autoAdvancePaused;
 
   /// Current background tint from [widget.backgroundTint] (null → theme bg).
   Color? _bgTint;
@@ -159,9 +165,14 @@ class _FeaturedBannerEdgeState extends State<FeaturedBannerEdge>
       });
       _loadTmdbBanners();
     }
-    if (changed || oldWidget.isActive != widget.isActive) _startTimer();
+    if (changed ||
+        oldWidget.isActive != widget.isActive ||
+        oldWidget.autoAdvancePaused != widget.autoAdvancePaused) {
+      _startTimer();
+    }
     if (changed ||
         (!oldWidget.isActive && widget.isActive) ||
+        (oldWidget.autoAdvancePaused && !widget.autoAdvancePaused) ||
         (oldWidget.onArtColor == null && widget.onArtColor != null)) {
       _syncTintAfterFrame();
     }

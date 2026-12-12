@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../app_mode.dart';
 import '../cache/app_image_cache.dart';
+import '../di/injector.dart';
 import '../../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -24,6 +26,7 @@ class ContentRow extends StatefulWidget {
     super.key,
     required this.title,
     this.overline,
+    this.titleStyle,
     required this.itemCount,
     required this.itemBuilder,
     this.itemWidth = 124,
@@ -39,6 +42,7 @@ class ContentRow extends StatefulWidget {
 
   final String title;
   final String? overline;
+  final TextStyle? titleStyle;
   final int itemCount;
   final Widget Function(BuildContext context, int index) itemBuilder;
   final double itemWidth;
@@ -86,21 +90,86 @@ class _ContentRowState extends State<ContentRow> {
 
   List<String> _prevKeys = const [];
 
-  // Indices already queued, so a rebuild never queues the same poster twice.
-  final Set<int> _prefetched = {};
+  // Cards that are on screen when the row first appears just show; only cards
+  // that scroll in sideways play the entrance. Vertical page scroll brings
+  // whole rows into view and shouldn't make every poster animate.
+  static const int _plainCards = 3;
+  final ScrollController _scroll = ScrollController();
+  bool _scrolledSideways = false;
 
-  void _prefetchAhead(int built) {
-    final url = widget.prefetchUrl;
-    if (url == null) return;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (!_scrolledSideways && _scroll.offset > 8) _scrolledSideways = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  // Warm-up keys already queued ('url|pxWidth'), so a rebuild — or the same
+  // poster appearing twice in a row — never decodes it twice. Keyed by URL,
+  // not index: reordered/refreshed rows re-warm exactly the posters that
+  // actually arrived, and a null URL never burns a slot.
+  final Set<String> _prefetched = {};
+  final Set<int> _prefetchQueue = {};
+  bool _prefetchScheduled = false;
+
+  /// How many posters one row may decode ahead per frame. Every built item
+  /// used to post-frame-precache six more, so a screenful of rows landing in
+  /// the viewport at once burst dozens of decodes into the first frames,
+  /// competing with the visible cards. Two per frame still warms a swipe
+  /// ahead (frames keep coming while the row travels) without the burst.
+  static const int _prefetchPerFrame = 2;
+
+  void _queuePrefetch(int built) {
     // Skip the cards the lazy window already builds; warm the ones after it.
     for (var i = built + 3; i <= built + 8 && i < widget.itemCount; i++) {
-      if (!_prefetched.add(i)) continue;
+      _prefetchQueue.add(i);
+    }
+    _schedulePrefetch();
+  }
+
+  void _schedulePrefetch() {
+    if (_prefetchScheduled) return;
+    _prefetchScheduled = true;
+    // One coalesced callback per row (not one per built item): items built
+    // in the same frame share it, and the queue paces itself across frames.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prefetchScheduled = false;
+      if (!mounted) {
+        _prefetchQueue.clear();
+        return;
+      }
+      _drainPrefetch();
+      if (_prefetchQueue.isNotEmpty) _schedulePrefetch();
+    });
+  }
+
+  void _drainPrefetch() {
+    final url = widget.prefetchUrl;
+    if (url == null) {
+      _prefetchQueue.clear();
+      return;
+    }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    var done = 0;
+    while (_prefetchQueue.isNotEmpty && done < _prefetchPerFrame) {
+      final i = _prefetchQueue.first;
+      _prefetchQueue.remove(i);
+      if (i >= widget.itemCount) continue;
       final u = url(i);
       if (u == null || u.isEmpty) continue;
       final w = widget.itemWidthForIndex?.call(i) ?? widget.itemWidth;
+      final px = (w * dpr).round();
+      if (!_prefetched.add('$u|$px')) continue;
+      done++;
       final provider = ResizeImage.resizeIfNeeded(
-        (w * dpr).round(),
+        px,
         null,
         CachedNetworkImageProvider(
           u,
@@ -109,7 +178,12 @@ class _ContentRowState extends State<ContentRow> {
         ),
       );
       // Best effort: a failed warm-up just means the card loads itself later.
-      precacheImage(provider, context, onError: (_, _) {});
+      // Free the key so a later scroll back can retry it.
+      precacheImage(
+        provider,
+        context,
+        onError: (_, _) => _prefetched.remove('$u|$px'),
+      );
     }
   }
 
@@ -122,100 +196,122 @@ class _ContentRowState extends State<ContentRow> {
     if (_prevKeys.isEmpty && keys != null && keys.isNotEmpty) {
       _prevKeys = keys;
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Header(
-          title: widget.title,
-          overline: widget.overline,
-          onSeeAll: widget.onSeeAll,
-        ),
-        SizedBox(
-          height: widget.itemHeight,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            // With a screen reader on, build every item (not just the lazy
-            // window) so TalkBack can focus each one and the row auto-scrolls to
-            // it — otherwise horizontal swipe navigation stalls at the first few.
-            // Sighted users keep the lazy 600px window unchanged.
-            cacheExtent: MediaQuery.of(context).accessibleNavigation
-                ? double.infinity
-                : 600,
-            itemCount: widget.itemCount,
-            // Keyed cells: each entry's element (image included) travels to
-            // its new slot instead of a fresh card remounting there with a
-            // fade-in. Null keys (rows that don't opt in) behave exactly as
-            // before.
-            findChildIndexCallback: (key) {
-              final keys = widget.itemKeys;
-              if (keys == null || key is! ValueKey<String>) return null;
-              const prefix = 'cell:';
-              final v = key.value;
-              if (!v.startsWith(prefix)) return null;
-              final i = keys.indexOf(v.substring(prefix.length));
-              return i < 0 ? null : i;
-            },
-            itemBuilder: (context, index) {
-              if (widget.prefetchUrl != null) {
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => mounted ? _prefetchAhead(index) : null,
+    return RepaintBoundary(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Header(
+            title: widget.title,
+            titleStyle: widget.titleStyle,
+            overline: widget.overline,
+            onSeeAll: widget.onSeeAll,
+          ),
+          SizedBox(
+            height: widget.itemHeight,
+            child: ListView.builder(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              // With a screen reader on, build every item (not just the lazy
+              // window) so TalkBack can focus each one and the row auto-scrolls to
+              // it — otherwise horizontal swipe navigation stalls at the first few.
+              // Sighted users get the 600px lazy window, so cards are already
+              // there when a row is swiped.
+              cacheExtent: MediaQuery.of(context).accessibleNavigation
+                  ? double.infinity
+                  : 600,
+              itemCount: widget.itemCount,
+              // Keyed cells: each entry's element (image included) travels to
+              // its new slot instead of a fresh card remounting there with a
+              // fade-in. Null keys (rows that don't opt in) behave exactly as
+              // before.
+              findChildIndexCallback: (key) {
+                final keys = widget.itemKeys;
+                if (keys == null || key is! ValueKey<String>) return null;
+                const prefix = 'cell:';
+                final v = key.value;
+                if (!v.startsWith(prefix)) return null;
+                final i = keys.indexOf(v.substring(prefix.length));
+                return i < 0 ? null : i;
+              },
+              itemBuilder: (context, index) {
+                if (widget.prefetchUrl != null) {
+                  _queuePrefetch(index);
+                }
+                final keys = widget.itemKeys;
+                final key = keys != null && index < keys.length
+                    ? keys[index]
+                    : null;
+                final from = key == null
+                    ? Offset.zero
+                    : (_placing[key] ?? Offset.zero);
+                final slot = PlacementSlide(
+                  from: from,
+                  duration: widget.slideDuration,
+                  onDone: key == null ? () {} : () => _placing.remove(key),
+                  child: widget.itemBuilder(context, index),
                 );
-              }
-              final keys = widget.itemKeys;
-              final key = keys != null && index < keys.length
-                  ? keys[index]
-                  : null;
-              final from = key == null
-                  ? Offset.zero
-                  : (_placing[key] ?? Offset.zero);
-              return Padding(
-                // The key lives on the slot widget itself: only direct sliver
-                // children participate in key-based moves, so a key deeper
-                // inside would remount (and replay the entrance) on every
-                // shift.
-                key: key == null ? null : ValueKey('cell:$key'),
-                padding: const EdgeInsetsDirectional.only(end: 12),
-                child: SizedBox(
-                  width:
-                      widget.itemWidthForIndex?.call(index) ?? widget.itemWidth,
-                  child: RepaintBoundary(
-                    child: RevealItem(
-                      index: index,
-                      // The slide rides INSIDE the entrance wrapper for the
-                      // same reason — and stays mounted (zero travel when
-                      // still) so the subtree shape never changes and cached
-                      // images never remount.
-                      child: PlacementSlide(
-                        from: from,
-                        duration: widget.slideDuration,
-                        onDone: key == null
-                            ? () {}
-                            : () => _placing.remove(key),
-                        child: widget.itemBuilder(context, index),
-                      ),
+                return Padding(
+                  // The key lives on the slot widget itself: only direct sliver
+                  // children participate in key-based moves, so a key deeper
+                  // inside would remount (and replay the entrance) on every
+                  // shift.
+                  key: key == null ? null : ValueKey('cell:$key'),
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: SizedBox(
+                    width:
+                        widget.itemWidthForIndex?.call(index) ??
+                        widget.itemWidth,
+                    child: RepaintBoundary(
+                      // The first cards are on screen the moment the row appears
+                      // and never reveal, so they skip the wrapper (and its
+                      // visibility detector). A keyed card can change index, so
+                      // it keeps the wrapper but starts fully shown.
+                      child: key == null && index < _plainCards
+                          ? slot
+                          : RevealItem(
+                              index: index,
+                              startShown: index < _plainCards,
+                              shouldReveal: () => _scrolledSideways,
+                              child: slot,
+                            ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title, this.overline, this.onSeeAll});
+  const _Header({
+    required this.title,
+    this.overline,
+    this.onSeeAll,
+    this.titleStyle,
+  });
 
   final String title;
   final String? overline;
+  final TextStyle? titleStyle;
   final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
+    final mobileTitleStyle = sl.isRegistered<AppMode>() && sl<AppMode>().isTv
+        ? null
+        : titleStyle;
+    final heading = Text(
+      title,
+      style: mobileTitleStyle ?? AppText.headline,
+      maxLines: mobileTitleStyle == null ? null : 1,
+      overflow: mobileTitleStyle == null ? null : TextOverflow.ellipsis,
+    );
     return Padding(
       // Top clears the previous row's posters so each section reads as its
       // own block; bottom is the tighter title-to-poster gap within this row.
@@ -243,8 +339,14 @@ class _Header extends StatelessWidget {
           ],
           if (onSeeAll != null)
             Row(
+              crossAxisAlignment: titleStyle == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.baseline,
+              textBaseline: mobileTitleStyle == null
+                  ? null
+                  : TextBaseline.alphabetic,
               children: [
-                Expanded(child: Text(title, style: AppText.headline)),
+                Expanded(child: heading),
                 // A 48dp target instead of the bare ~17dp text: the label
                 // stays where it was, but the whole button is comfortably
                 // tappable. TextButton also gives it the normal ripple.
@@ -257,12 +359,21 @@ class _Header extends StatelessWidget {
                     textStyle: AppText.caption,
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
-                  child: Text(context.l10n.seeAll2),
+                  child: mobileTitleStyle == null
+                      ? Text(context.l10n.seeAll2)
+                      : ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: Text(
+                            context.l10n.seeAll2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                 ),
               ],
             )
           else
-            Text(title, style: AppText.headline),
+            heading,
         ],
       ),
     );

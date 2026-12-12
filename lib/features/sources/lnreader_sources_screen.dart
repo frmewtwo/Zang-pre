@@ -1,3 +1,5 @@
+import '../../core/ui/floating_glass_header.dart';
+
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
@@ -12,6 +14,7 @@ import '../../core/lnreader/novel_lang_prefs.dart';
 import '../../core/repository/source_actions.dart' as source_actions;
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/ui/floating_glass_header.dart';
 import '../../core/ui/app_dialog.dart';
 import '../../core/ui/states.dart';
 import 'locked_sources_banner.dart';
@@ -273,28 +276,38 @@ class _LnReaderSourcesScreenState extends State<LnReaderSourcesScreen> {
       length: 3,
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          title: Text(context.l10n.lnreader, style: AppText.barTitle),
-          actions: [
-            // Only worth showing when the catalog actually spans more than one
-            // language (otherwise there's nothing to filter).
-            if (_state == _LoadState.loaded && _availableLangs.length > 1)
-              IconButton(
-                tooltip: context.l10n.languages,
-                icon: const Icon(Icons.language_rounded),
-                onPressed: _openLanguageSheet,
+        appBar: floatingGlassPageAppBar(
+          AppBar(
+            title: Text(context.l10n.lnreader, style: AppText.barTitle),
+            actions: [
+              if (useMobileGlassHeader)
+                FloatingGlassClusterAction(
+                  tooltip: context.l10n.addRepository,
+                  icon: Icons.add_rounded,
+                  onPressed: _showAddRepoDialog,
+                ),
+              // Only worth showing when the catalog actually spans more than one
+              // language (otherwise there's nothing to filter).
+              if (_state == _LoadState.loaded && _availableLangs.length > 1)
+                IconButton(
+                  tooltip: context.l10n.languages,
+                  icon: const Icon(Icons.language_rounded),
+                  onPressed: _openLanguageSheet,
+                ),
+            ],
+            bottom: sourcesTabBar([
+              context.l10n.installed,
+              context.l10n.repositories,
+              'Updates',
+            ]),
+          ),
+        ),
+        floatingActionButton: useMobileGlassHeader
+            ? null
+            : sourcesFab(
+                onPressed: _showAddRepoDialog,
+                label: context.l10n.addRepository,
               ),
-          ],
-          bottom: sourcesTabBar([
-            context.l10n.installed,
-            context.l10n.repositories,
-            'Updates',
-          ]),
-        ),
-        floatingActionButton: sourcesFab(
-          onPressed: _showAddRepoDialog,
-          label: context.l10n.addRepository,
-        ),
         body: Column(
           children: [
             Padding(
@@ -358,16 +371,15 @@ class _LnReaderSourcesScreenState extends State<LnReaderSourcesScreen> {
             : 'No installed sources match "${_query.trim()}".',
       );
     }
-    return ListView(
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
-        _LnReaderCatalogCard(
-          entries: installed,
-          installedIds: installed.map((m) => m.id).toSet(),
-          onChanged: () => setState(() {}),
-          iconOnly: true, // Installed tab → compact trash icon
-        ),
-      ],
+      itemCount: 1,
+      itemBuilder: (_, _) => _LnReaderCatalogCard(
+        entries: installed,
+        installedIds: installed.map((m) => m.id).toSet(),
+        onChanged: () => setState(() {}),
+        iconOnly: true, // Installed tab → compact trash icon
+      ),
     );
   }
 
@@ -431,33 +443,34 @@ class _LnReaderSourcesScreenState extends State<LnReaderSourcesScreen> {
                     ),
                   ),
                   Flexible(
-                    child: ListView(
+                    child: ListView.builder(
                       shrinkWrap: true,
-                      children: [
-                        for (final lang in langs)
-                          CheckboxListTile(
-                            value: enabled.contains(lang),
-                            onChanged: (v) {
-                              final next = {...enabled};
-                              if (v ?? false) {
-                                next.add(lang);
-                              } else {
-                                next.remove(lang);
-                              }
-                              _langPrefs.setEnabled(next);
-                              setSheet(() {});
-                            },
-                            activeColor: AppColors.accent,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: Text(_langName(lang)),
-                            secondary: Text(
-                              '${counts[lang]}',
-                              style: AppText.caption.copyWith(
-                                color: AppColors.textTertiary,
-                              ),
+                      itemCount: langs.length,
+                      itemBuilder: (_, index) {
+                        final lang = langs[index];
+                        return CheckboxListTile(
+                          value: enabled.contains(lang),
+                          onChanged: (v) {
+                            final next = {...enabled};
+                            if (v ?? false) {
+                              next.add(lang);
+                            } else {
+                              next.remove(lang);
+                            }
+                            _langPrefs.setEnabled(next);
+                            setSheet(() {});
+                          },
+                          activeColor: AppColors.accent,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(_langName(lang)),
+                          secondary: Text(
+                            '${counts[lang]}',
+                            style: AppText.caption.copyWith(
+                              color: AppColors.textTertiary,
                             ),
                           ),
-                      ],
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -486,29 +499,30 @@ class _LnReaderSourcesScreenState extends State<LnReaderSourcesScreen> {
       color: AppColors.accent,
       backgroundColor: AppColors.surface,
       onRefresh: () => _load(refresh: true),
-      child: ListView(
+      child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
-          if (_repoUrls.isEmpty)
-            EmptyState(
+        itemCount: _repoUrls.isEmpty ? 1 : _repoUrls.length,
+        itemBuilder: (_, index) {
+          if (_repoUrls.isEmpty) {
+            return const EmptyState(
               icon: Icons.extension_outlined,
               message:
                   'No repositories added.\n'
                   'Add one to browse novel sources.',
-            )
-          else
-            for (final url in _repoUrls)
-              _LnReaderRepoSection(
-                url: url,
-                catalog: _catalogs[url],
-                query: _query,
-                enabledLangs: enabled,
-                installedIds: installedIds,
-                onRemove: () => _confirmRemoveRepo(url),
-                onRefresh: () => _load(refresh: true),
-                onChanged: () => setState(() {}),
-              ),
-        ],
+            );
+          }
+          final url = _repoUrls[index];
+          return _LnReaderRepoSection(
+            url: url,
+            catalog: _catalogs[url],
+            query: _query,
+            enabledLangs: enabled,
+            installedIds: installedIds,
+            onRemove: () => _confirmRemoveRepo(url),
+            onRefresh: () => _load(refresh: true),
+            onChanged: () => setState(() {}),
+          );
+        },
       ),
     );
   }

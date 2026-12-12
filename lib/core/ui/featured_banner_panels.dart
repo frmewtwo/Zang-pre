@@ -32,6 +32,7 @@ class FeaturedBannerPanels extends StatefulWidget {
     required this.onToggleList,
     this.meta,
     this.reading = false,
+    this.autoAdvancePaused = false,
   });
 
   final List<MediaItem> items;
@@ -41,6 +42,10 @@ class FeaturedBannerPanels extends StatefulWidget {
   final void Function(MediaItem) onToggleList;
   final Future<HeroMeta?> Function(MediaItem)? meta;
   final bool reading;
+
+  /// Pauses the 5-second auto-advance while the banner is scrolled
+  /// offscreen (mirrors FeaturedCarousel).
+  final bool autoAdvancePaused;
 
   @override
   State<FeaturedBannerPanels> createState() => _FeaturedBannerPanelsState();
@@ -94,6 +99,7 @@ class _FeaturedBannerPanelsState extends State<FeaturedBannerPanels> {
       _startTimer();
       _loadTmdbBanners();
     }
+    if (old.autoAdvancePaused != widget.autoAdvancePaused) _startTimer();
   }
 
   @override
@@ -105,7 +111,8 @@ class _FeaturedBannerPanelsState extends State<FeaturedBannerPanels> {
 
   void _startTimer() {
     _timer?.cancel();
-    if (_pages.length > 1) {
+    _timer = null;
+    if (_pages.length > 1 && !widget.autoAdvancePaused) {
       _timer = Timer.periodic(const Duration(seconds: 5), (_) => _go(1));
     }
   }

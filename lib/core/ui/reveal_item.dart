@@ -19,7 +19,21 @@ import 'animation_prefs.dart';
 /// Self-gating: on TV, or with [AnimationPrefs.listAnimations] off, the child
 /// is returned untouched with no detector and no controller.
 class RevealItem extends StatefulWidget {
-  const RevealItem({super.key, required this.index, required this.child});
+  const RevealItem({
+    super.key,
+    required this.index,
+    required this.child,
+    this.shouldReveal,
+    this.startShown = false,
+  });
+
+  /// Skips the entrance: the card is fully shown from its first frame, so it
+  /// never sits invisible waiting for the visibility check.
+  final bool startShown;
+
+  /// Asked once, when the card first becomes visible. Returning false shows
+  /// the card at once with no entrance. Null means always reveal.
+  final bool Function()? shouldReveal;
 
   /// Position in the list — drives the stagger so a screenful cascades in
   /// rather than snapping as one block.
@@ -34,6 +48,14 @@ class _RevealItemState extends State<RevealItem>
     with SingleTickerProviderStateMixin {
   AnimationController? _c;
   bool _fired = false;
+
+  /// True once the entrance has fully played (or was skipped via
+  /// [RevealItem.startShown]). From then on the build returns the bare child:
+  /// no VisibilityDetector registration (the controller walks every
+  /// registered rect each 80ms batch for the element's whole life), no
+  /// AnimatedBuilder, no controller. The entrance is one-shot, so nothing
+  /// visual is lost by retiring the machinery afterwards.
+  bool _done = false;
 
   /// Stagger starter. Cancellable (unlike a bare Future.delayed) so an item
   /// that unmounts mid-cascade — mode switch, tab switch, fast scroll — never
@@ -63,18 +85,48 @@ class _RevealItemState extends State<RevealItem>
       vsync: this,
       duration: const Duration(milliseconds: 380),
     );
+    if (widget.startShown) {
+      _c!.value = 1;
+      _fired = true;
+      _done = true;
+    } else {
+      _c!.addStatusListener(_onAnimStatus);
+    }
+  }
+
+  void _onAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && !_done) {
+      setState(() => _done = true);
+    }
   }
 
   @override
   void dispose() {
     _starter?.cancel();
+    _c?.removeStatusListener(_onAnimStatus);
     _c?.dispose();
     super.dispose();
   }
 
   void _onVisible(VisibilityInfo info) {
-    if (_fired || !mounted || info.visibleFraction <= 0) return;
+    if (!mounted) return;
+    if (info.visibleFraction <= 0) {
+      // Scrolled back out during the stagger, before the animation started:
+      // cancel the pending start and allow a fresh reveal when it returns,
+      // instead of animating a card nobody can see.
+      if (_starter?.isActive ?? false) {
+        _starter!.cancel();
+        _starter = null;
+        _fired = false;
+      }
+      return;
+    }
+    if (_fired) return;
     _fired = true;
+    if (!(widget.shouldReveal?.call() ?? true)) {
+      _c?.value = 1;
+      return;
+    }
     // Cascade across a screenful. The old stagger was `index % 4`, which reset
     // every fourth card, so items 4, 8, 12… all started together and there was
     // no wave. Modulo 8 with a longer step reads as one continuous run, and
@@ -88,7 +140,7 @@ class _RevealItemState extends State<RevealItem>
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    if (c == null) return widget.child;
+    if (c == null || _done) return widget.child;
     return VisibilityDetector(
       key: _visKey,
       onVisibilityChanged: _onVisible,
@@ -99,22 +151,29 @@ class _RevealItemState extends State<RevealItem>
           final t = Curves.easeOutCubic.transform(c.value);
           // Full opacity arrives a little before the movement settles, so the
           // card is readable while it's still easing into place.
-          final fade = Curves.easeOut.transform((c.value * 1.4).clamp(0.0, 1.0));
-          return switch (_style) {
-            ListAnimStyle.fade => Opacity(opacity: fade, child: child),
-            ListAnimStyle.zoom => Opacity(
-              opacity: fade,
-              child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+          final fade = Curves.easeOut.transform(
+            (c.value * 1.4).clamp(0.0, 1.0),
+          );
+          // FadeTransition (not Opacity) wraps every style: it drives the
+          // same alpha curve through a composited layer alpha, so a
+          // revealing list never allocates an offscreen saveLayer per
+          // card. The zoom/rise transforms inside are unchanged.
+          final transformed = switch (_style) {
+            ListAnimStyle.fade => child,
+            ListAnimStyle.zoom => Transform.scale(
+              scale: 0.85 + 0.15 * t,
+              child: child,
             ),
-            ListAnimStyle.rise => Opacity(
-              opacity: fade,
-              child: Transform.translate(
-                offset: Offset(0, (1 - t) * _travel),
-                // The lift, rather than just a drift upwards.
-                child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
-              ),
+            ListAnimStyle.rise => Transform.translate(
+              offset: Offset(0, (1 - t) * _travel),
+              // The lift, rather than just a drift upwards.
+              child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
             ),
           };
+          return FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(fade),
+            child: transformed,
+          );
         },
       ),
     );

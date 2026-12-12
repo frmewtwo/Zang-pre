@@ -249,7 +249,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "de": [
@@ -616,7 +625,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "es": [
@@ -983,7 +1001,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "fr": [
@@ -1350,7 +1377,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "id": [
@@ -1603,7 +1639,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "it": [
@@ -1970,7 +2015,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "ja": [
@@ -2337,7 +2391,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "pt": [
@@ -2590,7 +2653,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "tr": [
@@ -2843,7 +2915,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "zh": [
@@ -3210,7 +3291,16 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ],
 
   "zh_TW": [
@@ -3577,6 +3667,15 @@
     "ttsReader",
     "ttsUnpacking",
     "ttsStartingVoice",
-    "ttsDownloadingPercent"
+    "ttsDownloadingPercent",
+    "cacheNextEpisodeEarly",
+    "cacheNextEpisodeEarlyDescription",
+    "showNextEpisodePopupDescription",
+    "settingsPerformance",
+    "performanceMode",
+    "performanceModeSubtitle",
+    "performanceModeDialogTitle",
+    "performanceModeDialogBody",
+    "performanceModeTurnOn"
   ]
 }

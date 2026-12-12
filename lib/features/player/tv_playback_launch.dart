@@ -1,10 +1,11 @@
+// Adapted from PR #232 by Goutam Bohra (frmewtwo).
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/theme_controller.dart';
 import '../../core/di/injector.dart';
 import '../../core/metadata/title_logo_service.dart';
-import '../../l10n/l10n.dart';
 import '../../core/models/episode.dart';
 import '../../core/models/media_item.dart';
 import '../../core/models/video_source.dart';
@@ -17,6 +18,9 @@ import '../../core/tv/tv_load_error_dialog.dart';
 import '../../core/tv/tv_playback_failure.dart';
 import '../../core/zmode/playback_resolver.dart';
 import '../../core/zmode/source_matcher.dart';
+import '../../core/nuvio/nuvio_models.dart';
+import '../../core/nuvio/nuvio_picker_rows.dart';
+import '../../l10n/l10n.dart';
 import '../../core/zmode/zmode_ids.dart';
 import '../shell/tv_source_picker.dart';
 import 'playback_loading_title.dart';
@@ -66,7 +70,7 @@ Future<bool> ensureTvPlaybackSourcesOrPrompt(
     '[tv-playback] ensureTvPlaybackSourcesOrPrompt → BLOCKED · $failure',
   );
   if (!context.mounted) return false;
-  await showTvPlaybackLoadError(context, failure: failure);
+  await showTvPlaybackLoadError(context, failure: failure, pinnedSourceId: nuvioPinnedForTv(showUrl));
   return false;
 }
 
@@ -102,6 +106,13 @@ Future<void> launchTvPlayback({
   List<String> cast = const [],
   bool skipOverlay = false,
 
+  /// Where the watch history says the [startIndex] episode was left. It is
+  /// written as this device's resume mark when there is none (another audio
+  /// version or entry) or when it differs (the episode was played on another
+  /// device since). A mark the viewer set to "watched" by hand is kept.
+  Duration? startPosition,
+  Duration? startDuration,
+
   /// How many dead sources this attempt has already walked past. 0 is a fresh
   /// play; anything higher is an automatic hop and must NOT reset what we
   /// just learned. See the invalidateWinner guard below.
@@ -130,6 +141,21 @@ Future<void> launchTvPlayback({
   final mode = playbackContentMode(showUrl: showUrl);
   if (!await ensureTvPlaybackSourcesOrPrompt(context, showUrl: showUrl)) {
     return;
+  }
+  if (sourceHop == 0 &&
+      startPosition != null &&
+      startPosition > Duration.zero &&
+      startIndex >= 0 &&
+      startIndex < episodes.length) {
+    await _seedResumeMark(
+      resume,
+      sourceId: sourceId,
+      showId: showUrl ?? sourceId,
+      episodeId: episodes[startIndex].id,
+      position: startPosition,
+      duration: startDuration ?? Duration.zero,
+    );
+    if (!context.mounted) return;
   }
 
   // First hop only — a source retry is the same play, not a new title.
@@ -232,6 +258,7 @@ Future<void> launchTvPlayback({
         dismissLoading?.call();
         await showTvPlaybackLoadError(
           context,
+          pinnedSourceId: nuvioPinnedForTv(showUrl),
           failure:
               TvAvNativePlayer.lastFailure ??
               resolveFailure ??
@@ -275,6 +302,7 @@ Future<void> launchTvPlayback({
         dismissLoading?.call();
         await showTvPlaybackLoadError(
           context,
+          pinnedSourceId: nuvioPinnedForTv(showUrl),
           failure:
               TvNativePlayer.lastFailure ??
               resolveFailure ??
@@ -344,6 +372,7 @@ Future<void> launchTvPlayback({
         if (!isZm && context.mounted) {
           await showTvPlaybackLoadError(
             context,
+            pinnedSourceId: nuvioPinnedForTv(showUrl),
             failure: TvPlaybackLoadFailure(
               TvPlaybackLoadFailureKind.generic,
               mode: mode,
@@ -420,6 +449,7 @@ Future<void> launchTvPlayback({
     if (context.mounted) {
       await showTvPlaybackLoadError(
         context,
+        pinnedSourceId: nuvioPinnedForTv(showUrl),
         failure: classifyPlaybackError(e, mode: mode),
       );
     }
@@ -430,12 +460,41 @@ Future<void> launchTvPlayback({
     if (context.mounted) {
       await showTvPlaybackLoadError(
         context,
+        pinnedSourceId: nuvioPinnedForTv(showUrl),
         failure: classifyPlaybackError(e, mode: mode),
       );
     }
   } finally {
     dismissLoading?.call();
   }
+}
+
+/// Writes a resume mark at [position] for [episodeId] unless one exists, so
+/// every TV player opens the episode there. Players read only the resume
+/// store, so this is how a position known from the watch history reaches them.
+Future<void> _seedResumeMark(
+  ResumeStore resume, {
+  required String sourceId,
+  required String showId,
+  required String episodeId,
+  required Duration position,
+  required Duration duration,
+}) async {
+  final mark = resume.get(sourceId, showId, episodeId);
+  if (mark != null) {
+    // A hand-set "watched" stays as the viewer left it.
+    if (mark.markedWatched) return;
+    // Resume marks live on this device only; the watch history syncs. The
+    // TV players write both at the same moment, so the history is never
+    // older than this mark: when they differ, the episode was played on
+    // another device (the phone) since, and the history has the newer spot.
+    if ((mark.position - position).abs() < const Duration(seconds: 5)) return;
+  }
+  debugPrint(
+    '[tv-playback] seeding resume mark · $episodeId @ ${position.inSeconds}s '
+    '(was ${mark?.position.inSeconds}s)',
+  );
+  await resume.save(sourceId, showId, episodeId, position, duration);
 }
 
 /// Handles a fatal playback error from the native player (the stream resolved
@@ -458,6 +517,7 @@ Future<void> _handleTvPlaybackFailure(
     context,
     errorCode: errorCode,
     showTitle: showTitle,
+    pinnedSourceId: nuvioPinnedForTv(showUrl),
   );
   debugPrint('[tv-playback] _handleTvPlaybackFailure · action=$action');
   switch (action) {
@@ -467,7 +527,7 @@ Future<void> _handleTvPlaybackFailure(
       );
       await launchAgain();
     case TvPlaybackErrorAction.selectSource:
-      await _pickSourceAndRelaunch(context, showUrl, launchAgain);
+      await _pickSourceAndRelaunch(context, showUrl, showTitle, launchAgain);
     case TvPlaybackErrorAction.close:
       break;
   }
@@ -479,23 +539,30 @@ Future<void> _handleTvPlaybackFailure(
 Future<void> _pickSourceAndRelaunch(
   BuildContext context,
   String? showUrl,
+  String showTitle,
   Future<void> Function() launchAgain,
 ) async {
   if (!context.mounted) return;
   final currentId = sl.isRegistered<SourceRepository>()
       ? sl<SourceRepository>().sourceId
       : '';
+  final canonical = showUrl == null ? null : ZmodeIds.parseShow(showUrl);
   await showDialog<void>(
     context: context,
     barrierColor: Colors.black54,
     builder: (ctx) => TvSourcePicker(
       currentId: currentId,
+      extraMovieRows: nuvioPickerRows(canonical),
       onPick: (id) async {
         // Make the picked source preferred for this title's kind so the
         // resolver ranks it first (the failed one is already dead).
         final c = showUrl != null ? ZmodeIds.parseShow(showUrl) : null;
         if (c != null && sl.isRegistered<SourceMatcher>()) {
-          await sl<SourceMatcher>().selectSource(c.kind, id);
+          if (isNuvioId(id)) {
+            await sl<SourceMatcher>().pinTitleToSource(c, id, title: showTitle);
+          } else {
+            await sl<SourceMatcher>().selectSource(c.kind, id);
+          }
         }
         Navigator.of(ctx).pop();
         await launchAgain();

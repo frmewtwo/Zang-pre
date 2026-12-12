@@ -34,6 +34,8 @@ import '../../core/tracker/tracker_hub.dart';
 import '../../core/tracker/tracker_switch_prefs.dart';
 import 'tracker_switch_popup.dart';
 import '../../core/ui/buttons.dart';
+import '../../core/ui/floating_glass_header.dart';
+import '../../core/ui/glass_prefs.dart';
 import '../../core/ui/list_status_sheet.dart';
 import '../../core/ui/placement_slide.dart';
 import 'animated_library_grid.dart';
@@ -145,6 +147,13 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
   late WatchStatus? _statusFilter = widget.initialStatus; // null = All
   // Until a tab is tapped, the first tab (Watching by default) is on screen.
   bool _pickedTab = false;
+  final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+
+  /// Binary twin for the header row: its glass pill only has two states
+  /// (midpoint threshold in resolveFloatingGlassStyle), so the row — avatar,
+  /// titles, pill buttons, options menu — rebuilds only on a flip, not per
+  /// scroll tick. The scrim keeps the continuous offset for its fade.
+  final ValueNotifier<bool> _headerGlassOn = ValueNotifier<bool>(false);
 
   /// Selected AniList custom list, or null. Separate from [_categoryFilter]:
   /// that one is ours and local, this one is AniList's own and lives on their
@@ -163,6 +172,32 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       sl.isRegistered<CategoryStore>() ? sl<CategoryStore>() : null;
 
   LibraryCategoryCounts? _categoryCounts;
+
+  // Categories list cache, keyed by the store's revision + profile: all()
+  // re-reads the Hive box, re-maps and re-sorts on every call, and the grid
+  // asked for it on every rebuild (per search keystroke included). The
+  // revision bumps on every category write, so a hit is always current.
+  List<ListCategory>? _catsAllCache;
+  int _catsAllCacheRevision = -1;
+  String? _catsAllCacheProfile;
+
+  List<ListCategory> _allCategories() {
+    final cats = _cats;
+    if (cats == null) return const <ListCategory>[];
+    final revision = cats.revision.value;
+    final profile = cats.profileId;
+    final cached = _catsAllCache;
+    if (cached != null &&
+        _catsAllCacheRevision == revision &&
+        _catsAllCacheProfile == profile) {
+      return cached;
+    }
+    final all = cats.all();
+    _catsAllCache = all;
+    _catsAllCacheRevision = revision;
+    _catsAllCacheProfile = profile;
+    return all;
+  }
 
   void _onCategoriesChanged() {
     if (mounted) setState(() {});
@@ -304,6 +339,8 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
     _pendingCommits.clear();
     _exiting.clear();
     _searchController.dispose();
+    _scrollOffset.dispose();
+    _headerGlassOn.dispose();
     super.dispose();
   }
 
@@ -367,9 +404,60 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
                 if (_searching) _searchField(context),
                 if (widget.pinnedTracker == null) _kindTabs(context),
                 Expanded(
-                  child: tlState.isMyList
-                      ? _myListBody(context)
-                      : _trackerBody(context, tlState),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.metrics.axis == Axis.vertical) {
+                        // Both consumers saturate at 48px ((offset/48).clamp);
+                        // stop the notifier there so header/scrim builders
+                        // stop rebuilding for the rest of the scroll.
+                        final next = notification.metrics.pixels.clamp(
+                          0.0,
+                          48.0,
+                        );
+                        if (next != _scrollOffset.value) {
+                          _scrollOffset.value = next;
+                        }
+                        final glassOn = next >= 24.0;
+                        if (glassOn != _headerGlassOn.value) {
+                          _headerGlassOn.value = glassOn;
+                        }
+                      }
+                      return false;
+                    },
+                    child: Stack(
+                      children: [
+                        tlState.isMyList
+                            ? _myListBody(context)
+                            : _trackerBody(context, tlState),
+                        // 2.3.7 had no fade under the header; only the glass look does.
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: GlassPrefs.revision,
+                            builder: (context, _, _) => !GlassPrefs.glass
+                                ? const SizedBox.shrink()
+                                : ValueListenableBuilder<double>(
+                                    valueListenable: _scrollOffset,
+                                    builder: (context, offset, _) {
+                                      final progress = (offset / 48.0).clamp(
+                                        0.0,
+                                        1.0,
+                                      );
+                                      return FloatingGlassTopScrim(
+                                        scrollProgress: progress,
+                                        height: 18,
+                                        featherOnly: true,
+                                        color: AppColors.bg,
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             );
@@ -482,90 +570,112 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
               };
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          // Original fill, minus the live backdrop blur that repainted on
-          // every scroll frame. Same color, border, corners — and the
-          // original shadows back outside it.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
-                  blurRadius: 24,
-                  offset: const Offset(0, 4),
-                ),
-                BoxShadow(
-                  color: AppColors.accent.withValues(alpha: 0.10),
-                  blurRadius: 40,
-                  spreadRadius: -8,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.09),
-                  width: 0.5,
-                ),
-              ),
-              padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-              child: Row(
-                children: [
-                  // The account this list belongs to, round and leading —
-                  // a tracker's own avatar, or yours on My List.
-                  _headerAvatar(context, active),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // 19 overflowed the moment a handle was added
-                          // next to the tracker's name.
-                          style: AppText.title.copyWith(fontSize: 15.5),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          subtitle,
-                          style: AppText.caption.copyWith(
-                            color: AppColors.textTertiary,
-                            fontSize: 11,
+          child: ValueListenableBuilder<int>(
+            valueListenable: GlassPrefs.revision,
+            builder: (context, _, _) => ValueListenableBuilder<bool>(
+              valueListenable: _headerGlassOn,
+              builder: (context, glassOn, _) {
+                // Binary glass state only (style midpoint) — the continuous
+                // fade lives on the scrim, not on this row.
+                final progress = glassOn ? 1.0 : 0.0;
+                final headerRow = Row(
+                  children: [
+                    // The account this list belongs to, round and leading —
+                    // a tracker's own avatar, or yours on My List.
+                    _headerAvatar(context, active),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            // 19 overflowed the moment a handle was added
+                            // next to the tracker's name.
+                            style: AppText.title.copyWith(fontSize: 15.5),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitle,
+                            style: AppText.caption.copyWith(
+                              color: AppColors.textTertiary,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _pillIcon(
+                      _searching ? Icons.close_rounded : Icons.search_rounded,
+                      l10n.search2,
+                      _toggleSearch,
+                      active: _query.isNotEmpty,
+                    ),
+                    const SizedBox(width: 8),
+                    _libraryOptionsButton(context),
+                    if (widget.pinnedTracker == null &&
+                        hub.connected.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      _pillIcon(
+                        Icons.swap_horiz_rounded,
+                        'Switch tracker',
+                        () => _openTrackerSwitch(context),
+                        active: active != null,
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                  ],
+                );
+                // Glass off: the 2.3.7 card (tinted fill, hairline, soft shadows).
+                if (!GlassPrefs.glass) {
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 24,
+                          offset: const Offset(0, 4),
+                        ),
+                        BoxShadow(
+                          color: AppColors.accent.withValues(alpha: 0.10),
+                          blurRadius: 40,
+                          spreadRadius: -8,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _pillIcon(
-                    _searching ? Icons.close_rounded : Icons.search_rounded,
-                    l10n.search2,
-                    _toggleSearch,
-                    active: _query.isNotEmpty,
-                  ),
-                  const SizedBox(width: 8),
-                  _libraryOptionsButton(context),
-                  if (widget.pinnedTracker == null &&
-                      hub.connected.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    _pillIcon(
-                      Icons.swap_horiz_rounded,
-                      'Switch tracker',
-                      () => _openTrackerSwitch(context),
-                      active: active != null,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(26),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.09),
+                          width: 0.5,
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                      child: headerRow,
                     ),
-                  ],
-                  const SizedBox(width: 8),
-                ],
-              ),
+                  );
+                }
+                return FloatingGlassMotion(
+                  scrollProgress: progress,
+                  child: FloatingGlassPill(
+                    height: null,
+                    borderRadius: 26,
+                    padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                    scrollProgress: progress,
+                    child: headerRow,
+                  ),
+                );
+              },
             ),
           ),
         );
@@ -678,7 +788,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
               final counts =
                   _categoryCounts?.forEntries(entries, mode) ??
                   const <String, int>{};
-              final categories = (_cats?.all() ?? const <ListCategory>[])
+              final categories = _allCategories()
                   .where(_categoryFitsKind(counts))
                   .toList();
               final profileId = _cats?.profileId ?? kDefaultProfileId;
@@ -1266,10 +1376,6 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         .where((e) => mode.matchesProvider(e.item.type))
         .toList();
 
-    final presentStatuses = tabOrder
-        .where((s) => modeEntries.any((e) => e.status == s))
-        .toList();
-
     // Which list is on screen. Gates the category tabs and their filter, and
     // picks the sort defaults below — the tracker lists share this widget.
     final trackerState = context.read<TrackerListCubit>().state;
@@ -1278,16 +1384,64 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         ? (_categoryCounts?.forEntries(live, mode) ?? const <String, int>{})
         : const <String, int>{};
 
+    // One pass over the mode entries for everything the tab row needs: which
+    // statuses are present, their counts, and (tracker lists only) the
+    // custom-list union + counts. This replaced an any() scan per status, a
+    // where().length per tab, and a linear contains() over the growing name
+    // list per entry name — all on every rebuild. Same counts, same order.
+    // Entry status is nullable (unfiled entries sit only under All, exactly
+    // as the old per-status any() scans treated them).
+    final statusCounts = <WatchStatus?, int>{};
     // The account's own list names first — a list created but not yet filled
     // still deserves a tab. Anything an entry claims to be in is unioned on
     // top, so a stale name-fetch can't hide a tab that clearly has titles.
     final customLists = <String>[...trackerState.customListNames];
-    for (final e in modeEntries) {
-      for (final name in e.customLists) {
-        if (!customLists.contains(name)) customLists.add(name);
+    final customListCounts = <String, int>{};
+    if (!isMyList) {
+      final seenNames = customLists.toSet();
+      for (final e in modeEntries) {
+        statusCounts[e.status] = (statusCounts[e.status] ?? 0) + 1;
+        for (final name in e.customLists.toSet()) {
+          customListCounts[name] = (customListCounts[name] ?? 0) + 1;
+          if (seenNames.add(name)) customLists.add(name);
+        }
+      }
+      // Lowercase keys once; the comparator ran them per comparison.
+      final lower = <String, String>{
+        for (final n in customLists) n: n.toLowerCase(),
+      };
+      customLists.sort((a, b) => lower[a]!.compareTo(lower[b]!));
+    } else {
+      for (final e in modeEntries) {
+        statusCounts[e.status] = (statusCounts[e.status] ?? 0) + 1;
       }
     }
-    customLists.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final presentStatuses = tabOrder
+        .where((s) => statusCounts.containsKey(s))
+        .toList();
+
+    // Category membership, memoized for this build: isIn() is a Hive read +
+    // set build per entry, and the selected category's test runs for both
+    // the shuffle candidates and its page filter. One scan per category per
+    // build, then O(1) lookups. (Scoped to this _grid call on purpose — no
+    // cross-build staleness.)
+    final catMembers = <String, Set<String>>{};
+    Set<String> membersOf(String categoryId) =>
+        catMembers.putIfAbsent(categoryId, () {
+          final cats = _cats;
+          if (cats == null) return const <String>{};
+          return <String>{
+            for (final e in modeEntries)
+              if (cats.isIn(e.item, categoryId)) _entryKey(e),
+          };
+        });
+
+    // Search query, lowered once per build instead of per entry per tab.
+    final queryLower = _query.toLowerCase();
+    bool matchesQuery(MyListEntry e) =>
+        _query.isEmpty ||
+        e.item.title.toLowerCase().contains(queryLower) ||
+        (e.item.englishTitle?.toLowerCase() ?? '').contains(queryLower);
 
     // One entry per tab, in the order the row draws them. Each carries its own
     // test rather than a shared filter field, so the pages can live side by
@@ -1303,7 +1457,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         LibraryTab(
           id: 'status:${st.name}',
           label: shortLabelFor(st, reading: mode.isReading),
-          count: modeEntries.where((e) => e.status == st).length,
+          count: statusCounts[st] ?? 0,
           test: (e) => e.status == st,
         ),
       // User-made categories follow the statuses by default.
@@ -1313,14 +1467,14 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       // is not tied to a kind, so one made under Streaming used to appear
       // under Manga and Novel as an empty tab.
       if (isMyList)
-        for (final c in (_cats?.all() ?? const <ListCategory>[]).where(
+        for (final c in _allCategories().where(
           _categoryFitsKind(categoryCounts),
         ))
           LibraryTab(
             id: 'cat:${c.id}',
             label: c.name,
             count: categoryCounts[c.id] ?? 0,
-            test: (e) => _cats?.isIn(e.item, c.id) ?? false,
+            test: (e) => membersOf(c.id).contains(_entryKey(e)),
             onLongPress: () => _manageCategory(context, c),
           ),
       // AniList's own custom lists. Only ever non-empty on that tab — MAL and
@@ -1330,9 +1484,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
           LibraryTab(
             id: 'list:$name',
             label: name,
-            count: modeEntries
-                .where((e) => e.customLists.contains(name))
-                .length,
+            count: customListCounts[name] ?? 0,
             test: (e) => e.customLists.contains(name),
           ),
     ];
@@ -1364,7 +1516,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         .where(
           (entry) =>
               selectedView.test(entry) &&
-              _matchesQuery(entry) &&
+              matchesQuery(entry) &&
               (isMyList || playableTrackerItem(entry.item) != null),
         )
         .toList();
@@ -1382,7 +1534,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       onAdd: onAdd,
       bodyFor: (view) {
         final filtered = modeEntries
-            .where((e) => view.test(e) && _matchesQuery(e))
+            .where((e) => view.test(e) && matchesQuery(e))
             .toList();
         final shown = sortLibrary(
           filtered,
@@ -1507,10 +1659,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
             child: FractionallySizedBox(
               widthFactor: _stackedCoverScale,
               heightFactor: _stackedCoverScale,
-              child: SeriesStackedCover(
-                covers: entry.memberItems,
-                child: card,
-              ),
+              child: SeriesStackedCover(covers: entry.memberItems, child: card),
             ),
           )
         : card;
@@ -1526,16 +1675,11 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
     );
   }
 
-  /// Search narrows every tab, not just the one on screen — the counts in the
-  /// row stay whole so you can still see where the rest of your list is.
-  bool _matchesQuery(MyListEntry e) {
-    if (_query.isEmpty) return true;
-    // English titles count too: plenty of entries are filed under a romaji
-    // name nobody would think to type.
-    final q = _query.toLowerCase();
-    return e.item.title.toLowerCase().contains(q) ||
-        (e.item.englishTitle?.toLowerCase() ?? '').contains(q);
-  }
+  // Search narrows every tab, not just the one on screen — the counts in the
+  // row stay whole so you can still see where the rest of your list is. The
+  // matcher itself lives in _grid (query lowered once per build, English
+  // titles included — plenty of entries are filed under a romaji name nobody
+  // would think to type).
 
   /// The selection, in the same id space the tabs use.
   String get _selectedTabId {
