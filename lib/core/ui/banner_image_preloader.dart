@@ -88,6 +88,15 @@ class BannerImagePreloader {
     }
   }
 
+  /// Invalidate queued and follow-up prefetch work when the carousel is hidden.
+  /// An already-started engine decode cannot be cancelled safely; it may finish
+  /// in the normal image cache. The next visible warm can start a new generation.
+  void cancelPending() {
+    if (_disposed) return;
+    _generation++;
+    _index = null;
+  }
+
   void dispose() {
     _disposed = true;
     _generation++;

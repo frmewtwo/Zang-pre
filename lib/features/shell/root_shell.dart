@@ -49,6 +49,7 @@ import 'dock_icons.dart';
 import 'mode_bar.dart';
 import '../../core/ui/dock_visibility.dart';
 import 'root_shell_tv.dart';
+import 'retained_tab_stack.dart';
 
 /// Main pages for [RootShellTv]'s navigation rail.
 ///
@@ -469,7 +470,7 @@ class _RootShellState extends State<RootShell>
                         _selectedTab,
                         ThemeController.revision,
                       ]),
-                      builder: (context, _) => IndexedStack(
+                      builder: (context, _) => RetainedTabStack(
                         // indexOf can be -1 for one frame if the mode flipped before
                         // the listener ran; clamp rather than throw.
                         index: math.max(0, visible.indexOf(_tab)),
