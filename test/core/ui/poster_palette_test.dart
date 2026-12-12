@@ -384,8 +384,10 @@ void main() {
     testWidgets('concurrent palette requests share extraction ($adaptive)', (
       tester,
     ) async {
-      final red = _CountingImage(_redPng);
-      final blue = _CountingImage(_bluePng);
+      // Distinct byte buffers give MemoryImage fresh framework cache keys,
+      // independent of the earlier tests using these same PNG fixtures.
+      final red = _CountingImage(Uint8List.fromList(_redPng));
+      final blue = _CountingImage(Uint8List.fromList(_bluePng));
       final result = await tester.runAsync(() async {
         final first = extractDominantColorFrom(
           red,

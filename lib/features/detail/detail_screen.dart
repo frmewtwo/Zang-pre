@@ -3044,6 +3044,22 @@ class _DetailViewState extends State<_DetailView>
       ],
     );
 
+    final titleBlockForScroll = Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            wide ? wideSideInset(context) : 16,
+                            0,
+                            16,
+                            wide ? 20 : 10,
+                          ),
+                          child: OverflowBox(
+                            alignment: wide
+                                ? Alignment.bottomLeft
+                                : Alignment.bottomCenter,
+                            minHeight: 0,
+                            maxHeight: 400,
+                            child: titleBlock,
+                          ),
+                        );
     return NotificationListener<ScrollNotification>(
       onNotification: _onScrollNotification,
       // The banner does the stretching, so the stock overscroll glow stays off.
@@ -3114,92 +3130,75 @@ class _DetailViewState extends State<_DetailView>
                         )
                       : _barTitleText(detail.title),
                 ),
-                flexibleSpace: LayoutBuilder(
-                  builder: (context, box) {
-                    // 1 while the banner is fully open, 0 once it is the thin bar.
-                    final topPad = MediaQuery.paddingOf(context).top;
-                    final min = kToolbarHeight + topPad;
-                    final max = _heroHeight + topPad;
-                    final open = ((box.maxHeight - min) / (max - min)).clamp(
-                      0.0,
-                      1.0,
-                    );
-                    return Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        FlexibleSpaceBar(
-                          collapseMode: CollapseMode.parallax,
-                          background: RepaintBoundary(
-                            child: _Hero(
-                              coverUrl: coverUrl,
-                              // A backdrop is wide and needs more pixels than a tall
-                              // poster to fill the hero. Capped at 2000 so a poster
-                              // fallback stays small.
-                              imageDecodeWidth: heroIsBackdrop
-                                  ? math.min(heroDecodeMaxWidth, 2000)
-                                  : mobileHeroDecodeWidth(item.sourceId, 800),
-                              coverHeaders: coverHeaders,
-                              hasCover: hasCover,
-                              tint: ThemeController.adaptiveColour
-                                  ? _tint
-                                  : null,
-                              trailer: _trailerFuture,
-                              // Pause the trailer once the hero has scrolled past (reuses
-                              // the same signal that fades in the app-bar title).
-                              collapsed: _showAppBarTitle,
-                              onTapFullscreen: _openTrailer,
-                              pull: _pull,
-                            ),
-                          ),
+                // Only title opacity depends on the changing sliver height.
+                // Keep the artwork, trailer and scrim widgets out of that
+                // layout builder so scrolling does not recreate their subtree.
+                flexibleSpace: Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    FlexibleSpaceBar(
+                      collapseMode: CollapseMode.parallax,
+                      background: RepaintBoundary(
+                        child: _Hero(
+                          coverUrl: coverUrl,
+                          // A backdrop is wide and needs more pixels than a tall
+                          // poster to fill the hero. Capped at 2000 so a poster
+                          // fallback stays small.
+                          imageDecodeWidth: heroIsBackdrop
+                              ? math.min(heroDecodeMaxWidth, 2000)
+                              : mobileHeroDecodeWidth(item.sourceId, 800),
+                          coverHeaders: coverHeaders,
+                          hasCover: hasCover,
+                          tint: ThemeController.adaptiveColour
+                              ? _tint
+                              : null,
+                          trailer: _trailerFuture,
+                          // Pause the trailer once the hero has scrolled past (reuses
+                          // the same signal that fades in the app-bar title).
+                          collapsed: _showAppBarTitle,
+                          onTapFullscreen: _openTrailer,
+                          pull: _pull,
                         ),
-                        // Over the CURRENT visible banner, so its bottom edge is
-                        // always faded into the page, even while it collapses.
-                        Positioned.fill(
-                          child: _HeroFade(
-                            tint: ThemeController.adaptiveColour ? _tint : null,
-                          ),
+                      ),
+                    ),
+                    // Over the CURRENT visible banner, so its bottom edge is
+                    // always faded into the page, even while it collapses.
+                    Positioned.fill(
+                      child: _HeroFade(
+                        tint: ThemeController.adaptiveColour ? _tint : null,
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: AnimatedBuilder(
+                        animation: _scrollController,
+                        builder: (context, _) => FloatingGlassTopScrim(
+                          scrollProgress: _headerScrollProgress,
+                          color: ThemeController.adaptiveColour
+                              ? (_tint.value ?? AppColors.bg)
+                              : AppColors.bg,
                         ),
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: AnimatedBuilder(
-                            animation: _scrollController,
-                            builder: (context, _) => FloatingGlassTopScrim(
-                              scrollProgress: _headerScrollProgress,
-                              color: ThemeController.adaptiveColour
-                                  ? (_tint.value ?? AppColors.bg)
-                                  : AppColors.bg,
-                            ),
-                          ),
-                        ),
-                        // Title and genres on the banner. They fade away as the
-                        // banner closes up into the top bar.
-                        Positioned.fill(
-                          child: Opacity(
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final topPad = MediaQuery.paddingOf(context).top;
+                          final min = kToolbarHeight + topPad;
+                          final max = _heroHeight + topPad;
+                          final open = ((box.maxHeight - min) / (max - min))
+                              .clamp(0.0, 1.0);
+                          return Opacity(
                             opacity: ((open - 0.35) / 0.45).clamp(0.0, 1.0),
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                wide ? wideSideInset(context) : 16,
-                                0,
-                                16,
-                                wide ? 20 : 10,
-                              ),
-                              child: OverflowBox(
-                                alignment: wide
-                                    ? Alignment.bottomLeft
-                                    : Alignment.bottomCenter,
-                                minHeight: 0,
-                                maxHeight: 400,
-                                child: titleBlock,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                            child: titleBlockForScroll,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
 

@@ -5,8 +5,41 @@ import 'package:watch_app/core/theme/app_colors.dart';
 import 'package:watch_app/core/ui/floating_glass_header.dart';
 import 'package:watch_app/core/ui/glass_prefs.dart';
 import 'package:watch_app/core/ui/settings_widgets.dart';
+import 'package:watch_app/core/ui/settings_search_target.dart';
 
 void main() {
+  testWidgets('settings sliver uses stable viewport width while scrolling', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LayoutBuilder(
+            builder: (context, constraints) => CustomScrollView(
+              controller: controller,
+              slivers: [
+                SettingsSearchList(
+                  children: List.generate(
+                    50,
+                    (i) => SizedBox(height: 64, child: Text('Row $i')),
+                  ),
+                ).asSliver(context, viewportWidth: constraints.maxWidth),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(SliverLayoutBuilder), findsNothing);
+    final before = tester.widget<SliverList>(find.byType(SliverList));
+    controller.jumpTo(450);
+    await tester.pump();
+    expect(tester.widget<SliverList>(find.byType(SliverList)), same(before));
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets(
     'floating glass settings only change tint at the scroll threshold',
     (tester) async {

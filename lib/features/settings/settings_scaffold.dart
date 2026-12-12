@@ -71,7 +71,7 @@ class _SettingsScaffoldState extends State<SettingsScaffold> {
     if (widget.topOverlay == null) _hide.onScroll(notification);
     if (notification is ScrollUpdateNotification &&
         notification.metrics.axis == Axis.vertical) {
-      final next = notification.metrics.pixels.clamp(0.0, 120.0);
+      final next = notification.metrics.pixels.clamp(0.0, 48.0);
       if (next != _scrollOffset.value) _scrollOffset.value = next;
     }
     return widget.onScroll?.call(notification) ?? false;
@@ -109,8 +109,8 @@ class _SettingsScaffoldState extends State<SettingsScaffold> {
               NotificationListener<ScrollNotification>(
                 onNotification: _handleScroll,
                 child: RepaintBoundary(
-                  child: Builder(
-                    builder: (context) {
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
                       final list = widget.body;
                       const cacheExtent = ScrollCacheExtent.pixels(600);
                       return list is SettingsSearchList &&
@@ -120,7 +120,13 @@ class _SettingsScaffoldState extends State<SettingsScaffold> {
                               scrollCacheExtent: cacheExtent,
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              slivers: [header, list.asSliver(context)],
+                              slivers: [
+                                header,
+                                list.asSliver(
+                                  context,
+                                  viewportWidth: constraints.maxWidth,
+                                ),
+                              ],
                             )
                           : NestedScrollView(
                               headerSliverBuilder: (_, _) => [header],
