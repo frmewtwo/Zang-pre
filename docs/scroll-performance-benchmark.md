@@ -24,3 +24,12 @@ Four independently installable profile artifacts share the same revision and ins
 - minimal: plain Flutter list without normal app bootstrap, package com.spyou.watch_app.perf.minimal. Scroll for 20 seconds repeatedly and use the app-bar Copy button to share the log. Same native host, no glass or artwork.
 
 Do not compare different cold caches, temperatures or settings. Screen labels in frame logs are inferred from the nearest screen/scaffold ancestor of vertical scroll notifications and the raw engine timestamp; boundaries can include one transition frame. Unknown/idle batches are not screen-specific. The summary does not count physical display presentation misses. A black-screen Skia variant or an inconclusive minimal test is a diagnostic result, not permission to change the default renderer.
+
+
+## Follow-up optimization phases
+
+The four-way diagnostic experiment is complete. Normal branch pushes now build just the baseline benchmark; the full matrix remains available via Run workflow, full_matrix=true. No production renderer change is made.
+
+1. Reduce redundant compositing layers and shader preference listeners while retaining exact animation and widget identity.
+2. Batch shelf prefetch work and bound simultaneous speculative decodes across shelves. Visible image loading remains independent, with the same decode dimensions and existing fallback paths. Use native provider dispatch for native covers.
+3. Run existing scroll/appearance regressions plus prefetch scheduling tests and produce one ARM64 benchmark. Compare warm, matched scroll journeys for each screen before declaring any improvement. Raster layer costs still require device tracing; no target FPS is guaranteed.
