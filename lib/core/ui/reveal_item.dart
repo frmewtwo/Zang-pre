@@ -49,6 +49,14 @@ class _RevealItemState extends State<RevealItem>
   AnimationController? _c;
   bool _fired = false;
 
+  /// True once the entrance has fully played (or was skipped via
+  /// [RevealItem.startShown]). From then on the build returns the bare child:
+  /// no VisibilityDetector registration (the controller walks every
+  /// registered rect each 80ms batch for the element's whole life), no
+  /// AnimatedBuilder, no controller. The entrance is one-shot, so nothing
+  /// visual is lost by retiring the machinery afterwards.
+  bool _done = false;
+
   /// Stagger starter. Cancellable (unlike a bare Future.delayed) so an item
   /// that unmounts mid-cascade — mode switch, tab switch, fast scroll — never
   /// leaves a dangling timer behind.
@@ -80,18 +88,40 @@ class _RevealItemState extends State<RevealItem>
     if (widget.startShown) {
       _c!.value = 1;
       _fired = true;
+      _done = true;
+    } else {
+      _c!.addStatusListener(_onAnimStatus);
+    }
+  }
+
+  void _onAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && !_done) {
+      setState(() => _done = true);
     }
   }
 
   @override
   void dispose() {
     _starter?.cancel();
+    _c?.removeStatusListener(_onAnimStatus);
     _c?.dispose();
     super.dispose();
   }
 
   void _onVisible(VisibilityInfo info) {
-    if (_fired || !mounted || info.visibleFraction <= 0) return;
+    if (!mounted) return;
+    if (info.visibleFraction <= 0) {
+      // Scrolled back out during the stagger, before the animation started:
+      // cancel the pending start and allow a fresh reveal when it returns,
+      // instead of animating a card nobody can see.
+      if (_starter?.isActive ?? false) {
+        _starter!.cancel();
+        _starter = null;
+        _fired = false;
+      }
+      return;
+    }
+    if (_fired) return;
     _fired = true;
     if (!(widget.shouldReveal?.call() ?? true)) {
       _c?.value = 1;
@@ -110,7 +140,7 @@ class _RevealItemState extends State<RevealItem>
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    if (c == null) return widget.child;
+    if (c == null || _done) return widget.child;
     return VisibilityDetector(
       key: _visKey,
       onVisibilityChanged: _onVisible,
