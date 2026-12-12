@@ -8,6 +8,31 @@ import 'package:watch_app/core/ui/settings_widgets.dart';
 import 'package:watch_app/core/ui/settings_search_target.dart';
 
 void main() {
+  testWidgets('flat floating circle preserves its button key and tap', (
+    tester,
+  ) async {
+    final oldGlass = GlassPrefs.glass;
+    GlassPrefs.glass = false;
+    addTearDown(() => GlassPrefs.glass = oldGlass);
+    const key = ValueKey('flat-circle');
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FloatingGlassCircleButton(
+            buttonKey: key,
+            icon: Icons.close,
+            onPressed: () => taps++,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(key), findsOneWidget);
+    await tester.tap(find.byKey(key));
+    expect(taps, 1);
+  });
+
+
   testWidgets('scroll projections only rebuild when their value changes', (
     tester,
   ) async {
