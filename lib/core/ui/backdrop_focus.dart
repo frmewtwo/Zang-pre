@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 
 import 'image_fade.dart';
+import 'artwork_work_queue.dart';
 
 /// Where the subject sits across a wide backdrop, so a tall hero that crops it
 /// can keep that part in frame instead of always cutting from the middle.
@@ -433,23 +434,28 @@ Future<BackdropFocus?> _compute(ImageProvider provider, String key) async {
     // No timeout of its own: this fetches the very picture the hero is about to
     // show, so it cannot hold the hero up longer than the picture itself would.
     final image = await _loadImage(ResizeImage(provider, width: _sampleWidth));
+    final width = image.width;
+    final height = image.height;
+    final ByteData? bytes;
     try {
-      final bytes = await image.toByteData(
+      bytes = await image.toByteData(
         format: ui.ImageByteFormat.rawStraightRgba,
       );
-      if (bytes != null) {
-        // Off the UI isolate: the analysis is about 13 ms of pure number crunching.
-        final cols = await compute(_analyzeOnce, (
-          bytes.buffer.asUint8List(),
-          image.width,
-          image.height,
-        ));
-        if (cols.isNotEmpty) {
-          result = BackdropFocus(cols, image.width / image.height);
-        }
-      }
     } finally {
       image.dispose();
+    }
+    if (bytes != null) {
+      final sample = (
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        width,
+        height,
+      );
+      final cols = await artworkAnalysisQueue.run(
+        () => compute(_analyzeOnce, sample, debugLabel: 'backdropFocus'),
+      );
+      if (cols.isNotEmpty) {
+        result = BackdropFocus(cols, width / height);
+      }
     }
   } catch (_) {
     // No focus data: the hero keeps the centred crop.

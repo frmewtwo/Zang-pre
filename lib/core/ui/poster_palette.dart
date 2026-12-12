@@ -11,6 +11,7 @@ import 'package:palette_generator/palette_generator.dart';
 import '../theme/app_colors.dart';
 import 'native_cover_provider.dart';
 import 'adaptive_palette.dart';
+import 'artwork_work_queue.dart';
 
 /// Dominant colours already extracted, keyed by cover URL, so swiping back
 /// through a carousel never re-decodes the same artwork.
@@ -72,20 +73,24 @@ Future<Color?> _extractPalette(
     Color? c;
     if (adaptive) {
       final image = await _loadPaletteImage(provider);
+      final ByteData? bytes;
       try {
-        final bytes = await image.toByteData(
+        bytes = await image.toByteData(
           format: ui.ImageByteFormat.rawStraightRgba,
         );
-        if (bytes != null) {
-          final argb = await compute(
-            _adaptiveArgb,
-            bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-            debugLabel: 'posterPalette',
-          );
-          if (argb != null) c = Color(argb);
-        }
       } finally {
+        // Queued CPU work only retains the small sample, not engine images.
         image.dispose();
+      }
+      if (bytes != null) {
+        final rgba = bytes.buffer.asUint8List(
+          bytes.offsetInBytes,
+          bytes.lengthInBytes,
+        );
+        final argb = await artworkAnalysisQueue.run(
+          () => compute(_adaptiveArgb, rgba, debugLabel: 'posterPalette'),
+        );
+        if (argb != null) c = Color(argb);
       }
     } else {
       final pal = await PaletteGenerator.fromImageProvider(

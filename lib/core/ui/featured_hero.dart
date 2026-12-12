@@ -219,8 +219,9 @@ class _FeaturedHeroState extends State<FeaturedHero> {
     final item = widget.item;
     final cover = _art(item);
     final hasCover = cover != null && cover.isNotEmpty;
-    final mq = MediaQuery.of(context);
-    final memW = (mq.size.width * mq.devicePixelRatio).round();
+    final memW = (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context))
+        .round();
     final tint = _artColor ?? AppColors.surface2;
     final pageColor = _bgTint ?? AppColors.bg;
 

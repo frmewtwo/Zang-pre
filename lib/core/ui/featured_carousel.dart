@@ -424,7 +424,8 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
     if (_count == 0) return SizedBox(height: heroHeight);
 
     if (_shouldAutoAdvance) {
-      final mq = MediaQuery.of(context);
+      final screenSize = MediaQuery.sizeOf(context);
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       _imagePreloader.warm(
         context,
         _pages,
@@ -441,10 +442,10 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> with RouteAware {
           unawaited(backdropFocusFor(base, key: url));
           return heroImage(
             base,
-            screenWidth: (mq.size.width * mq.devicePixelRatio).round(),
+            screenWidth: (screenSize.width * dpr).round(),
             cardHeight: heroCardDecodeHeight(
-              mq.size.height,
-              mq.devicePixelRatio,
+              screenSize.height,
+              dpr,
             ),
           );
         },
