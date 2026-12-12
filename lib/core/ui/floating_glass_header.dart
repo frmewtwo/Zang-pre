@@ -248,7 +248,12 @@ class FloatingGlassCircleButton extends StatelessWidget {
         if (tooltip != null && tooltip!.isNotEmpty) {
           flat = Tooltip(message: tooltip!, child: flat);
         }
-        return Semantics(button: true, label: tooltip, child: flat);
+        return Semantics(
+          key: buttonKey,
+          button: true,
+          label: tooltip,
+          child: flat,
+        );
       }
       // GlassButton gives the dock's jelly press + drag stretch.
       Widget button = GlassButton.custom(
@@ -643,6 +648,62 @@ class _FloatingGlassPageAppBar extends StatelessWidget
   }
 }
 
+/// Rebuilds a scroll-dependent widget only when its projected input changes.
+/// The scrim can still fade continuously, while glass controls whose shader
+/// tint has only two states need not rebuild at each intermediate offset.
+class ScrollProjectionBuilder<T> extends StatefulWidget {
+  const ScrollProjectionBuilder({
+    super.key,
+    required this.listenable,
+    required this.select,
+    required this.builder,
+  });
+
+  final Listenable listenable;
+  final T Function() select;
+  final Widget Function(BuildContext, T) builder;
+
+  @override
+  State<ScrollProjectionBuilder<T>> createState() =>
+      _ScrollProjectionBuilderState<T>();
+}
+
+class _ScrollProjectionBuilderState<T>
+    extends State<ScrollProjectionBuilder<T>> {
+  late T _value;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.select();
+    widget.listenable.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScrollProjectionBuilder<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listenable != widget.listenable) {
+      oldWidget.listenable.removeListener(_changed);
+      widget.listenable.addListener(_changed);
+    }
+    _value = widget.select();
+  }
+
+  void _changed() {
+    final next = widget.select();
+    if (_value != next) setState(() => _value = next);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _value);
+}
+
 /// Tracks scroll direction so a floating top bar can slide away on the way
 /// down and come back on the way up. Feed it from a [NotificationListener].
 class FloatingGlassScrollHide {
@@ -693,12 +754,53 @@ class FloatingGlassHideOnScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: hide,
-    builder: (context, hidden, child) => AnimatedSlide(
-      offset: hidden ? const Offset(0, -1.4) : Offset.zero,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      child: IgnorePointer(ignoring: hidden, child: child),
-    ),
+    builder: (context, hidden, child) =>
+        _SlidingGlassHeader(hidden: hidden, child: child!),
     child: child,
+  );
+}
+
+/// Keep the exact slide and layout, but stop painting the fully hidden glass
+/// subtree. Its shader is not needed until the next reveal. Retain all state
+/// and the full layout footprint, including overflowing header scrims.
+class _SlidingGlassHeader extends StatefulWidget {
+  const _SlidingGlassHeader({required this.hidden, required this.child});
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  State<_SlidingGlassHeader> createState() => _SlidingGlassHeaderState();
+}
+
+class _SlidingGlassHeaderState extends State<_SlidingGlassHeader> {
+  late bool _settledHidden = widget.hidden;
+
+  @override
+  void didUpdateWidget(covariant _SlidingGlassHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.hidden) _settledHidden = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSlide(
+    offset: widget.hidden ? const Offset(0, -1.4) : Offset.zero,
+    duration: const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
+    onEnd: () {
+      if (widget.hidden && !_settledHidden) {
+        setState(() => _settledHidden = true);
+      }
+    },
+    child: IgnorePointer(
+      ignoring: widget.hidden,
+      child: Visibility(
+        visible: !_settledHidden,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: widget.child,
+      ),
+    ),
   );
 }

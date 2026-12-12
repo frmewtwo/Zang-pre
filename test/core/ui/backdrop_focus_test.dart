@@ -22,7 +22,58 @@ Uint8List _frame(int w, int h, {required int from, required int to}) {
   return px;
 }
 
+class _HandleImage extends ImageProvider<_HandleImage> {
+  const _HandleImage(this.image);
+  final ui.Image image;
+
+  @override
+  Future<_HandleImage> obtainKey(ImageConfiguration configuration) async => this;
+
+  @override
+  ImageStreamCompleter loadImage(
+    _HandleImage key,
+    ImageDecoderCallback decode,
+  ) => OneFrameImageStreamCompleter(
+    Future.value(ImageInfo(image: image.clone())),
+  );
+}
+
 void main() {
+  testWidgets('focus sampling releases its image handles after eviction', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 96, 54),
+        ui.Paint()..color = const ui.Color(0xFF805050),
+      );
+      final picture = recorder.endRecording();
+      final result = await picture.toImage(96, 54);
+      picture.dispose();
+      return result;
+    }))!;
+    final provider = _HandleImage(image);
+    final sampled = ResizeImage(provider, width: 96);
+    try {
+      expect(image.debugGetOpenHandleStackTraces(), hasLength(1));
+      final focus = await tester.runAsync(
+        () => backdropFocusFor(provider, key: 'focus-handle-cleanup'),
+      );
+      expect(focus, isNotNull);
+      await tester.runAsync(() => sampled.evict());
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      expect(image.debugGetOpenHandleStackTraces(), hasLength(1));
+    } finally {
+      await tester.runAsync(() => sampled.evict());
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      image.dispose();
+    }
+  });
+
   test('subject on the left pulls the crop left', () {
     final cols = analyzeColumns(_frame(96, 54, from: 4, to: 24), 96, 54);
     expect(horizontalBias(cols, 0.4), lessThan(-0.3));

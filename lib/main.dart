@@ -23,6 +23,7 @@ import 'core/boot_network.dart';
 import 'core/di/injector.dart';
 import 'core/ui/glass_prefs.dart';
 import 'core/ui/performance_prefs.dart';
+import 'core/ui/frame_timing_probe.dart';
 import 'core/ui/splash_style.dart';
 import 'core/hive/safe_box.dart';
 import 'core/discord/discord_rpc.dart';
@@ -195,6 +196,9 @@ Future<void> main() async {
       WidgetsFlutterBinding.ensureInitialized();
       unawaited(LiquidGlassWidgets.initialize(enablePerformanceMonitor: false));
       await AppLogger.instance.init();
+      if (const bool.fromEnvironment('ZANGETSU_FRAME_BENCH')) {
+        FrameTimingProbe(log: AppLogger.instance.log).start();
+      }
       // Mirror debugPrint into the log (still prints to the console too).
       final origDebugPrint = debugPrint;
       debugPrint = (String? message, {int? wrapWidth}) {

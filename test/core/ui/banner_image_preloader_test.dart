@@ -75,6 +75,53 @@ void main() {
     });
   }
 
+  testWidgets('hidden carousel cancels late logo work and can warm again', (
+    tester,
+  ) async {
+    final logos = _Logos()..pending = Completer<String?>();
+    sl.registerSingleton<TitleLogoService>(logos);
+    final loaded = <ImageProvider>[];
+    final items = List.generate(
+      2,
+      (i) => MediaItem(
+        id: '$i',
+        title: '$i',
+        url: '/$i',
+        type: ProviderType.anime,
+        sourceId: 'test',
+      ),
+    );
+    final artwork = MemoryImage(Uint8List(1));
+    final preloader = BannerImagePreloader(
+      loadImage: (image, context) async {
+        loaded.add(image);
+      },
+    );
+    Widget page() => MaterialApp(
+      home: Builder(
+        builder: (context) {
+          preloader.warm(context, items, 0, artwork: (_) => artwork);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpWidget(page());
+    await tester.pump();
+    expect(loaded, [artwork]);
+    expect(logos.requested, ['1']);
+
+    preloader.cancelPending();
+    logos.pending!.complete('https://example.test/logo.png');
+    await tester.pump();
+    expect(loaded, [artwork]);
+
+    await tester.pumpWidget(page());
+    await tester.pump();
+    expect(loaded, hasLength(3));
+    expect(logos.requested, ['1', '1']);
+    preloader.dispose();
+  });
+
   testWidgets('disposal stops late logo downloads', (tester) async {
     final logos = _Logos()..pending = Completer<String?>();
     sl.registerSingleton<TitleLogoService>(logos);

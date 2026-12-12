@@ -682,17 +682,29 @@ class _EpisodesTabState extends State<_EpisodesTab> {
     showAppToast(context, context.l10n.queuedChapters(chapters.length));
   }
 
+  // Build the first-match lookup once, rather than scanning the entire
+  // series for each lazily mounted episode or chapter while scrolling.
+  // putIfAbsent preserves List.indexOf semantics for equal duplicate entries.
+  Map<Episode, int> _firstEpisodeIndices() {
+    final indices = <Episode, int>{};
+    for (var i = 0; i < widget.eps.length; i++) {
+      indices.putIfAbsent(widget.eps[i], () => i);
+    }
+    return indices;
+  }
+
   Widget _buildList(
     ResumeStore store,
     List<Episode> visible,
     int offset,
     int total,
   ) {
+    final indices = _firstEpisodeIndices();
     return SliverList.builder(
       itemCount: visible.length,
       itemBuilder: (context, i) {
         final ep = visible[i];
-        final fullIndex = widget.eps.indexOf(ep);
+        final fullIndex = indices[ep] ?? -1;
         final st = _stateFor(store, ep, fullIndex);
         final fallbackNumber = _reverseList
             ? total - offset - i
@@ -768,6 +780,7 @@ class _EpisodesTabState extends State<_EpisodesTab> {
     int offset,
     int total,
   ) {
+    final indices = _firstEpisodeIndices();
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
       sliver: SliverGrid.builder(
@@ -780,7 +793,7 @@ class _EpisodesTabState extends State<_EpisodesTab> {
         itemCount: visible.length,
         itemBuilder: (context, i) {
           final ep = visible[i];
-          final fullIndex = widget.eps.indexOf(ep);
+          final fullIndex = indices[ep] ?? -1;
           final st = _stateFor(store, ep, fullIndex);
           final fallbackNumber = _reverseList
               ? total - offset - i
