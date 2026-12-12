@@ -182,6 +182,11 @@ class _RootShellState extends State<RootShell>
   late final AnimationController _switchCtrl;
   late final Animation<double> _switch;
 
+  /// 0.4 → 1.0 alpha over [_switch], driven through a FadeTransition's
+  /// composited layer alpha instead of an Opacity widget's saveLayer over
+  /// the whole tab body for the 200ms switch.
+  late final Animation<double> _switchFade;
+
   @override
   void initState() {
     super.initState();
@@ -191,6 +196,10 @@ class _RootShellState extends State<RootShell>
       value: 1,
     );
     _switch = CurvedAnimation(parent: _switchCtrl, curve: Curves.easeOutCubic);
+    _switchFade = Tween<double>(
+      begin: 0.4,
+      end: 1.0,
+    ).animate(_switch);
     _navPrefs.addListener(_onTabsChanged);
     ZModePrefs.revision.addListener(_onZMode);
     if (sl.isRegistered<ViewerProfileStore>()) {
@@ -304,7 +313,15 @@ class _RootShellState extends State<RootShell>
     if (tab == _tab) return; // Re-tapping the current tab: no transition.
     DockScrollCollapse.reset();
     _selectedTab.value = tab;
-    _switchCtrl.forward(from: 0);
+    // Retarget from the current value when a switch is already running:
+    // re-tapping mid-transition continues the fade instead of snapping
+    // opacity back to 0.4. At rest the controller sits at 1.0, so a fresh
+    // switch still replays from 0 as before.
+    if (_switchCtrl.isAnimating) {
+      _switchCtrl.forward();
+    } else {
+      _switchCtrl.forward(from: 0);
+    }
     if (tab == DockTab.myList && sl.isRegistered<MyListStore>()) {
       unawaited(sl<MyListStore>().pullFromCloud());
     }
@@ -385,24 +402,32 @@ class _RootShellState extends State<RootShell>
           key: ValueKey(
             '$profileId:${t.name}:${ThemeController.revision.value}',
           ),
+          // TickerMode mutes every ticker/animation in hidden tabs (they stay
+          // mounted with scroll + state intact, but stop ticking heroes,
+          // carousels and entrance animations nobody can see). The selected
+          // tab's tickers are untouched; muted tickers resume where they
+          // stopped when the tab becomes active again.
           child: !_visitedTabs.contains(t)
               ? const SizedBox.shrink()
-              : switch (t) {
-                  DockTab.home => HomeInAppMessaging(
-                    selected: _tab == DockTab.home,
-                    child: deferInactiveTabs ? _deferredHomePage : _homePage,
-                  ),
-                  DockTab.search => _searchPage,
-                  DockTab.myList => const MyListScreen(),
-                  DockTab.profile => const SettingsScreen(
-                    showBackButton: false,
-                  ),
-                  // Both normally get pushed with a back button; as tabs they own the
-                  // whole screen, so their own back affordance is suppressed.
-                  DockTab.downloads => const DownloadsScreen(showBack: false),
-                  DockTab.history => const HistoryScreen(showBack: false),
-                  DockTab.sources => const BrowseSourcesScreen(),
-                },
+              : TickerMode(
+                  enabled: t == _tab,
+                  child: switch (t) {
+                    DockTab.home => HomeInAppMessaging(
+                      selected: _tab == DockTab.home,
+                      child: deferInactiveTabs ? _deferredHomePage : _homePage,
+                    ),
+                    DockTab.search => _searchPage,
+                    DockTab.myList => const MyListScreen(),
+                    DockTab.profile => const SettingsScreen(
+                      showBackButton: false,
+                    ),
+                    // Both normally get pushed with a back button; as tabs they own the
+                    // whole screen, so their own back affordance is suppressed.
+                    DockTab.downloads => const DownloadsScreen(showBack: false),
+                    DockTab.history => const HistoryScreen(showBack: false),
+                    DockTab.sources => const BrowseSourcesScreen(),
+                  },
+                ),
         ),
     ];
   }
@@ -455,8 +480,11 @@ class _RootShellState extends State<RootShell>
                   builder: (context, child) {
                     final v = _switch.value;
                     // Incoming tab fades in from 0.4 and slides up 20px. Never blanks.
-                    return Opacity(
-                      opacity: 0.4 + 0.6 * v,
+                    // FadeTransition (not Opacity): same 0.4→1 alpha curve
+                    // through a composited layer alpha, no fullscreen
+                    // saveLayer blend per frame of the switch.
+                    return FadeTransition(
+                      opacity: _switchFade,
                       child: Transform.translate(
                         offset: Offset(0, (1 - v) * 20),
                         child: child,
@@ -880,17 +908,10 @@ class _LiquidGlassTabBar extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        builder: (context, rawProgress, _) {
-          // The collapse runs at display refresh (up to 120Hz) the moment
-          // scrolling starts — rebuilding the whole glass tab bar with
-          // churning font sizes/spacing every tick is exactly the scroll-
-          // start hitch this bar used to cause. Two changes, same end
-          // states: the label metrics stay CONSTANT (labels fade out via
-          // their colour alpha below, a paint-only change, instead of
-          // being re-laid-out at a new font size every frame), and the
-          // remaining width/height travel is quantized to steps the eye
-          // can't separate but the layout pass can skip between.
-          final progress = (rawProgress * 30).round() / 30;
+        builder: (context, progress, _) {
+          // Collapse motion is deliberately NOT quantized/frozen here: the
+          // label shrink and continuous travel are part of the dock's feel.
+          // The RepaintBoundary below keeps its repaints out of the page.
           return Align(
             alignment: modesEnabled ? Alignment.centerRight : Alignment.center,
             child: SizedBox(
@@ -906,8 +927,8 @@ class _LiquidGlassTabBar extends StatelessWidget {
                   barBorderRadius: 30,
                   tabPadding: const EdgeInsets.symmetric(horizontal: 2),
                   iconSize: 22,
-                  labelFontSize: 10,
-                  iconLabelSpacing: 4,
+                  labelFontSize: math.max(0.01, 10 * (1 - progress)),
+                  iconLabelSpacing: 4 * (1 - progress),
                   quality: quality,
                   backgroundQuality: progress == 0 || progress == 1
                       ? quality
