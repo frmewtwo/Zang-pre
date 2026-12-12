@@ -36,8 +36,11 @@ jobs:
       - run: flutter pub get
       - run: flutter gen-l10n
       - name: Targeted analysis
+        id: targeted_analysis
         run: |
           flutter analyze lib/features/shell/retained_tab_stack.dart test/features/shell/retained_tab_stack_test.dart lib/features/shell/root_shell.dart lib/core/ui/banner_image_preloader.dart test/core/ui/banner_image_preloader_test.dart lib/core/ui/backdrop_focus.dart test/core/ui/backdrop_focus_test.dart lib/features/home/home_screen.dart lib/core/ui/floating_glass_header.dart lib/core/ui/poster_palette.dart lib/core/ui/featured_carousel.dart lib/core/ui/settings_search_target.dart lib/features/settings/settings_scaffold.dart lib/features/detail/detail_screen.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/settings/settings_mobile_visuals_test.dart
       - name: Scroll and artwork regression tests
+        # Keep analysis failures fatal, but collect test failures in the same run.
+        if: ${{ !cancelled() && (steps.targeted_analysis.outcome == 'success' || steps.targeted_analysis.outcome == 'failure') }}
         run: |
           flutter test test/features/shell/retained_tab_stack_test.dart test/features/shell/dock_search_scope_test.dart test/core/ui/banner_image_preloader_test.dart test/core/ui/backdrop_focus_test.dart test/core/ui/poster_palette_test.dart test/core/ui/featured_carousel_visibility_test.dart test/features/home/home_rows_slivers_test.dart test/features/settings/settings_mobile_visuals_test.dart test/features/settings/settings_screen_test.dart test/features/detail/episode_filter_test.dart

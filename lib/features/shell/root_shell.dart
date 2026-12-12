@@ -164,7 +164,6 @@ class _RootShellState extends State<RootShell>
   /// within 2s exits the app; the first just shows the "press back again" toast.
   DateTime? _lastBackPress;
   final ValueNotifier<int> _searchFocusSignal = ValueNotifier<int>(0);
-  final GlobalKey _profileDockKey = GlobalKey();
   late final _homePage = HomeScreen(activeDockTab: _selectedTab);
   late final _deferredHomePage = HomeScreen(
     activeDockTab: _selectedTab,
