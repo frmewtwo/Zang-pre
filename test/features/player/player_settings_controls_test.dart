@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:watch_app/core/app_mode.dart';
 import 'package:watch_app/core/di/injector.dart';
 import 'package:watch_app/core/playback/playback_prefs.dart';
 import 'package:watch_app/core/ui/floating_glass_header.dart';
@@ -73,6 +74,7 @@ void main() {
       Hive.init(dir.path);
       await PlaybackPrefs.init();
       sl.registerSingleton(PlaybackPrefs());
+      sl.registerSingleton(const AppMode(isTv: false));
       await sl<PlaybackPrefs>().setSubtitleScale(1.5);
     });
     const pathChannel = MethodChannel('plugins.flutter.io/path_provider');

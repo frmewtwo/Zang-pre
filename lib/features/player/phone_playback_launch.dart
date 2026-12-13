@@ -612,6 +612,7 @@ Future<bool> launchPhonePlayback({
     onMinimizing: onMinimizing,
     glassL10n: nextUpL10nFor(context),
     playerThemeForeground: Theme.of(context).colorScheme.onSurface.toARGB32(),
+    playerAmoled: ThemeController.amoled,
     playerThemeBg: SettingsPresentation.sheetColor(context).toARGB32(),
     playerSettingsAccent: SettingsPresentation.accent(
       context,
@@ -842,6 +843,7 @@ class PhoneNativePlayer {
     int? playerThemeSurface,
     int? playerThemeSurface2,
     int? playerSettingsAccent,
+    bool playerAmoled = false,
     NextUpThemePalette? nextUpPalette,
     Map<String, String>? nextUpStrings,
   }) async {
@@ -950,7 +952,7 @@ class PhoneNativePlayer {
       playerThemeSurface2: playerThemeSurface2 ?? AppColors.surface2.toARGB32(),
       playerThemeForeground: playerThemeForeground,
       playerSettingsAccent: playerSettingsAccent,
-      playerAmoled: ThemeController.amoled,
+      playerAmoled: playerAmoled,
       canSwitchPlayer: engineFallback != null && onEngineFallback != null,
       playerSettingsSide: prefs.playerSettingsSide,
       playerRespectNotch: prefs.playerRespectNotch,
