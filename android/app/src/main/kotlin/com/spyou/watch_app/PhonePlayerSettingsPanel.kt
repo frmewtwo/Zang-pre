@@ -62,17 +62,17 @@ internal class PhonePlayerSettingsPanel(
     private val amoled = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_AMOLED, false)
     private val background = if (amoled) Color.BLACK else
         intent.getIntExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_BG, activity.getColor(R.color.launch_bg))
-    private val foreground = if (amoled) Color.WHITE else intent.getIntExtra(
+    private val foregroundColor = if (amoled) Color.WHITE else intent.getIntExtra(
         PhonePlayerIntent.EXTRA_PLAYER_THEME_FOREGROUND,
         if (ColorUtils.calculateLuminance(background) > .45) Color.BLACK else Color.WHITE,
     )
     private val group = if (amoled) 0xff121218.toInt() else intent.getIntExtra(
-        PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE, ColorUtils.blendARGB(background, foreground, .06f),
+        PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE, ColorUtils.blendARGB(background, foregroundColor, .06f),
     )
     private val neutralTile = if (amoled) 0xff22222a.toInt() else intent.getIntExtra(
-        PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE2, ColorUtils.blendARGB(group, foreground, .08f),
+        PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE2, ColorUtils.blendARGB(group, foregroundColor, .08f),
     )
-    private val border = if (amoled) 0xff22222c.toInt() else alpha(foreground, .10f)
+    private val border = if (amoled) 0xff22222c.toInt() else alpha(foregroundColor, .10f)
     private val accent = intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, activity.getColor(R.color.phone_player_accent))
     private val left = intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE) == "left"
     private val landscape get() = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -82,7 +82,7 @@ internal class PhonePlayerSettingsPanel(
         overlay.setOnClickListener { dismiss() }
         card.orientation = LinearLayout.VERTICAL
         card.isClickable = true
-        card.background = shape(background, 26, alpha(foreground, .10f))
+        card.background = shape(background, 26, alpha(foregroundColor, .10f))
         card.clipToOutline = true
         overlay.addView(card, FrameLayout.LayoutParams(0, 0))
 
@@ -90,7 +90,7 @@ internal class PhonePlayerSettingsPanel(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(12), dp(6))
         }
-        title.setTextColor(foreground)
+        title.setTextColor(foregroundColor)
         header.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
         navigation.apply {
             gravity = Gravity.CENTER
@@ -220,7 +220,7 @@ internal class PhonePlayerSettingsPanel(
             }
             section.rows.forEachIndexed { index, item ->
                 if (index > 0) rows.addView(View(activity).apply {
-                    setBackgroundColor(alpha(foreground, if (amoled) .07f else .08f))
+                    setBackgroundColor(alpha(foregroundColor, if (amoled) .07f else .08f))
                 }, LinearLayout.LayoutParams(MATCH, dp(1)).apply {
                     marginStart = dp(if (section.title == null) 12 else 64)
                 })
@@ -237,7 +237,7 @@ internal class PhonePlayerSettingsPanel(
             setPadding(dp(4), dp(12), dp(4), dp(8))
         }
         row.addView(View(activity).apply { background = shape(accent, 2) }, LinearLayout.LayoutParams(dp(3), dp(16)))
-        row.addView(label(14f, foreground, bold = true).apply {
+        row.addView(label(14f, foregroundColor, bold = true).apply {
             text = name
             setPaddingRelative(dp(8), 0, 0, 0)
         })
@@ -254,15 +254,15 @@ internal class PhonePlayerSettingsPanel(
         item.icon?.let { icon ->
             row.addView(ImageView(activity).apply {
                 setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(if (lead) accent else foreground)
+                imageTintList = ColorStateList.valueOf(if (lead) accent else foregroundColor)
                 background = shape(if (lead) alpha(accent, .16f) else neutralTile, 12)
                 setPadding(dp(10), dp(10), dp(10), dp(10))
             }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
         }
         val texts = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(label(15f, foreground, bold = true).apply { text = item.title })
+        texts.addView(label(15f, foregroundColor, bold = true).apply { text = item.title })
         (item.liveDetail?.invoke() ?: item.detail)?.let { detail ->
-            texts.addView(label(12.5f, alpha(foreground, .65f)).apply {
+            texts.addView(label(12.5f, alpha(foregroundColor, .65f)).apply {
                 text = detail
                 val liveDetail = item.liveDetail
                 if (liveDetail != null) {
@@ -303,8 +303,8 @@ internal class PhonePlayerSettingsPanel(
             row.addView(MaterialSwitch(switchContext).apply {
                 contentDescription = item.title
                 isChecked = item.toggle
-                thumbTintList = switchTint(foreground, foreground)
-                trackTintList = switchTint(accent, alpha(foreground, .26f))
+                thumbTintList = switchTint(foregroundColor, foregroundColor)
+                trackTintList = switchTint(accent, alpha(foregroundColor, .26f))
                 setOnCheckedChangeListener { _, _ -> click() }
             })
         } else {
@@ -312,7 +312,7 @@ internal class PhonePlayerSettingsPanel(
                 (item.page != null || item.action != null)
             ) "›" else null
             indicator?.let {
-                row.addView(label(22f, if (item.checked == true) accent else alpha(foreground, .55f)).apply {
+                row.addView(label(22f, if (item.checked == true) accent else alpha(foregroundColor, .55f)).apply {
                     text = it
                     setPaddingRelative(dp(8), 0, 0, 0)
                 })
