@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b819a8f7
+          ref: b819a8f78953a7d020bc2a99bd39b233a7bd23a1
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.44.7"
