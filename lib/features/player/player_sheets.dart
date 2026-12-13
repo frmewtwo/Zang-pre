@@ -562,29 +562,33 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
     final embedded = widget.onApplied != null;
-    final bottomInset = embedded ? 0.0 : MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = embedded
+        ? 0.0
+        : MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, 10 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!embedded) Container(
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(2),
+          if (!embedded)
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.surface2,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-          if (!embedded) Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Text(
-              context.l10n.searchSubtitlesOnline,
-              style: AppText.headline,
+          if (!embedded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Text(
+                context.l10n.searchSubtitlesOnline,
+                style: AppText.headline,
+              ),
             ),
-          ),
           // Language picker — defaults to the user's preferred subtitle
           // language (when set in Settings) and lets the user change it
           // per-search without leaving the sheet.
@@ -599,40 +603,44 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Flexible(child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _selectedLang.isEmpty ? '' : _selectedLang,
-                  dropdownColor: embedded
-                      ? SettingsPresentation.cardColor(context)
-                      : AppColors.surface2,
-                  style: AppText.body.copyWith(color: _toolForeground(context)),
-                  underline: const SizedBox.shrink(),
-                  items: [
-                    DropdownMenuItem(
-                      value: '',
-                      child: Text(
-                        context.l10n.any,
-                        style: AppText.body.copyWith(
-                          color: _toolForeground(context),
-                        ),
-                      ),
+                Flexible(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: _selectedLang.isEmpty ? '' : _selectedLang,
+                    dropdownColor: embedded
+                        ? SettingsPresentation.cardColor(context)
+                        : AppColors.surface2,
+                    style: AppText.body.copyWith(
+                      color: _toolForeground(context),
                     ),
-                    for (final lang in kSubtitleLanguages)
+                    underline: const SizedBox.shrink(),
+                    items: [
                       DropdownMenuItem(
-                        value: lang.iso1,
+                        value: '',
                         child: Text(
-                          lang.name,
+                          context.l10n.any,
                           style: AppText.body.copyWith(
                             color: _toolForeground(context),
                           ),
                         ),
                       ),
-                  ],
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _selectedLang = v);
-                  },
-                )),
+                      for (final lang in kSubtitleLanguages)
+                        DropdownMenuItem(
+                          value: lang.iso1,
+                          child: Text(
+                            lang.name,
+                            style: AppText.body.copyWith(
+                              color: _toolForeground(context),
+                            ),
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _selectedLang = v);
+                    },
+                  ),
+                ),
               ],
             ),
           ),

@@ -238,14 +238,17 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                     bucket: _scrollPositions,
                                     child: TweenAnimationBuilder<double>(
                                       key: ValueKey(page),
-                                      duration: PerformancePrefs.enabled ||
+                                      duration:
+                                          PerformancePrefs.enabled ||
                                               media.disableAnimations
                                           ? Duration.zero
                                           : const Duration(milliseconds: 150),
                                       curve: Curves.easeOutCubic,
                                       tween: Tween(begin: .75, end: 1),
-                                      builder: (_, opacity, child) =>
-                                          Opacity(opacity: opacity, child: child),
+                                      builder: (_, opacity, child) => Opacity(
+                                        opacity: opacity,
+                                        child: child,
+                                      ),
                                       child: Builder(builder: _body),
                                     ),
                                   ),

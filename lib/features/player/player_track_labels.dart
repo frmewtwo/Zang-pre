@@ -51,7 +51,9 @@ Language? _exactLanguage(String raw) => kSubtitleLanguages.where((language) {
 String playerTrackLanguage(String? language, String? title) {
   for (final raw in [language, title]) {
     final value = raw?.trim() ?? '';
-    if (value.isEmpty || const {'und', 'unknown', 'mul', 'zxx'}.contains(value.toLowerCase())) continue;
+    if (value.isEmpty ||
+        const {'und', 'unknown', 'mul', 'zxx'}.contains(value.toLowerCase()))
+      continue;
     final match = _localeTag.firstMatch(value);
     if (match != null &&
         (raw == language || _exactLanguage(match[1]!) != null) &&
@@ -78,7 +80,8 @@ String playerTrackLanguage(String? language, String? title) {
     undecorated = undecorated.replaceAll(RegExp(r'[()\[\]]'), '').trim();
     undecorated = undecorated.replaceFirst(_channelLabel, '').trim();
     final decoratedRegion = _regionalNames[undecorated.toLowerCase()];
-    if (decoratedRegion != null) return playerTrackLanguage(decoratedRegion, null);
+    if (decoratedRegion != null)
+      return playerTrackLanguage(decoratedRegion, null);
     final inferred = _exactLanguage(undecorated);
     if (inferred != null) return inferred.name;
     final taggedTitle = _localeTag.firstMatch(undecorated);

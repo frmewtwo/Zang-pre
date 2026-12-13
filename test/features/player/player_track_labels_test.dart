@@ -10,8 +10,14 @@ void main() {
     expect(playerTrackLanguage('pt_br', null), 'Portuguese · BR');
     expect(playerTrackLanguage('zh-Hant-TW', null), 'Chinese · Hant · TW');
     expect(playerTrackLanguage('zh-Hans', null), 'Chinese · Hans');
-    expect(playerTrackLanguage(null, 'Traditional Chinese SDH'), 'Chinese · Hant');
-    expect(playerTrackLanguage('Brazilian Portuguese', null), 'Portuguese · BR');
+    expect(
+      playerTrackLanguage(null, 'Traditional Chinese SDH'),
+      'Chinese · Hant',
+    );
+    expect(
+      playerTrackLanguage('Brazilian Portuguese', null),
+      'Portuguese · BR',
+    );
   });
 
   test('uses recognizable title metadata when language is missing', () {
