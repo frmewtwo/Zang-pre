@@ -87,7 +87,7 @@ void main() {
       await Hive.close();
       dir.deleteSync(recursive: true);
     });
-    final reset = find.byTooltip('Reset to default');
+    final reset = find.byIcon(Icons.restart_alt_rounded);
     final resetApplied = Completer<void>();
     for (final size in [const Size(300, 520), const Size(320, 240)]) {
       await tester.binding.setSurfaceSize(size);
@@ -119,6 +119,7 @@ void main() {
         220,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
