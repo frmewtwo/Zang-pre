@@ -355,6 +355,11 @@ object PhonePlayerBridge {
             i.putExtra(PhonePlayerIntent.EXTRA_CAN_SWITCH_PLAYER, call.argument<Boolean>("canSwitchPlayer") ?: false)
             i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_AMOLED, call.argument<Boolean>("playerAmoled") ?: false)
             i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE, call.argument<String>("playerSettingsSide"))
+            call.argument<Number>(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_ACCENT)?.let {
+                i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_ACCENT, it.toInt())
+            }
+            i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_GLASS,
+                call.argument<Boolean>(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_GLASS) ?: false)
             i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH, call.argument<Boolean>("playerRespectNotch") ?: false)
             i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH_LABEL, call.argument<String>("playerRespectNotchLabel"))
             i.putExtra(

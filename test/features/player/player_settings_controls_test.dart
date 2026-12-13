@@ -36,24 +36,27 @@ void main() {
                   size: 48,
                   onPressed: () {},
                 ),
-                const SettingsCard(
-                  key: cardKey,
-                  children: [Text('Tracks')],
-                ),
+                const SettingsCard(key: cardKey, children: [Text('Tracks')]),
               ],
             ),
           ),
         ),
       );
       final card = find.byKey(cardKey);
-      final surface = find.descendant(of: card, matching: find.byType(Material));
+      final surface = find.descendant(
+        of: card,
+        matching: find.byType(Material),
+      );
       expect(tester.widget<Material>(surface).color!.a, 1);
       expect(find.byType(GlassButton), findsNothing);
       GlassPrefs.glass = true;
       GlassPrefs.revision.value++;
       await tester.pump();
       expect(find.byType(GlassButton), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.byType(GlassButton)), findsNothing);
+      expect(
+        find.descendant(of: card, matching: find.byType(GlassButton)),
+        findsNothing,
+      );
       expect(tester.widget<Material>(surface).color!.a, 1);
       GlassPrefs.glass = false;
       GlassPrefs.revision.value++;
@@ -62,7 +65,9 @@ void main() {
     }
   });
 
-  testWidgets('subtitle editor stays scrollable on small screens', (tester) async {
+  testWidgets('subtitle editor stays scrollable on small screens', (
+    tester,
+  ) async {
     final dir = Directory.systemTemp.createTempSync('subtitle_editor');
     await tester.runAsync(() async {
       Hive.init(dir.path);
@@ -71,7 +76,8 @@ void main() {
       await sl<PlaybackPrefs>().setSubtitleScale(1.5);
     });
     const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(pathChannel, (_) async => dir.path);
     addTearDown(() async {
       messenger.setMockMethodCallHandler(pathChannel, null);
@@ -106,7 +112,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('The quick brown fox'), findsOneWidget);
       expect(find.byType(SettingsSlider), findsWidgets);
-      await tester.scrollUntilVisible(reset, 220, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        reset,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }

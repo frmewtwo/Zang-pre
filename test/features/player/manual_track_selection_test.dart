@@ -220,5 +220,4 @@ void main() {
     expect(player.subtitles.last.id, 'no');
     expect(sl<TitlePrefsStore>().subtitleChoice('stremio', 'show'), 'off');
   });
-
 }

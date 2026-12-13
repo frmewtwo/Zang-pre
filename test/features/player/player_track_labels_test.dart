@@ -10,12 +10,15 @@ void main() {
     expect(playerTrackLanguage('pt_br', null), 'Portuguese · BR');
     expect(playerTrackLanguage('zh-Hant-TW', null), 'Chinese · Hant · TW');
     expect(playerTrackLanguage('zh-Hans', null), 'Chinese · Hans');
+    expect(playerTrackLanguage(null, 'Traditional Chinese SDH'), 'Chinese · Hant');
+    expect(playerTrackLanguage('Brazilian Portuguese', null), 'Portuguese · BR');
   });
 
   test('uses recognizable title metadata when language is missing', () {
     expect(playerTrackLanguage('und', 'English (SDH)'), 'English');
     expect(playerTrackLanguage(null, 'English (Signs & Songs)'), 'English');
     expect(playerTrackLanguage(null, 'Track 4'), 'Unknown language');
+    expect(playerTrackLanguage('CC', 'English'), 'English');
     expect(playerTrackLanguage('ja', 'English CC'), 'Japanese');
   });
 
@@ -32,6 +35,7 @@ void main() {
 
   test('audio commentary shares the language group with regular audio', () {
     expect(playerTrackLanguage(null, 'English Commentary'), 'English');
+    expect(playerTrackLanguage(null, 'English Commentary 5.1'), 'English');
     expect(playerTrackBadges('Director Commentary 5.1', subtitles: false), [
       'Commentary',
     ]);

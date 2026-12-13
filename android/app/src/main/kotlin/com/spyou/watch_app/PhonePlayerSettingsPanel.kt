@@ -82,20 +82,25 @@ internal class PhonePlayerSettingsPanel(
 
     private val intent = activity.intent
     private val amoled = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_AMOLED, false)
-    private val background = if (amoled) Color.BLACK else
-        intent.getIntExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_BG, activity.getColor(R.color.launch_bg))
-    private val foregroundColor = if (amoled) Color.WHITE else intent.getIntExtra(
+    private val background = intent.getIntExtra(
+        PhonePlayerIntent.EXTRA_PLAYER_THEME_BG,
+        if (amoled) Color.BLACK else activity.getColor(R.color.launch_bg),
+    )
+    private val foregroundColor = intent.getIntExtra(
         PhonePlayerIntent.EXTRA_PLAYER_THEME_FOREGROUND,
         if (ColorUtils.calculateLuminance(background) > .45) Color.BLACK else Color.WHITE,
     )
-    private val group = if (amoled) 0xff121218.toInt() else intent.getIntExtra(
+    private val group = intent.getIntExtra(
         PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE, ColorUtils.blendARGB(background, foregroundColor, .06f),
     )
-    private val neutralTile = if (amoled) 0xff22222a.toInt() else intent.getIntExtra(
+    private val neutralTile = intent.getIntExtra(
         PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE2, ColorUtils.blendARGB(group, foregroundColor, .08f),
     )
-    private val border = if (amoled) 0xff22222c.toInt() else alpha(foregroundColor, .10f)
-    private val accent = intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, activity.getColor(R.color.phone_player_accent))
+    private val border = alpha(foregroundColor, .07f)
+    private val accent = intent.getIntExtra(
+        PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_ACCENT,
+        intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, activity.getColor(R.color.phone_player_accent)),
+    )
     private val left = intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE) == "left"
     private val centered = intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE) == "center"
     private val landscape get() = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

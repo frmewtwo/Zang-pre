@@ -2454,10 +2454,10 @@ class PhonePlayerActivity : Activity() {
                         qualityHeight?.takeIf { it > 0 }?.let { "${it}p" } ?: "Auto",
                         R.drawable.phone_player_quality, ::panelQuality))
                 }
-                add(PanelRow(getString(R.string.phone_player_title_subtitles), selectedTrackLabel(C.TRACK_TYPE_TEXT) ?: "Off",
-                    R.drawable.phone_player_glass_cc, page = openTracks(true)))
                 add(PanelRow("Audio", selectedTrackLabel(C.TRACK_TYPE_AUDIO) ?: "Auto",
                     R.drawable.phone_player_glass_headphones, page = openTracks(false)))
+                add(PanelRow(getString(R.string.phone_player_title_subtitles), selectedTrackLabel(C.TRACK_TYPE_TEXT) ?: "Off",
+                    R.drawable.phone_player_glass_cc, page = openTracks(true)))
                 add(PanelRow("Sleep timer", icon = R.drawable.sheet_ic_sleep, liveDetail = ::sleepValue,
                     page = { PanelSection("Sleep timer", panelSleep()) }))
             }),

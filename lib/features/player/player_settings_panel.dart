@@ -120,7 +120,9 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     final centered = prefs.playerSettingsSide == 'center';
     final background = SettingsPresentation.sheetColor(context);
     final foreground = Theme.of(context).colorScheme.onSurface;
-    final motion = widget.animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    final motion = widget.animation.drive(
+      CurveTween(curve: Curves.easeOutCubic),
+    );
     final width = (media.size.width * (centered ? .48 : .42))
         .clamp(304.0, 420.0)
         .toDouble();
@@ -181,7 +183,9 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                           shape: RoundedRectangleBorder(
                             borderRadius: landscape
                                 ? BorderRadius.circular(24)
-                                : const BorderRadius.vertical(top: Radius.circular(24)),
+                                : const BorderRadius.vertical(
+                                    top: Radius.circular(24),
+                                  ),
                           ),
                           child: SizedBox(
                             width: landscape ? width : double.infinity,
@@ -215,10 +219,16 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                         opaqueFallback: true,
                                         size: 48,
                                         tooltip: page == null
-                                            ? MaterialLocalizations.of(context).closeButtonTooltip
-                                            : MaterialLocalizations.of(context).backButtonTooltip,
+                                            ? MaterialLocalizations.of(
+                                                context,
+                                              ).closeButtonTooltip
+                                            : MaterialLocalizations.of(
+                                                context,
+                                              ).backButtonTooltip,
                                         onPressed: _back,
-                                        icon: page == null ? Icons.close : Icons.arrow_back,
+                                        icon: page == null
+                                            ? Icons.close
+                                            : Icons.arrow_back,
                                       ),
                                     ],
                                   ),
@@ -226,8 +236,16 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                 Expanded(
                                   child: PageStorage(
                                     bucket: _scrollPositions,
-                                    child: KeyedSubtree(
+                                    child: TweenAnimationBuilder<double>(
                                       key: ValueKey(page),
+                                      duration: PerformancePrefs.enabled ||
+                                              media.disableAnimations
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 150),
+                                      curve: Curves.easeOutCubic,
+                                      tween: Tween(begin: .75, end: 1),
+                                      builder: (_, opacity, child) =>
+                                          Opacity(opacity: opacity, child: child),
                                       child: Builder(builder: _body),
                                     ),
                                   ),
@@ -269,7 +287,10 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
         SettingsPresentation.cardColor(context),
       );
       final trailing = toggle != null
-          ? Switch(value: toggle, onChanged: action == null ? null : (_) => action())
+          ? Switch(
+              value: toggle,
+              onChanged: action == null ? null : (_) => action(),
+            )
           : selected == true
           ? Icon(Icons.check_rounded, color: accent, size: 20)
           : selected == false
@@ -295,19 +316,26 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
           fontSize: 13,
         ),
         title: Text(title, style: AppText.headline.copyWith(fontSize: 15)),
-        subtitle: value == null && badges.isEmpty ? null : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (value != null) Text(value),
-            if (badges.isNotEmpty)
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [for (final badge in badges) SettingsStatusBadge(label: badge)],
+        subtitle: value == null && badges.isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (value != null) Text(value),
+                  if (badges.isNotEmpty)
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final badge in badges)
+                          SettingsStatusBadge(label: badge),
+                      ],
+                    ),
+                ],
               ),
-          ],
-        ),
-        trailing: trailing ?? (action != null ? const Icon(Icons.chevron_right, size: 20) : null),
+        trailing:
+            trailing ??
+            (action != null ? const Icon(Icons.chevron_right, size: 20) : null),
         onTap: action,
       );
     },
@@ -383,14 +411,14 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               quality,
             ),
           _pageRow(
-            _PlayerSettingsPage.subtitles,
-            Icons.closed_caption_outlined,
-            subtitles,
-          ),
-          _pageRow(
             _PlayerSettingsPage.audio,
             Icons.headphones,
             track.audio.title ?? track.audio.language ?? context.l10n.auto,
+          ),
+          _pageRow(
+            _PlayerSettingsPage.subtitles,
+            Icons.closed_caption_outlined,
+            subtitles,
           ),
           _pageRow(
             _PlayerSettingsPage.sleep,
@@ -550,7 +578,11 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
           ) {
             final group = playerTrackLanguage(language, title);
             groups.putIfAbsent(group, () => []).add((
-              badges: playerTrackBadges(title, subtitles: subtitles, language: language),
+              badges: playerTrackBadges(
+                title,
+                subtitles: subtitles,
+                language: language,
+              ),
               title: title,
               detail: detail,
               selected: selected,
@@ -613,20 +645,33 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               if (!detail)
                 _row(
                   entry.key,
-                  value: entry.value.length == 1 ? '1 track' : '${entry.value.length} tracks',
+                  value: entry.value.length == 1
+                      ? '1 track'
+                      : '${entry.value.length} tracks',
                   badges: [
-                    for (final track in entry.value.where((track) => track.selected))
-                      if (track.badges.isEmpty) 'Selected' else '${track.badges.join(' · ')} selected',
+                    for (final track in entry.value.where(
+                      (track) => track.selected,
+                    ))
+                      if (track.badges.isEmpty)
+                        'Selected'
+                      else
+                        '${track.badges.join(' · ')} selected',
                   ],
                   action: () {
                     _trackLanguage = entry.key;
-                    _open(subtitles ? _PlayerSettingsPage.subtitleLanguage : _PlayerSettingsPage.audioLanguage);
+                    _open(
+                      subtitles
+                          ? _PlayerSettingsPage.subtitleLanguage
+                          : _PlayerSettingsPage.audioLanguage,
+                    );
                   },
                 )
               else if (entry.key == _trackLanguage)
                 for (final (i, track) in entry.value.indexed)
                   _choice(
-                    (track.title?.trim().isNotEmpty ?? false) ? track.title! : 'Track ${i + 1}',
+                    (track.title?.trim().isNotEmpty ?? false)
+                        ? track.title!
+                        : 'Track ${i + 1}',
                     track.selected,
                     track.pick,
                     detail: track.detail,
@@ -706,7 +751,8 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                       tooltip: context.l10n.searchSubtitlesOnline,
                       onPressed: () => _open(_PlayerSettingsPage.online),
                     ),
-                    if (controller.canTranslateSub || controller.softSubs.isNotEmpty)
+                    if (controller.canTranslateSub ||
+                        controller.softSubs.isNotEmpty)
                       FloatingGlassCircleButton(
                         opaqueFallback: true,
                         size: 48,

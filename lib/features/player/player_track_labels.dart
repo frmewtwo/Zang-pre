@@ -20,6 +20,23 @@ final _trackTypes = <String, RegExp>{
   'Commentary': RegExp(r'\bcommentary\b', caseSensitive: false),
 };
 
+final _regionalNames = <String, String>{
+  'brazilian': 'pt-BR',
+  'brazilian portuguese': 'pt-BR',
+  'latin american': 'es-419',
+  'latin american spanish': 'es-419',
+  'latino': 'es-419',
+  'simplified': 'zh-Hans',
+  'simplified chinese': 'zh-Hans',
+  'traditional': 'zh-Hant',
+  'traditional chinese': 'zh-Hant',
+};
+
+final _channelLabel = RegExp(
+  r'\s+(?:[257]\.[01]|mono|stereo|[0-9]+\s*ch)$',
+  caseSensitive: false,
+);
+
 Language? _exactLanguage(String raw) => kSubtitleLanguages.where((language) {
   return [
     language.iso1,
@@ -34,10 +51,11 @@ Language? _exactLanguage(String raw) => kSubtitleLanguages.where((language) {
 String playerTrackLanguage(String? language, String? title) {
   for (final raw in [language, title]) {
     final value = raw?.trim() ?? '';
-    if (value.isEmpty || value.toLowerCase() == 'und') continue;
+    if (value.isEmpty || const {'und', 'unknown', 'mul', 'zxx'}.contains(value.toLowerCase())) continue;
     final match = _localeTag.firstMatch(value);
     if (match != null &&
-        (raw == language || _exactLanguage(match[1]!) != null)) {
+        (raw == language || _exactLanguage(match[1]!) != null) &&
+        !_trackTypes.values.any((pattern) => pattern.hasMatch(value))) {
       final code = match[1]!.toLowerCase();
       final script = match[2]?.toLowerCase();
       final region = match[3]?.toUpperCase();
@@ -47,6 +65,8 @@ String playerTrackLanguage(String? language, String? title) {
         if (region != null) region,
       ].join(' · ');
     }
+    final regionTag = _regionalNames[value.toLowerCase()];
+    if (regionTag != null) return playerTrackLanguage(regionTag, null);
     final normalized = _exactLanguage(value);
     if (normalized != null) return normalized.name;
 
@@ -56,6 +76,9 @@ String playerTrackLanguage(String? language, String? title) {
       undecorated = undecorated.replaceAll(pattern, '');
     }
     undecorated = undecorated.replaceAll(RegExp(r'[()\[\]]'), '').trim();
+    undecorated = undecorated.replaceFirst(_channelLabel, '').trim();
+    final decoratedRegion = _regionalNames[undecorated.toLowerCase()];
+    if (decoratedRegion != null) return playerTrackLanguage(decoratedRegion, null);
     final inferred = _exactLanguage(undecorated);
     if (inferred != null) return inferred.name;
     final taggedTitle = _localeTag.firstMatch(undecorated);

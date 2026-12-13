@@ -49,6 +49,7 @@ import '../../core/tracker/tracker_hub.dart';
 import '../../core/tracker/simkl_playback_session.dart';
 import '../../core/ui/global_messenger.dart';
 import '../../core/ui/glass_prefs.dart';
+import '../../core/ui/settings_widgets.dart';
 import '../../core/ui/performance_prefs.dart';
 import 'subtitle_font_service.dart';
 import 'next_up_helpers.dart';
@@ -291,6 +292,7 @@ Map<String, dynamic> phonePlayerArgs({
   int? playerThemeBg,
   int? playerThemeSurface,
   int? playerThemeSurface2,
+  int? playerSettingsAccent,
   int? playerThemeForeground,
   bool playerAmoled = false,
   bool canSwitchPlayer = false,
@@ -395,6 +397,7 @@ Map<String, dynamic> phonePlayerArgs({
     'playerThemeBg': playerThemeBg,
     'playerThemeSurface': playerThemeSurface,
     'playerThemeSurface2': playerThemeSurface2,
+    'playerSettingsAccent': playerSettingsAccent,
     'playerThemeForeground': playerThemeForeground,
     'playerAmoled': playerAmoled,
     'canSwitchPlayer': canSwitchPlayer,
@@ -609,6 +612,16 @@ Future<bool> launchPhonePlayback({
     onMinimizing: onMinimizing,
     glassL10n: nextUpL10nFor(context),
     playerThemeForeground: Theme.of(context).colorScheme.onSurface.toARGB32(),
+    playerThemeBg: SettingsPresentation.sheetColor(context).toARGB32(),
+    playerSettingsAccent: SettingsPresentation.accent(
+      context,
+      SettingsPresentation.cardColor(context),
+    ).toARGB32(),
+    playerThemeSurface: SettingsPresentation.cardColor(context).toARGB32(),
+    playerThemeSurface2: Color.alphaBlend(
+      SettingsPresentation.iconBadgeFill(context),
+      SettingsPresentation.cardColor(context),
+    ).toARGB32(),
     nextUpPalette: nextUpPaletteFor(context),
     nextUpStrings: nextUpStringsMap(nextUpL10nFor(context)),
   );
@@ -825,6 +838,10 @@ class PhoneNativePlayer {
     void Function(bool reveal)? onMinimizing,
     AppLocalizations? glassL10n,
     int? playerThemeForeground,
+    int? playerThemeBg,
+    int? playerThemeSurface,
+    int? playerThemeSurface2,
+    int? playerSettingsAccent,
     NextUpThemePalette? nextUpPalette,
     Map<String, String>? nextUpStrings,
   }) async {
@@ -928,10 +945,11 @@ class PhoneNativePlayer {
             },
       startIndex: startIndex,
       accentColor: AppColors.accent.toARGB32(),
-      playerThemeBg: AppColors.bg.toARGB32(),
-      playerThemeSurface: AppColors.surface.toARGB32(),
-      playerThemeSurface2: AppColors.surface2.toARGB32(),
+      playerThemeBg: playerThemeBg ?? AppColors.bg.toARGB32(),
+      playerThemeSurface: playerThemeSurface ?? AppColors.surface.toARGB32(),
+      playerThemeSurface2: playerThemeSurface2 ?? AppColors.surface2.toARGB32(),
       playerThemeForeground: playerThemeForeground,
+      playerSettingsAccent: playerSettingsAccent,
       playerAmoled: ThemeController.amoled,
       canSwitchPlayer: engineFallback != null && onEngineFallback != null,
       playerSettingsSide: prefs.playerSettingsSide,

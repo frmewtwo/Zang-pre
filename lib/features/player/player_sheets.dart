@@ -34,7 +34,9 @@ enum AudioSubsFocus { audio, subtitles }
 Color _toolForeground(BuildContext context, {bool muted = false}) =>
     SettingsPresentation.of(context)
     ? Theme.of(context).colorScheme.onSurface.withValues(alpha: muted ? .65 : 1)
-    : muted ? AppColors.textSecondary : AppColors.textPrimary;
+    : muted
+    ? AppColors.textSecondary
+    : AppColors.textPrimary;
 
 class _AudioSubsSheet extends StatefulWidget {
   const _AudioSubsSheet({
@@ -559,14 +561,15 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final embedded = widget.onApplied != null;
+    final bottomInset = embedded ? 0.0 : MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, 10 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          if (!embedded) Container(
             margin: const EdgeInsets.symmetric(vertical: 10),
             width: 36,
             height: 4,
@@ -575,7 +578,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          Padding(
+          if (!embedded) Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Text(
               context.l10n.searchSubtitlesOnline,
@@ -596,9 +599,12 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                DropdownButton<String>(
+                Flexible(child: DropdownButton<String>(
+                  isExpanded: true,
                   value: _selectedLang.isEmpty ? '' : _selectedLang,
-                  dropdownColor: AppColors.surface2,
+                  dropdownColor: embedded
+                      ? SettingsPresentation.cardColor(context)
+                      : AppColors.surface2,
                   style: AppText.body.copyWith(color: _toolForeground(context)),
                   underline: const SizedBox.shrink(),
                   items: [
@@ -626,7 +632,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                     if (v == null) return;
                     setState(() => _selectedLang = v);
                   },
-                ),
+                )),
               ],
             ),
           ),
@@ -683,7 +689,9 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
           child: Text(
             _error!,
             textAlign: TextAlign.center,
-            style: AppText.body.copyWith(color: _toolForeground(context, muted: true)),
+            style: AppText.body.copyWith(
+              color: _toolForeground(context, muted: true),
+            ),
           ),
         ),
       );
@@ -1007,6 +1015,36 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
       id: id,
       onlyById: true,
     );
+    Widget slider({
+      required String title,
+      required double value,
+      required double min,
+      required double max,
+      required int divisions,
+      required String Function(double) format,
+      required ValueChanged<double> onChanged,
+    }) {
+      if (widget.inPlayerPanel) {
+        return SettingsSlider(
+          title: title,
+          value: value,
+          min: min,
+          max: max,
+          divisions: divisions,
+          format: format,
+          onChanged: onChanged,
+        );
+      }
+      return _SliderRow(
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        label: format(value),
+        onChanged: onChanged,
+      );
+    }
+
     final fontControls = <Widget>[
       header('font', context.l10n.font),
       ConstrainedBox(
@@ -1015,7 +1053,10 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
             : BoxConstraints(maxHeight: h * 0.28),
         child: ListView(
           shrinkWrap: true,
-          physics: widget.inPlayerPanel ? const NeverScrollableScrollPhysics() : null,
+          primary: false,
+          physics: widget.inPlayerPanel
+              ? const NeverScrollableScrollPhysics()
+              : null,
           padding: EdgeInsets.zero,
           children: [
             for (final f in kBundledSubtitleFonts)
@@ -1067,25 +1108,15 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
           ],
         ),
       ),
-      if (!widget.inPlayerPanel) header('textOpacity', context.l10n.textOpacity),
-      if (widget.inPlayerPanel)
-        SettingsSlider(
-          title: context.l10n.textOpacity,
-          format: (v) => '${(v * 100).round()}%',
-
+      if (!widget.inPlayerPanel)
+        header('textOpacity', context.l10n.textOpacity),
+      slider(
+        title: context.l10n.textOpacity,
+        format: (v) => '${(v * 100).round()}%',
         value: _prefs.subtitleTextOpacity,
         min: 0.1,
         max: 1,
         divisions: 9,
-        onChanged: (v) => _apply(() => _prefs.setSubtitleTextOpacity(v)),
-        )
-      else
-      _SliderRow(
-        value: _prefs.subtitleTextOpacity,
-        min: 0.1,
-        max: 1,
-        divisions: 9,
-        label: '${(_prefs.subtitleTextOpacity * 100).round()}%',
         onChanged: (v) => _apply(() => _prefs.setSubtitleTextOpacity(v)),
       ),
       header('outlineStyle', context.l10n.outlineStyle),
@@ -1125,91 +1156,50 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
           ],
         ),
       ),
-      if (!widget.inPlayerPanel) header('outlineWidth', context.l10n.outlineWidth),
-      if (widget.inPlayerPanel)
-        SettingsSlider(
-          title: context.l10n.outlineWidth,
-          format: (v) => v.toStringAsFixed(1),
-
+      if (!widget.inPlayerPanel)
+        header('outlineWidth', context.l10n.outlineWidth),
+      slider(
+        title: context.l10n.outlineWidth,
+        format: (v) => v.toStringAsFixed(1),
         value: _prefs.subtitleOutlineWidth,
         min: 0,
         max: 8,
         divisions: 16,
-        onChanged: (v) => _apply(() => _prefs.setSubtitleOutlineWidth(v)),
-        )
-      else
-      _SliderRow(
-        value: _prefs.subtitleOutlineWidth,
-        min: 0,
-        max: 8,
-        divisions: 16,
-        label: _prefs.subtitleOutlineWidth.toStringAsFixed(1),
         onChanged: (v) => _apply(() => _prefs.setSubtitleOutlineWidth(v)),
       ),
       if (!widget.inPlayerPanel) header('background', context.l10n.background),
-      if (widget.inPlayerPanel)
-        SettingsSlider(
-          title: context.l10n.background,
-          format: (v) => '${(v * 100).round()}%',
-
+      slider(
+        title: context.l10n.background,
+        format: (v) => '${(v * 100).round()}%',
         value: _prefs.subtitleBgOpacity,
         min: 0,
         max: 1,
         divisions: 10,
-        onChanged: (v) => _apply(() => _prefs.setSubtitleBgOpacity(v)),
-        )
-      else
-      _SliderRow(
-        value: _prefs.subtitleBgOpacity,
-        min: 0,
-        max: 1,
-        divisions: 10,
-        label: '${(_prefs.subtitleBgOpacity * 100).round()}%',
         onChanged: (v) => _apply(() => _prefs.setSubtitleBgOpacity(v)),
       ),
     ];
     final placementControls = <Widget>[
-      if (!widget.inPlayerPanel) header('positionLabel', context.l10n.positionLabel),
-      if (widget.inPlayerPanel)
-        SettingsSlider(
-          title: context.l10n.positionLabel,
-          format: (v) => '${v.round()}%',
-
+      if (!widget.inPlayerPanel)
+        header('positionLabel', context.l10n.positionLabel),
+      slider(
+        title: context.l10n.positionLabel,
+        format: (v) =>
+            '${v.round()}% · ${v >= 50 ? context.l10n.positionBottom : context.l10n.positionTop}',
         value: _prefs.subtitlePosition.toDouble(),
         min: 0,
         max: 100,
         divisions: 100,
-        onChanged: (v) => _apply(() => _prefs.setSubtitlePosition(v.round())),
-        )
-      else
-      _SliderRow(
-        value: _prefs.subtitlePosition.toDouble(),
-        min: 0,
-        max: 100,
-        divisions: 100,
-        label:
-            '${_prefs.subtitlePosition}% · ${_prefs.subtitlePosition >= 50 ? context.l10n.positionBottom : context.l10n.positionTop}',
         onChanged: (v) => _apply(() => _prefs.setSubtitlePosition(v.round())),
       ),
-      if (!widget.inPlayerPanel) header('subtitleSize', context.l10n.subtitleSize),
-      if (widget.inPlayerPanel)
-        SettingsSlider(
-          title: context.l10n.subtitleSize,
-          format: (v) => '${(v * 100).round()}%',
-
+      if (!widget.inPlayerPanel)
+        header('subtitleSize', context.l10n.subtitleSize),
+      slider(
+        title: context.l10n.subtitleSize,
+        format: (v) => '${(v * 100).round()}%',
         value: size.clamp(0.25, 5.0),
         min: 0.25,
         max: 5.0,
         divisions: 95,
-        onChanged: (v) => _apply(() => _prefs.setSubtitleScale(v)),
-        )
-      else
-      _SliderRow(
-        value: size.clamp(0.25, 5.0),
-        min: 0.25,
-        max: 5.0,
-        divisions: 95,
-        label: '${(size * 100).round()}%',
         onChanged: (v) => _apply(() => _prefs.setSubtitleScale(v)),
       ),
     ];
@@ -1218,25 +1208,29 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
       ...appearanceControls,
       ...placementControls,
       if (widget.settingsPage)
-        if (!widget.inPlayerPanel) header('resetToDefault', context.l10n.resetToDefault),
-      if (!widget.inPlayerPanel) Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: OutlinedButton.icon(
-          onPressed: _resetToDefault,
-          icon: const Icon(Icons.restart_alt_rounded, size: 19),
-          label: Text(context.l10n.resetToDefault),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _toolForeground(context),
-            side: BorderSide(color: AppColors.hairline),
-            padding: const EdgeInsets.symmetric(vertical: 12),
+        header('resetToDefault', context.l10n.resetToDefault),
+      if (!widget.inPlayerPanel)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: OutlinedButton.icon(
+            onPressed: _resetToDefault,
+            icon: const Icon(Icons.restart_alt_rounded, size: 19),
+            label: Text(context.l10n.resetToDefault),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _toolForeground(context),
+              side: BorderSide(color: AppColors.hairline),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
           ),
         ),
-      ),
     ];
     final preview = Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
       height: 92,
-      alignment: Alignment(0, (_prefs.subtitlePosition / 50 - 1).clamp(-1.0, 1.0).toDouble()),
+      alignment: Alignment(
+        0,
+        (_prefs.subtitlePosition / 50 - 1).clamp(-1.0, 1.0).toDouble(),
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         color: SettingsPresentation.cardColor(context),
@@ -1244,11 +1238,14 @@ class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-          context.l10n.theQuickBrownFox,
-          textAlign: TextAlign.center,
-          style: buildSubtitleTextStyle(_prefs, fontSize: 22.0 * size),
-        )),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            context.l10n.theQuickBrownFox,
+            textAlign: TextAlign.center,
+            style: buildSubtitleTextStyle(_prefs, fontSize: 22.0 * size),
+          ),
+        ),
       ),
     );
     if (widget.inPlayerPanel) {
@@ -2038,7 +2035,11 @@ class _SheetRow extends StatelessWidget {
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   )
                 else if (icon != null)
-                  Icon(icon, color: _toolForeground(context, muted: true), size: 20)
+                  Icon(
+                    icon,
+                    color: _toolForeground(context, muted: true),
+                    size: 20,
+                  )
                 else ...[
                   if (active)
                     Icon(
