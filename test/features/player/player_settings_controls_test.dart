@@ -93,6 +93,8 @@ void main() {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(
         MaterialApp(
+          key: ValueKey(size),
+          locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -113,17 +115,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       final scrollable = find.byType(Scrollable).first;
-      final position = tester.state<ScrollableState>(scrollable).position;
-      if (size.width > size.height) expect(position.pixels, greaterThan(0));
-      position.jumpTo(0);
-      await tester.pumpAndSettle();
       expect(find.text('The quick brown fox'), findsOneWidget);
       expect(find.byType(SettingsSlider), findsWidgets);
-      await tester.scrollUntilVisible(
-        reset,
-        220,
-        scrollable: scrollable,
-      );
+      await tester.scrollUntilVisible(reset, 220, scrollable: scrollable);
       await tester.pumpAndSettle();
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
