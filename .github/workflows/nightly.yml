@@ -133,6 +133,13 @@ jobs:
         with:
           subject-path: build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Upload ARM64 Nightly APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zangetsu-nightly-arm64
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
       - name: Publish Nightly Release
         uses: softprops/action-gh-release@v2
         with:

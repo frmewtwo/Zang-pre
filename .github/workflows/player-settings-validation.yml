@@ -20,6 +20,8 @@ jobs:
       ZANGETSU_NO_DISCORD: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.44.7"
@@ -30,7 +32,8 @@ jobs:
       - name: Verify changed Dart files are formatted
         id: format
         run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMR d055c313 HEAD -- lib/features/player test/features/player | grep '\.dart$')
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR d055c313 HEAD -- lib/features/player lib/core/ui/floating_glass_header.dart test/features/player | grep '\.dart$')
+          test "${#files[@]}" -gt 0
           dart format "${files[@]}"
           git diff -- "${files[@]}" > "$RUNNER_TEMP/dart-format.patch"
           git diff --exit-code -- "${files[@]}"

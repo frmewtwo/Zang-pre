@@ -189,10 +189,10 @@ class PhonePlayerActivity : Activity() {
     }
     private val glassBackdrop by lazy {
         GlassVideoBackdrop(handler, ::textureView, {
-            (glassHudActive || playerSettingsPanel != null) && glassResumed && !docked && !isInPictureInPictureMode && !controlsLocked &&
+            (if (playerSettingsPanel != null) settingsGlassHosts.isNotEmpty() else glassHudActive) && glassResumed && !docked && !isInPictureInPictureMode && !controlsLocked &&
                 window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0 &&
                 PlayerGlassDevice.useLiveBlur(
-                    intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR),
+                    if (playerSettingsPanel != null) null else intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR),
                     glassDeviceSupported,
                     glassProtection,
                     playerSettingsPanel != null || controls.visibility == View.VISIBLE,
@@ -2416,7 +2416,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun panelGlass(content: View): View {
-        if (intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR) == "off") return content
+        if (!intent.getBooleanExtra("playerSettingsGlass", true)) return content
         return GlassHostLayout(this, content).apply {
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(view: View) {
@@ -2515,16 +2515,60 @@ class PhonePlayerActivity : Activity() {
         } + mapOf("fre" to "fr", "ger" to "de", "chi" to "zh", "dut" to "nl", "rum" to "ro", "cze" to "cs", "may" to "ms")
     }
 
-    private fun panelLanguage(code: String?): String {
-        val base = code.orEmpty().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
-        if (base.isBlank() || base == "und") return "Unknown language"
-        return languageName(isoTwoByThree[base] ?: base) ?: base
+    private val panelLocaleTag = Regex("^[a-z]{2,3}(?:[-_][a-z]{4})?(?:[-_](?:[a-z]{2}|[0-9]{3}))?$", RegexOption.IGNORE_CASE)
+    private val panelTrackTypes = mapOf(
+        "SDH" to Regex("""\bSDH\b|deaf and hard of hearing""", RegexOption.IGNORE_CASE),
+        "CC" to Regex("""\bCC\b|\bclosed captions?\b""", RegexOption.IGNORE_CASE),
+        "Forced" to Regex("""\bforced\b""", RegexOption.IGNORE_CASE),
+        "Signs & Songs" to Regex("""\b(?:signs\s*(?:&|and|\+)\s*songs|songs\s*(?:&|and|\+)\s*signs)\b""", RegexOption.IGNORE_CASE),
+        "Standard" to Regex("""\b(?:standard|full|regular dialogue)\b""", RegexOption.IGNORE_CASE),
+        "Commentary" to Regex("""\bcommentary\b""", RegexOption.IGNORE_CASE),
+    )
+
+    private fun panelLanguage(code: String?, label: String? = null): String {
+        val value = code.orEmpty().trim()
+        if (!value.equals("und", true) && panelLocaleTag.matches(value)) {
+            val base = value.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+            val suffix = value.substring(base.length).replace('_', '-')
+            val locale = Locale.forLanguageTag((isoTwoByThree[base] ?: base) + suffix)
+            return listOf(locale.getDisplayLanguage(), locale.getDisplayScript(), locale.getDisplayCountry())
+                .filter { it.isNotBlank() }.joinToString(" · ")
+        }
+        for (raw in listOfNotNull(code, label)) {
+            val language = panelTrackTypes.values.fold(raw) { text, pattern -> pattern.replace(text, "") }
+                .trim(' ', '[', ']', '(', ')')
+            if (language.isNotBlank() && !language.equals("und", true) && panelLocaleTag.matches(language)) {
+                return panelLanguage(language.lowercase(Locale.ROOT))
+            }
+            Locale.getISOLanguages().firstOrNull {
+                Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).equals(language, true)
+            }?.let { return panelLanguage(it) }
+        }
+        return "Unknown language"
+    }
+
+    private fun panelTrackBadge(format: androidx.media3.common.Format, subtitles: Boolean): String? {
+        val metadata = "${format.label.orEmpty()} ${format.language.orEmpty()}"
+        fun explicit(type: String) = panelTrackTypes.getValue(type).containsMatchIn(metadata)
+        if (!subtitles) {
+            return "Commentary".takeIf { explicit(it) || format.roleFlags and C.ROLE_FLAG_COMMENTARY != 0 }
+        }
+        val badges = buildList {
+            if (explicit("SDH") || format.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0) add("SDH")
+            if (explicit("CC") || format.roleFlags and C.ROLE_FLAG_CAPTION != 0 && isEmpty()) add("CC")
+            if (explicit("Forced") || format.selectionFlags and C.SELECTION_FLAG_FORCED != 0) add("Forced")
+            if (explicit("Signs & Songs")) add("Signs & Songs")
+            if (isEmpty() && (explicit("Standard") || format.roleFlags and C.ROLE_FLAG_MAIN != 0)) add("Standard")
+        }
+        return badges.joinToString(" · ").ifBlank { null }
     }
 
     private fun panelTrackPage(subtitles: Boolean, language: String? = null): PanelSection {
         val type = if (subtitles) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
-        val groups = panelTracks(type).groupBy { (group, index) -> panelLanguage(group.getTrackFormat(index).language) }
-        val anyAudioDuplicates = !subtitles && groups.values.any { it.size > 1 }
+        val groups = panelTracks(type).groupBy { (group, index) ->
+            val format = group.getTrackFormat(index)
+            panelLanguage(format.language, format.label)
+        }
         val actions = if (subtitles) listOf(
             PanelRow("Style", page = ::panelSubtitleStyle),
             PanelRow("Online", page = ::openPanelOnlineSubtitles),
@@ -2533,13 +2577,10 @@ class PhonePlayerActivity : Activity() {
 
         fun choice(group: Tracks.Group, index: Int, name: String): PanelRow {
             val format = group.getTrackFormat(index)
-            val flags = buildList {
-                if (format.selectionFlags and C.SELECTION_FLAG_FORCED != 0) add("Forced")
-                if (format.roleFlags and C.ROLE_FLAG_CAPTION != 0) add("SDH")
-            }
             return PanelRow(
                 name,
-                detail = if (subtitles) flags.joinToString(" · ").ifEmpty { null } else audioDetail(format),
+                detail = if (subtitles) null else audioDetail(format),
+                badge = panelTrackBadge(format, subtitles),
                 checked = group.isTrackSelected(index),
                 action = {
                     val pick = TrackSelectionOverride(group.mediaTrackGroup, index)
@@ -2562,16 +2603,17 @@ class PhonePlayerActivity : Activity() {
             }
             for ((name, tracks) in groups) {
                 if (language != null && name != language) continue
-                if (language == null && tracks.size > 1) {
-                    val active = if (tracks.any { (group, index) -> group.isTrackSelected(index) }) " · Active" else ""
-                    add(PanelRow(name, "${tracks.size} tracks$active", page = { panelTrackPage(subtitles, name) }))
+                if (language == null) {
+                    val selected = tracks.firstOrNull { (group, index) -> group.isTrackSelected(index) }
+                    val badge = selected?.let { (group, index) ->
+                        panelTrackBadge(group.getTrackFormat(index), subtitles)?.let { "$it selected" } ?: "Selected"
+                    }
+                    val count = if (tracks.size == 1) "1 track" else "${tracks.size} tracks"
+                    add(PanelRow(name, count, badge = badge, page = { panelTrackPage(subtitles, name) }))
                 } else {
                     tracks.forEachIndexed { i, (group, index) ->
                         val format = group.getTrackFormat(index)
-                        val label = if (language != null) format.label?.takeIf { it.isNotBlank() } ?: "Track ${i + 1}"
-                            else if (!subtitles && !anyAudioDuplicates) trackLabel(format, name) else name
-                        val row = choice(group, index, label)
-                        add(if (subtitles && language == null) row.copy(detail = "1 track") else row)
+                        add(choice(group, index, format.label?.takeIf { it.isNotBlank() } ?: "Track ${i + 1}"))
                     }
                 }
             }

@@ -47,6 +47,7 @@ internal class PhonePlayerSettingsPanel(
         val exit: Boolean = false,
         val action: (() -> Unit)? = null,
         val liveDetail: (() -> String)? = null,
+        val badge: String? = null,
     )
 
     data class Section(
@@ -73,10 +74,10 @@ internal class PhonePlayerSettingsPanel(
     private val scroll = ScrollView(activity)
     private val content = LinearLayout(activity)
     private val body = FrameLayout(activity)
-    private var pill: View? = null
     private val title = label(17f, Color.WHITE, bold = true)
     private val navigation = ImageView(activity)
     private val pages = ArrayDeque<() -> Section>()
+    private val scrollPositions = ArrayDeque<Int>()
     private var closing = false
 
     private val intent = activity.intent
@@ -104,7 +105,7 @@ internal class PhonePlayerSettingsPanel(
         overlay.setOnClickListener { dismiss() }
         card.orientation = LinearLayout.VERTICAL
         card.isClickable = true
-        card.background = shape(background, 26, alpha(foregroundColor, .10f))
+        card.background = shape(background, 24)
         card.clipToOutline = true
         overlay.addView(card, FrameLayout.LayoutParams(0, 0))
 
@@ -120,13 +121,13 @@ internal class PhonePlayerSettingsPanel(
             imageTintList = ColorStateList.valueOf(accent)
             background = RippleDrawable(
                 ColorStateList.valueOf(alpha(accent, .22f)),
-                shape(alpha(accent, .12f), 21, alpha(accent, .28f)),
+                shape(ColorUtils.blendARGB(group, accent, .12f), 24),
                 null,
             )
             setOnClickListener { back() }
         }
-        navigation.layoutParams = FrameLayout.LayoutParams(dp(38), dp(38))
-        header.addView(glass(navigation), LinearLayout.LayoutParams(dp(38), dp(38)))
+        navigation.layoutParams = FrameLayout.LayoutParams(dp(48), dp(48))
+        header.addView(glass(navigation), LinearLayout.LayoutParams(dp(48), dp(48)))
         card.addView(header)
         content.orientation = LinearLayout.VERTICAL
         scroll.isFillViewport = false
@@ -194,7 +195,7 @@ internal class PhonePlayerSettingsPanel(
         if (closing) return
         if (pages.isEmpty()) dismiss() else {
             pages.removeLast()
-            render()
+            render(position = scrollPositions.removeLastOrNull() ?: 0)
         }
     }
 
@@ -216,11 +217,11 @@ internal class PhonePlayerSettingsPanel(
         val availableHeight = (height - insets.top - bottomInset - 2 * pad).coerceAtLeast(0)
         val panelWidth = when {
             !landscape -> availableWidth
-            centered -> (width * .42f).roundToInt().coerceIn(dp(300), dp(380)).coerceAtMost(availableWidth)
-            else -> (width * .36f).roundToInt().coerceIn(dp(272), dp(336)).coerceAtMost(availableWidth)
+            centered -> (width * .48f).roundToInt().coerceIn(dp(304), dp(420)).coerceAtMost(availableWidth)
+            else -> (width * .42f).roundToInt().coerceIn(dp(304), dp(420)).coerceAtMost(availableWidth)
         }
         val panelHeight = when {
-            !landscape -> minOf(availableHeight, (height * .72f).roundToInt())
+            !landscape -> minOf(availableHeight, (height * .86f).roundToInt())
             centered -> (availableHeight * .86f).roundToInt()
             else -> availableHeight
         }
@@ -237,43 +238,38 @@ internal class PhonePlayerSettingsPanel(
         if (params.width == panelWidth && params.height == panelHeight && params.gravity == gravity &&
             params.leftMargin == l && params.topMargin == t && params.rightMargin == r && params.bottomMargin == b
         ) return
+        card.background = shape(background, 24).apply {
+            if (!landscape) {
+                val top = dp(24).toFloat()
+                cornerRadii = floatArrayOf(top, top, top, top, 0f, 0f, 0f, 0f)
+            }
+        }
         card.layoutParams = FrameLayout.LayoutParams(panelWidth, panelHeight, gravity).apply {
             setMargins(l, t, r, b)
         }
     }
 
-    private fun render(keepPosition: Boolean = false) {
-        val position = if (keepPosition) scroll.scrollY else 0
+    private fun render(keepPosition: Boolean = false, position: Int = if (keepPosition) scroll.scrollY else 0) {
         val page = pages.lastOrNull()?.invoke()
         title.text = page?.title ?: "Player settings"
         navigation.setImageResource(if (page == null) R.drawable.phone_player_close else R.drawable.phone_player_glass_back)
         navigation.contentDescription = if (page == null) "Close" else activity.getString(R.string.phone_player_desc_back)
         content.removeAllViews()
-        pill?.let(body::removeView)
-        pill = null
-        val actions = page?.actions.orEmpty()
-        content.setPadding(dp(12), dp(6), dp(12), dp(if (actions.isEmpty()) 14 else 72))
+        content.setPadding(dp(16), dp(8), dp(16), dp(20))
         page?.editor?.invoke()?.let(content::addView)
+        val actions = page?.actions.orEmpty()
         if (actions.isNotEmpty()) {
             val bar = LinearLayout(activity).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(6), 0, dp(6), 0)
-                background = shape(alpha(group, .74f), 21, alpha(accent, .28f))
+                gravity = Gravity.START
+                setPadding(0, 0, 0, dp(12))
             }
             for (action in actions) {
-                bar.addView(label(13f, foregroundColor, bold = true).apply {
-                    text = action.title
-                    gravity = Gravity.CENTER
-                    setPadding(dp(12), 0, dp(12), 0)
-                    setOnClickListener { activate(action) }
-                }, LinearLayout.LayoutParams(WRAP, dp(42)))
-            }
-            bar.layoutParams = FrameLayout.LayoutParams(WRAP, dp(42))
-            pill = glass(bar).also {
-                body.addView(it, FrameLayout.LayoutParams(WRAP, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                    bottomMargin = dp(12)
+                val button = actionButton(action.title) { activate(action) }
+                bar.addView(button, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    marginEnd = dp(8)
                 })
             }
+            content.addView(bar)
         }
         for (section in page?.let { listOf(it.copy(title = null)) } ?: root()) {
             if (section.rows.isEmpty()) continue
@@ -292,29 +288,42 @@ internal class PhonePlayerSettingsPanel(
                 rows.addView(row(item, section.title != null && index == 0))
             }
             content.addView(rows, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                bottomMargin = dp(10)
+                bottomMargin = dp(12)
             })
         }
         scroll.post { scroll.scrollTo(0, position) }
     }
 
-    private fun header(name: String) {
+    private fun actionButton(text: String, action: () -> Unit): View {
+        val button = label(14f, accent, bold = true).apply {
+            this.text = text
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = shape(ColorUtils.blendARGB(group, accent, .12f), 24)
+            setOnClickListener { action() }
+        }
+        button.layoutParams = FrameLayout.LayoutParams(MATCH, WRAP)
+        return glass(button)
+    }
+
+    private fun header(name: String, parent: LinearLayout = content) {
         val row = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(12), dp(4), dp(8))
+            setPadding(dp(4), dp(12), dp(4), dp(12))
         }
         row.addView(View(activity).apply { background = shape(accent, 2) }, LinearLayout.LayoutParams(dp(3), dp(14)))
         row.addView(label(13f, foregroundColor, bold = true).apply {
             text = name
             setPaddingRelative(dp(8), 0, 0, 0)
         })
-        content.addView(row)
+        parent.addView(row)
     }
 
     private fun row(item: Row, lead: Boolean): View {
         val row = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(48)
+            minimumHeight = dp(66)
             isSelected = item.checked == true
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
@@ -347,6 +356,13 @@ internal class PhonePlayerSettingsPanel(
                     })
                 }
             })
+        }
+        item.badge?.let { badge ->
+            texts.addView(label(11f, accent, bold = true).apply {
+                text = badge
+                background = shape(ColorUtils.blendARGB(group, accent, .15f), 12)
+                setPadding(dp(8), dp(3), dp(8), dp(3))
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
         }
         row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
 
@@ -384,6 +400,7 @@ internal class PhonePlayerSettingsPanel(
     private fun activate(item: Row) {
         when {
             item.page != null -> {
+                scrollPositions.addLast(scroll.scrollY)
                 pages.addLast(item.page)
                 render()
             }
@@ -418,41 +435,50 @@ internal class PhonePlayerSettingsPanel(
                 sample.translationY = (previewBox.height - sample.height).coerceAtLeast(0) * style.position / 100f
             }
         }
+        header("Preview", editor)
         editor.addView(previewBox, LinearLayout.LayoutParams(MATCH, dp(88)).apply { bottomMargin = dp(10) })
         paint()
-        val controls = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            background = shape(group, 20, border)
-            setPadding(dp(12), dp(8), dp(12), dp(6))
-        }
-        for (slider in sliders) {
-            val title = label(13f, foregroundColor, bold = true)
-            fun updateLabel(value: Int) { title.text = "${slider.title} · ${slider.label(value)}" }
-            updateLabel(slider.value)
-            controls.addView(title)
-            controls.addView(SeekBar(activity).apply {
-                contentDescription = slider.title
-                max = slider.max - slider.min
-                progress = (slider.value - slider.min).coerceIn(0, max)
-                progressTintList = ColorStateList.valueOf(accent)
-                thumbTintList = ColorStateList.valueOf(accent)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onStartTrackingTouch(view: SeekBar) = Unit
-                    override fun onStopTrackingTouch(view: SeekBar) = Unit
-                    override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
-                        if (!fromUser) return
-                        val value = progress + slider.min
-                        updateLabel(value)
-                        slider.onChange(value)
-                        paint()
-                    }
+        fun addControls(title: String, settings: List<Slider>) {
+            header(title, editor)
+            val controls = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = shape(group, 20, border)
+                setPadding(dp(12), dp(8), dp(12), dp(6))
+            }
+            for (slider in settings) {
+                val name = label(14f, foregroundColor, bold = true).apply { text = slider.title }
+                val valueLabel = label(13f, accent, bold = true).apply { text = slider.label(slider.value) }
+                controls.addView(LinearLayout(activity).apply {
+                    addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    addView(valueLabel)
                 })
-            }, LinearLayout.LayoutParams(MATCH, dp(36)))
+                controls.addView(SeekBar(activity).apply {
+                    contentDescription = slider.title
+                    max = slider.max - slider.min
+                    progress = (slider.value - slider.min).coerceIn(0, max)
+                    progressTintList = ColorStateList.valueOf(accent)
+                    thumbTintList = ColorStateList.valueOf(accent)
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onStartTrackingTouch(view: SeekBar) = Unit
+                        override fun onStopTrackingTouch(view: SeekBar) = Unit
+                        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+                            if (!fromUser) return
+                            val value = progress + slider.min
+                            valueLabel.text = slider.label(value)
+                            slider.onChange(value)
+                            paint()
+                        }
+                    })
+                }, LinearLayout.LayoutParams(MATCH, dp(48)))
+            }
+            editor.addView(controls)
         }
-        editor.addView(controls)
-        editor.addView(row(Row("Reset to default", action = reset), lead = false).apply {
-            background = shape(group, 20, border)
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10); bottomMargin = dp(10) })
+        addControls("Text & placement", sliders.take(2).reversed())
+        addControls("Appearance", sliders.drop(2))
+        editor.addView(actionButton("Reset to default") {
+            reset()
+            refresh()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) })
         return editor
     }
 

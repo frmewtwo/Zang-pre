@@ -1270,6 +1270,7 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: FloatingGlassCircleButton(
+              opaqueFallback: true,
               size: 48,
               tooltip: context.l10n.resetToDefault,
               icon: Icons.restart_alt_rounded,

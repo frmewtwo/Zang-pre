@@ -174,11 +174,12 @@ Widget _flatSurface(
   double? height,
   required double radius,
   EdgeInsetsGeometry padding = EdgeInsets.zero,
+  bool opaque = false,
 }) {
   final scheme = Theme.of(context).colorScheme;
   // Glass off (and not in Performance mode): the old see-through look, a 50%
   // tint with a hairline and no blur. Performance mode stays opaque.
-  final seeThrough = !GlassPrefs.glass && !PerformancePrefs.enabled;
+  final seeThrough = !opaque && !GlassPrefs.glass && !PerformancePrefs.enabled;
   final isLight = Theme.of(context).brightness == Brightness.light;
   return Container(
     width: width,
@@ -210,6 +211,7 @@ class FloatingGlassCircleButton extends StatelessWidget {
     this.iconSize = 20,
     this.size = 44,
     this.scrollProgress = 0.0,
+    this.opaqueFallback = false,
   }) : assert(icon != null || child != null);
 
   final Key? buttonKey;
@@ -221,6 +223,7 @@ class FloatingGlassCircleButton extends StatelessWidget {
   final double iconSize;
   final double size;
   final double scrollProgress;
+  final bool opaqueFallback;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -239,6 +242,7 @@ class FloatingGlassCircleButton extends StatelessWidget {
           width: size,
           height: size,
           radius: size / 2,
+          opaque: opaqueFallback,
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,

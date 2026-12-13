@@ -212,6 +212,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                         ),
                                       ),
                                       FloatingGlassCircleButton(
+                                        opaqueFallback: true,
                                         size: 48,
                                         tooltip: page == null
                                             ? MaterialLocalizations.of(context).closeButtonTooltip
@@ -692,12 +693,14 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   runSpacing: 8,
                   children: [
                     FloatingGlassCircleButton(
+                      opaqueFallback: true,
                       size: 48,
                       icon: Icons.palette_outlined,
                       tooltip: context.l10n.subtitleStyle,
                       onPressed: () => _open(_PlayerSettingsPage.subtitleStyle),
                     ),
                     FloatingGlassCircleButton(
+                      opaqueFallback: true,
                       size: 48,
                       icon: Icons.search,
                       tooltip: context.l10n.searchSubtitlesOnline,
@@ -705,6 +708,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                     ),
                     if (controller.canTranslateSub || controller.softSubs.isNotEmpty)
                       FloatingGlassCircleButton(
+                        opaqueFallback: true,
                         size: 48,
                         icon: Icons.translate,
                         tooltip: context.l10n.translateSubtitlesTo,

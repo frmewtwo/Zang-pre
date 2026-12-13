@@ -48,6 +48,8 @@ import '../../core/theme/theme_controller.dart';
 import '../../core/tracker/tracker_hub.dart';
 import '../../core/tracker/simkl_playback_session.dart';
 import '../../core/ui/global_messenger.dart';
+import '../../core/ui/glass_prefs.dart';
+import '../../core/ui/performance_prefs.dart';
 import 'subtitle_font_service.dart';
 import 'next_up_helpers.dart';
 import 'player_controls_config.dart';
@@ -358,6 +360,7 @@ Map<String, dynamic> phonePlayerArgs({
   return <String, dynamic>{
     'playerUiStyle': uiStyle,
     'playerGlassBlur': PlaybackPrefs.normalizePlayerGlassBlur(playerGlassBlur),
+    'playerSettingsGlass': GlassPrefs.glass && !PerformancePrefs.enabled,
     if (uiStyle == PlaybackPrefs.playerUiGlassDock) ...{
       'glassTitleLogo': glassTitleLogo,
       'glassLogoHeaders': ?(glassTitleLogo
