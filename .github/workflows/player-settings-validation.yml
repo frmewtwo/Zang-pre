@@ -51,26 +51,19 @@ jobs:
           flutter test
           test/core/playback/player_glass_prefs_test.dart
           test/l10n/player_glass_l10n_parity_test.dart
-          test/features/player
+          test/features/player/manual_track_selection_test.dart
+          test/features/player/player_glass_icons_test.dart
+          test/features/player/player_settings_controls_test.dart
+          test/features/player/player_track_labels_test.dart
           test/features/settings/settings_mobile_controls_test.dart
-      - name: Run unit and widget tests
-        if: "!cancelled()"
-        run: flutter test
-      - name: Run supported integration tests
-        if: "!cancelled() && hashFiles('integration_test/**/*_test.dart') != ''"
-        run: flutter test integration_test -d linux
-
-
-  compare-baseline:
-    name: Reproduce observed failures on original development tip
+  full-suite:
+    name: Full Flutter test suite
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       ZANGETSU_NO_DISCORD: "1"
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: b819a8f78953a7d020bc2a99bd39b233a7bd23a1
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.44.7"
@@ -78,11 +71,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter gen-l10n
-      - name: Run affected baseline suites
-        run: >
-          flutter test
-          test/playback/phone_cache_prefs_test.dart
-          test/companion_settings_test.dart
-          test/features/shell/schedule_nav_test.dart
-          test/features/shell/root_shell_tv_test.dart
-          test/features/reader/manga_reader_test.dart
+      - name: Run unit and widget tests
+        if: "!cancelled()"
+        run: flutter test
+      - name: Run supported integration tests
+        if: "!cancelled() && hashFiles('integration_test/**/*_test.dart') != ''"
+        run: flutter test integration_test -d linux
