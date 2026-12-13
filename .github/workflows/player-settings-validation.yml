@@ -5,15 +5,14 @@ on:
     branches: [feat/zangetsu-player-settings]
   workflow_dispatch:
 
-concurrency:
-  group: player-settings-validation-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   validate:
+    concurrency:
+      group: player-settings-focused-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
