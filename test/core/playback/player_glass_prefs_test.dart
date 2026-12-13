@@ -36,6 +36,8 @@ void main() {
     await PlaybackPrefs.init();
     expect(PlaybackPrefs().playerSettingsSide, 'left');
     expect(PlaybackPrefs().playerRespectNotch, isTrue);
+    await prefs.setPlayerSettingsSide('center');
+    expect(PlaybackPrefs().playerSettingsSide, 'center');
     await prefs.setPlayerSettingsSide('invalid');
     expect(prefs.playerSettingsSide, 'right');
     await prefs.setPlayerRespectNotch(false);

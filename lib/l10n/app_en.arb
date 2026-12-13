@@ -3639,6 +3639,7 @@
   "playerSettingsSide": "Settings panel side",
   "playerSettingsSideRight": "Right",
   "playerSettingsSideLeft": "Left",
+  "playerSettingsSideCenter": "Center",
   "playerRespectNotch": "Respect display cutout",
   "playerRespectNotchHelp": "Keep player controls clear of the display cutout."
 }

@@ -3022,6 +3022,7 @@
   "playerSettingsSide": "Côté du panneau des paramètres",
   "playerSettingsSideRight": "Droite",
   "playerSettingsSideLeft": "Gauche",
+  "playerSettingsSideCenter": "Centre",
   "playerRespectNotch": "Respecter la découpe de l’écran",
   "playerRespectNotchHelp": "Garde les commandes du lecteur à l’écart de la découpe de l’écran."
 }

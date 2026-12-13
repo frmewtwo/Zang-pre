@@ -6699,6 +6699,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get playerSettingsSideLeft => 'Sinistra';
 
   @override
+  String get playerSettingsSideCenter => 'Centro';
+
+  @override
   String get playerRespectNotch => 'Rispetta il ritaglio dello schermo';
 
   @override

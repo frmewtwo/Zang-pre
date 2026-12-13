@@ -34,6 +34,7 @@ import '../../core/playback/parental_guide_service.dart';
 import '../../core/playback/skip_service.dart';
 import '../../core/playback/subtitle_download_service.dart';
 import '../../core/playback/subtitle_language.dart';
+import '../../core/playback/subtitle_search_service.dart';
 import '../../core/playback/subtitle_shift.dart';
 import '../../core/playback/subtitle_translate_service.dart';
 import '../../core/playback/subtitle_encode_skew.dart';
@@ -2065,14 +2066,86 @@ class PhoneNativePlayer {
               (args?['positionMs'] as num?)?.toInt() ?? payload['positionMs'];
           return payload;
         }
+      case 'searchPanelSubtitles':
+        final args = _callArgs(call);
+        final query = args?['query'];
+        if (args?['sessionId'] != _sessionId || query is! String) return null;
+        try {
+          final results = await SubtitleSearchService().search(
+            query,
+            language: sl<PlaybackPrefs>().preferredSubtitleLanguage,
+            imdbId: _imdbId,
+            tmdbId: _tmdbId,
+          );
+          return {
+            'results': [
+              for (final result in results)
+                {
+                  'id': result.id,
+                  'name': result.name,
+                  'language': result.language,
+                  'fileId': result.fileId,
+                  'format': result.format,
+                },
+            ],
+          };
+        } on SubtitleSearchException catch (error) {
+          return {'error': error.message};
+        }
+      case 'downloadPanelSubtitle':
+        final args = _callArgs(call);
+        final hit = args?['hit'];
+        if (args?['sessionId'] != _sessionId || hit is! Map) return null;
+        final id = hit['id'];
+        final name = hit['name'];
+        final language = hit['language'];
+        final fileId = hit['fileId'];
+        final format = hit['format'];
+        if (id is! String || name is! String || language is! String ||
+            fileId is! int || (format != null && format is! String)) {
+          return null;
+        }
+        return SubtitleSearchService().download(SubtitleSearchResult(
+          id: id, name: name, language: language, fileId: fileId,
+          format: format as String?,
+        ));
+      case 'setPanelSubtitlePreference':
+        final args = _callArgs(call);
+        final language = args?['language'];
+        if (args?['sessionId'] == _sessionId && language is String) {
+          await sl<PlaybackPrefs>().setSubtitlePreference(language);
+        }
+        return null;
       case 'setPanelSubtitleLayout':
         final args = _callArgs(call);
         if (args?['sessionId'] != _sessionId) return null;
         final prefs = sl<PlaybackPrefs>();
         final scale = args?['scale'];
         final position = args?['position'];
-        if (scale is num) await prefs.setSubtitleScale(scale.toDouble());
-        if (position is int) await prefs.setSubtitlePosition(position);
+        final foreground = args?['foreground'];
+        final background = args?['background'];
+        final outlineColor = args?['outlineColor'];
+        final outlineWidth = args?['outlineWidth'];
+        final outlineType = args?['outlineType'];
+        String hex(int value, {bool opaque = false}) {
+          final rgb = (value & 0xffffff).toRadixString(16).padLeft(6, '0');
+          final alpha = opaque ? 'ff' : ((value >> 24) & 0xff).toRadixString(16).padLeft(2, '0');
+          return '#$rgb$alpha';
+        }
+        await Future.wait([
+          if (scale is num) prefs.setSubtitleScale(scale.toDouble()),
+          if (position is int) prefs.setSubtitlePosition(position),
+          if (foreground is int) ...[
+            prefs.setSubtitleColorHex(hex(foreground, opaque: true)),
+            prefs.setSubtitleTextOpacity(((foreground >> 24) & 0xff) / 255),
+          ],
+          if (background is int)
+            prefs.setSubtitleBgOpacity(((background >> 24) & 0xff) / 255),
+          if (outlineColor is int) prefs.setSubtitleOutlineColorHex(hex(outlineColor)),
+          if (outlineWidth is num) prefs.setSubtitleOutlineWidth(outlineWidth.toDouble()),
+          if (outlineType is String) prefs.setSubtitleOutlineType(outlineType),
+          if (args?['reset'] == true) prefs.setSubtitleFont(''),
+        ]);
         return null;
       case 'setPlayerRespectNotch':
         final args = _callArgs(call);

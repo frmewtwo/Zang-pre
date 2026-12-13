@@ -177,6 +177,7 @@ class PhonePlayerActivity : Activity() {
     private var glassSideInset = 0
     private var glassBottomInset = 0
     private val glassHosts = mutableListOf<GlassHostLayout>()
+    private val settingsGlassHosts = mutableSetOf<GlassHostLayout>()
     private var glassResumed = false
     private var glassProtection: Boolean? = null
     private var glassDrmSource = false
@@ -188,15 +189,15 @@ class PhonePlayerActivity : Activity() {
     }
     private val glassBackdrop by lazy {
         GlassVideoBackdrop(handler, ::textureView, {
-            glassHudActive && glassResumed && !docked && !isInPictureInPictureMode && !controlsLocked &&
+            (glassHudActive || playerSettingsPanel != null) && glassResumed && !docked && !isInPictureInPictureMode && !controlsLocked &&
                 window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0 &&
                 PlayerGlassDevice.useLiveBlur(
                     intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR),
                     glassDeviceSupported,
                     glassProtection,
-                    controls.visibility == View.VISIBLE,
+                    playerSettingsPanel != null || controls.visibility == View.VISIBLE,
                 )
-        }, { glassHosts })
+        }, { if (playerSettingsPanel != null) settingsGlassHosts.toList() else glassHosts })
     }
     private val hideRunnable = Runnable { hideControls() }
     private var scrubbing = false
@@ -1070,7 +1071,7 @@ class PhonePlayerActivity : Activity() {
 
             override fun onTracksChanged(tracks: Tracks) {
                 playerSettingsPanel?.refresh()
-                if (glassStyle) {
+                if (intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR) != "off") {
                     glassProtection = if (tracks.groups.isEmpty()) null else glassDrmSource ||
                         tracks.groups.any { group ->
                             (0 until group.length).any { group.getTrackFormat(it).drmInitData != null }
@@ -2305,10 +2306,10 @@ class PhonePlayerActivity : Activity() {
             cycleDisplayMode()
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_cc, getString(R.string.phone_player_menu_subtitles)) {
-            showPlayerSettings { PanelSection(getString(R.string.phone_player_title_subtitles), panelTrackRows(true)) }
+            showPlayerSettings { panelTrackPage(true) }
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_headphones, getString(R.string.phone_player_title_tracks)) {
-            showPlayerSettings { PanelSection("Audio", panelTrackRows(false)) }
+            showPlayerSettings { panelTrackPage(false) }
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_layers, getString(R.string.phone_player_menu_sources)) {
             showSourceMenu()
@@ -2392,15 +2393,42 @@ class PhonePlayerActivity : Activity() {
     private fun showPlayerSettings(initialPage: (() -> PanelSection)? = null) {
         if (playerSettingsPanel != null) return
         handler.removeCallbacks(hideRunnable)
+        controls.animate().cancel()
+        controls.alpha = 0f
         playerSettingsPanel = PhonePlayerSettingsPanel(
             activity = this,
             respectNotch = { respectPlayerNotch },
             root = ::playerSettingsSections,
             onDismiss = {
                 playerSettingsPanel = null
-                if (uiAlive()) bumpControls()
+                controls.alpha = 1f
+                if (uiAlive()) {
+                    restoreControls()
+                    bumpControls()
+                }
+                glassBackdrop.resume()
             },
-        ).also { it.show(initialPage) }
+            glass = ::panelGlass,
+        ).also {
+            it.show(initialPage)
+        }
+        glassBackdrop.resume()
+    }
+
+    private fun panelGlass(content: View): View {
+        if (intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR) == "off") return content
+        return GlassHostLayout(this, content).apply {
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) {
+                    settingsGlassHosts.add(this@apply)
+                    post { glassBackdrop.refresh() }
+                }
+                override fun onViewDetachedFromWindow(view: View) {
+                    settingsGlassHosts.remove(this@apply)
+                    setBackdrop(null)
+                }
+            })
+        }
     }
 
     private fun playerSettingsSections(): List<PanelSection> {
@@ -2412,6 +2440,7 @@ class PhonePlayerActivity : Activity() {
         val ambientMode = ambientModeNow()
         val decoder = decoderOverride ?: defaultDecoderMode
         val aspect = panelAspects()[resizeIndex]
+        fun openTracks(subtitles: Boolean): () -> PanelSection = { panelTrackPage(subtitles) }
         fun page(label: String, value: String?, icon: Int, content: () -> List<PanelRow>) =
             PanelRow(label, value, icon, page = { PanelSection(label, content()) })
         fun tool(label: Int, icon: Int, action: () -> Unit) =
@@ -2424,10 +2453,10 @@ class PhonePlayerActivity : Activity() {
                         qualityHeight?.takeIf { it > 0 }?.let { "${it}p" } ?: "Auto",
                         R.drawable.phone_player_quality, ::panelQuality))
                 }
-                add(page(getString(R.string.phone_player_title_subtitles), selectedTrackLabel(C.TRACK_TYPE_TEXT) ?: "Off",
-                    R.drawable.phone_player_glass_cc) { panelTrackRows(subtitles = true) })
-                add(page("Audio", selectedTrackLabel(C.TRACK_TYPE_AUDIO) ?: "Auto",
-                    R.drawable.phone_player_glass_headphones) { panelTrackRows(subtitles = false) })
+                add(PanelRow(getString(R.string.phone_player_title_subtitles), selectedTrackLabel(C.TRACK_TYPE_TEXT) ?: "Off",
+                    R.drawable.phone_player_glass_cc, page = openTracks(true)))
+                add(PanelRow("Audio", selectedTrackLabel(C.TRACK_TYPE_AUDIO) ?: "Auto",
+                    R.drawable.phone_player_glass_headphones, page = openTracks(false)))
                 add(PanelRow("Sleep timer", icon = R.drawable.sheet_ic_sleep, liveDetail = ::sleepValue,
                     page = { PanelSection("Sleep timer", panelSleep()) }))
             }),
@@ -2480,50 +2509,264 @@ class PhonePlayerActivity : Activity() {
         panelTracks(type).firstOrNull { (group, index) -> group.isTrackSelected(index) }
             ?.let { (group, index) -> trackLabel(group.getTrackFormat(index), "Track ${index + 1}") }
 
-    private fun panelTrackRows(subtitles: Boolean): List<PanelRow> {
-        val tracks = trackSheetRows() ?: return emptyList()
-        return if (subtitles) {
-            tracks.subtitles.mapIndexed { index, row ->
-                PanelRow(row.label, row.detail, row.icon, row.selected.takeIf { index != 0 && row.icon == null },
-                    exit = row.icon != null, action = row.onClick)
-            } + tracks.footer.filter {
-                it.icon != R.drawable.sheet_ic_delay && it.icon != R.drawable.sheet_ic_captions
-            }.map { row ->
-                PanelRow(row.label, icon = row.icon, exit = true, action = row.onClick)
-            } + PanelRow("Subtitle delay", icon = R.drawable.sheet_ic_delay,
-                page = { PanelSection("Subtitle delay", panelSubtitleDelay()) }) +
-                PanelRow(getString(R.string.phone_player_subtitle_style), icon = R.drawable.sheet_ic_captions,
-                    page = ::panelSubtitleStyle)
-        } else tracks.audio.map { row ->
-            PanelRow(row.label, row.detail, row.icon, row.selected, action = row.onClick)
-        }
+    private val isoTwoByThree by lazy {
+        Locale.getISOLanguages().associateBy { code ->
+            runCatching { Locale.forLanguageTag(code).getISO3Language() }.getOrDefault(code)
+        } + mapOf("fre" to "fr", "ger" to "de", "chi" to "zh", "dut" to "nl", "rum" to "ro", "cze" to "cs", "may" to "ms")
     }
 
-    private fun panelSubtitleStyle() = PanelSection(
-        getString(R.string.phone_player_subtitle_style),
-        listOf(
-            PanelRow("Subtitle size", "${(subtitleScale * 100).toInt()}%", page = {
-                PanelSection("Subtitle size", listOf(.75f, 1f, 1.25f, 1.5f, 2f).map { scale ->
-                    PanelRow("${(scale * 100).toInt()}%", checked = subtitleScale == scale,
-                        action = { setPanelSubtitleLayout(scale = scale) })
-                })
-            }),
-            PanelRow("Subtitle position", "$subtitlePosition%", page = {
-                PanelSection("Subtitle position", listOf(5, 25, 50, 75, 95).map { position ->
-                    PanelRow("$position%", checked = subtitlePosition == position,
-                        action = { setPanelSubtitleLayout(position = position) })
-                })
-            }),
-            PanelRow("Fonts, colors and outline", exit = true, action = ::showSubtitleStyle),
-        ),
-    )
+    private fun panelLanguage(code: String?): String {
+        val base = code.orEmpty().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+        if (base.isBlank() || base == "und") return "Unknown language"
+        return languageName(isoTwoByThree[base] ?: base) ?: base
+    }
 
-    private fun setPanelSubtitleLayout(scale: Float? = null, position: Int? = null) {
-        if (scale != null) subtitleScale = scale
-        if (position != null) subtitlePosition = position
+    private fun panelTrackPage(subtitles: Boolean, language: String? = null): PanelSection {
+        val type = if (subtitles) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
+        val groups = panelTracks(type).groupBy { (group, index) -> panelLanguage(group.getTrackFormat(index).language) }
+        val anyAudioDuplicates = !subtitles && groups.values.any { it.size > 1 }
+        val actions = if (subtitles) listOf(
+            PanelRow("Style", page = ::panelSubtitleStyle),
+            PanelRow("Online", page = ::openPanelOnlineSubtitles),
+        ) else emptyList()
+        val title = language ?: if (subtitles) getString(R.string.phone_player_title_subtitles) else "Audio"
+
+        fun choice(group: Tracks.Group, index: Int, name: String): PanelRow {
+            val format = group.getTrackFormat(index)
+            val flags = buildList {
+                if (format.selectionFlags and C.SELECTION_FLAG_FORCED != 0) add("Forced")
+                if (format.roleFlags and C.ROLE_FLAG_CAPTION != 0) add("SDH")
+            }
+            return PanelRow(
+                name,
+                detail = if (subtitles) flags.joinToString(" · ").ifEmpty { null } else audioDetail(format),
+                checked = group.isTrackSelected(index),
+                action = {
+                    val pick = TrackSelectionOverride(group.mediaTrackGroup, index)
+                    if (subtitles) selectTextTrack(pick) else selectAudioTrack(pick)
+                },
+            )
+        }
+        return PanelSection(title, buildList {
+            if (language == null && subtitles) {
+                add(PanelRow("Off", checked = groups.values.flatten().none { (g, i) -> g.isTrackSelected(i) },
+                    action = { selectTextTrack(null) }))
+            }
+            if (language == null && !subtitles) {
+                for (category in categories.takeIf { it.size > 1 }.orEmpty()) {
+                    add(PanelRow(category.uppercase(), checked = category == currentCategory,
+                        action = { if (category != currentCategory) switchCategory(category) }))
+                }
+                add(PanelRow("Auto", checked = player?.trackSelectionParameters?.overrides?.values
+                    ?.none { it.type == type } != false, action = { selectAudioTrack(null) }))
+            }
+            for ((name, tracks) in groups) {
+                if (language != null && name != language) continue
+                if (language == null && tracks.size > 1) {
+                    val active = if (tracks.any { (group, index) -> group.isTrackSelected(index) }) " · Active" else ""
+                    add(PanelRow(name, "${tracks.size} tracks$active", page = { panelTrackPage(subtitles, name) }))
+                } else {
+                    tracks.forEachIndexed { i, (group, index) ->
+                        val format = group.getTrackFormat(index)
+                        val label = if (language != null) format.label?.takeIf { it.isNotBlank() } ?: "Track ${i + 1}"
+                            else if (!subtitles && !anyAudioDuplicates) trackLabel(format, name) else name
+                        val row = choice(group, index, label)
+                        add(if (subtitles && language == null) row.copy(detail = "1 track") else row)
+                    }
+                }
+            }
+            if (subtitles && language == null) {
+                add(PanelRow(preferredLanguageLabel(), icon = R.drawable.sheet_ic_language,
+                    page = ::panelPreferredSubtitle))
+                if (intent.getBooleanExtra(PhonePlayerIntent.EXTRA_STREMIO_SUBTITLES, false)) {
+                    add(PanelRow("Addon subtitles", icon = R.drawable.sheet_ic_addon, page = ::openPanelAddonSubtitles))
+                }
+                add(PanelRow("Load from file", icon = R.drawable.sheet_ic_file, action = ::pickSubtitleFile))
+                add(PanelRow("Subtitle delay", icon = R.drawable.sheet_ic_delay,
+                    page = { PanelSection("Subtitle delay", panelSubtitleDelay()) }))
+            }
+        }, actions)
+    }
+
+    private fun panelPreferredSubtitle(): PanelSection {
+        val choices = linkedMapOf("" to "Auto", "off" to "Off")
+        for (code in Locale.getISOLanguages().sortedBy { panelLanguage(it) }) {
+            choices[code] = panelLanguage(code)
+        }
+        return PanelSection("Preferred subtitle language", choices.map { (code, label) ->
+            PanelRow(label, checked = code == subtitlePreference, action = {
+                updateSubtitlePreference(code)
+                PhonePlayerBridge.channel?.invokeMethod(
+                    "setPanelSubtitlePreference", mapOf("sessionId" to sessionId, "language" to code),
+                )
+            })
+        })
+    }
+
+    private var panelAddonGeneration = -1
+    private var panelAddonRows = listOf<PanelRow>()
+
+    private fun openPanelAddonSubtitles(): PanelSection {
+        if (panelAddonGeneration != mediaGeneration) {
+            panelAddonGeneration = mediaGeneration
+            panelAddonRows = listOf(PanelRow("Loading addon subtitles…"))
+            val generation = mediaGeneration
+            PhonePlayerBridge.channel?.invokeMethod("addonSubtitles", mapOf(
+                "sessionId" to sessionId, "index" to currentIndex, "url" to currentUrl,
+            ), object : io.flutter.plugin.common.MethodChannel.Result {
+                override fun success(result: Any?) {
+                    if (!uiAlive() || generation != mediaGeneration) return
+                    val data = result as? Map<*, *>
+                    fun strings(key: String) = (data?.get(key) as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    val tracks = subtitlesFrom(strings("subUrls"), strings("subLangs"),
+                        strings("subLabels"), strings("subFormats"), emptyList())
+                    panelAddonRows = tracks.map { track ->
+                        PanelRow(track.label ?: panelLanguage(track.language), action = { attachSubtitle(track) })
+                    }.ifEmpty { listOf(PanelRow("No addon subtitles found")) }
+                    playerSettingsPanel?.refresh()
+                }
+                override fun error(code: String, message: String?, details: Any?) = success(null)
+                override fun notImplemented() = success(null)
+            })
+        }
+        return PanelSection("Addon subtitles", panelAddonRows)
+    }
+
+    private fun panelSubtitleStyle(): PanelSection {
+        val panel = playerSettingsPanel ?: return PanelSection(getString(R.string.phone_player_subtitle_style))
+        val sliders = listOf(
+            PhonePlayerSettingsPanel.Slider("Position", subtitlePosition, 0, 100, { savePanelSubtitleStyle { subtitlePosition = it } }),
+            PhonePlayerSettingsPanel.Slider("Size", (subtitleScale * 100).toInt(), 25, 500, { savePanelSubtitleStyle { subtitleScale = it / 100f } }),
+            PhonePlayerSettingsPanel.Slider("Text opacity", android.graphics.Color.alpha(subtitleForeground) * 100 / 255, 10, 100, {
+                savePanelSubtitleStyle { subtitleForeground = androidx.core.graphics.ColorUtils.setAlphaComponent(subtitleForeground, it * 255 / 100) }
+            }),
+            PhonePlayerSettingsPanel.Slider("Background opacity", android.graphics.Color.alpha(subtitleBackground) * 100 / 255, 0, 100, {
+                savePanelSubtitleStyle { subtitleBackground = androidx.core.graphics.ColorUtils.setAlphaComponent(subtitleBackground, it * 255 / 100) }
+            }),
+            PhonePlayerSettingsPanel.Slider("Outline width", (subtitleOutlineWidth * 10).toInt(), 0, 80, {
+                savePanelSubtitleStyle { subtitleOutlineWidth = it / 10f }
+            }, label = { "${it / 10f}" }),
+        )
+        return PanelSection(getString(R.string.phone_player_subtitle_style), listOf(
+            PanelRow("Text color", page = { panelSubtitleColors(outline = false) }),
+            PanelRow("Outline color", page = { panelSubtitleColors(outline = true) }),
+            PanelRow("Outline style", page = {
+                PanelSection("Outline style", listOf("soft", "outline", "bold", "shadow", "glow", "none").map { value ->
+                    PanelRow(value.replaceFirstChar { it.titlecase() }, checked = value == subtitleOutlineType,
+                        action = { savePanelSubtitleStyle { subtitleOutlineType = value } })
+                })
+            }),
+            PanelRow("Subtitle delay", page = { PanelSection("Subtitle delay", panelSubtitleDelay()) }),
+        ), editor = {
+            panel.subtitleEditor(
+                preview = { PhonePlayerSettingsPanel.Preview(subtitlePosition, subtitleScale, subtitleForeground,
+                    subtitleBackground, subtitleEdgeColor, subtitleOutlineWidth) },
+                sliders = sliders,
+                reset = ::resetPanelSubtitleStyle,
+            )
+        })
+    }
+
+    private fun panelSubtitleColors(outline: Boolean): PanelSection {
+        val colors = mapOf("White" to android.graphics.Color.WHITE, "Yellow" to android.graphics.Color.YELLOW,
+            "Cyan" to android.graphics.Color.CYAN, "Black" to android.graphics.Color.BLACK)
+        val current = if (outline) subtitleEdgeColor else subtitleForeground
+        return PanelSection(if (outline) "Outline color" else "Text color", colors.map { (name, color) ->
+            PanelRow(name, checked = (current or 0xff000000.toInt()) == color, action = {
+                savePanelSubtitleStyle {
+                    if (outline) subtitleEdgeColor = color else subtitleForeground =
+                        androidx.core.graphics.ColorUtils.setAlphaComponent(color, android.graphics.Color.alpha(current))
+                }
+            })
+        })
+    }
+
+    private fun resetPanelSubtitleStyle() = savePanelSubtitleStyle(reset = true) {
+        subtitleScale = 1f
+        subtitlePosition = 95
+        subtitleForeground = android.graphics.Color.WHITE
+        subtitleBackground = android.graphics.Color.TRANSPARENT
+        subtitleEdgeColor = android.graphics.Color.BLACK
+        subtitleOutlineWidth = 2f
+        subtitleOutlineType = "soft"
+        updateSubtitleFont(null)
+    }
+
+    private fun savePanelSubtitleStyle(reset: Boolean = false, change: () -> Unit) {
+        change()
         applySubtitleStyle()
         PhonePlayerBridge.channel?.invokeMethod(
-            "setPanelSubtitleLayout", mapOf("sessionId" to sessionId, "scale" to scale, "position" to position),
+            "setPanelSubtitleLayout", mapOf(
+                "sessionId" to sessionId, "scale" to subtitleScale, "position" to subtitlePosition,
+                "foreground" to subtitleForeground, "background" to subtitleBackground,
+                "outlineColor" to subtitleEdgeColor, "outlineWidth" to subtitleOutlineWidth,
+                "outlineType" to subtitleOutlineType, "reset" to reset,
+            ),
+        )
+    }
+
+    private var onlineQuery = ""
+    private var onlineRows = listOf<PanelRow>()
+    private var onlineRequest = 0
+    private var onlineDownloading = false
+
+    private fun openPanelOnlineSubtitles(): PanelSection {
+        if (onlineQuery.isBlank()) {
+            onlineQuery = titleText.text.toString().trim()
+            if (onlineQuery.isNotEmpty()) searchPanelSubtitles(onlineQuery)
+        }
+        return panelOnlineSubtitles()
+    }
+
+    private fun panelOnlineSubtitles(): PanelSection = PanelSection(
+        "Online subtitles",
+        onlineRows,
+        editor = { checkNotNull(playerSettingsPanel).searchField(onlineQuery, ::searchPanelSubtitles) },
+    )
+
+    private fun searchPanelSubtitles(query: String) {
+        val channel = PhonePlayerBridge.channel ?: return
+        if (query.isBlank()) return
+        onlineQuery = query.trim()
+        val request = ++onlineRequest
+        onlineRows = listOf(PanelRow("Searching…"))
+        // Refresh after the navigation callback has finished pushing the page.
+        handler.post { playerSettingsPanel?.refresh() }
+        channel.invokeMethod("searchPanelSubtitles", mapOf("sessionId" to sessionId, "query" to onlineQuery),
+            object : io.flutter.plugin.common.MethodChannel.Result {
+                override fun success(result: Any?) {
+                    if (request != onlineRequest || !uiAlive()) return
+                    val response = result as? Map<*, *>
+                    val hits = (response?.get("results") as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
+                    onlineRows = hits.map { hit ->
+                        PanelRow(hit["name"] as? String ?: "Subtitle", hit["language"] as? String,
+                            action = { downloadPanelSubtitle(hit) })
+                    }.ifEmpty { listOf(PanelRow(response?.get("error") as? String ?: "No subtitles found")) }
+                    playerSettingsPanel?.refresh()
+                }
+                override fun error(code: String, message: String?, details: Any?) = success(mapOf("error" to "Search failed"))
+                override fun notImplemented() = error("", null, null)
+            },
+        )
+    }
+
+    private fun downloadPanelSubtitle(hit: Map<*, *>) {
+        if (onlineDownloading) return
+        val channel = PhonePlayerBridge.channel ?: return
+        val generation = mediaGeneration
+        onlineDownloading = true
+        channel.invokeMethod("downloadPanelSubtitle", mapOf("sessionId" to sessionId, "hit" to hit),
+            object : io.flutter.plugin.common.MethodChannel.Result {
+                override fun success(result: Any?) {
+                    onlineDownloading = false
+                    if (!uiAlive() || generation != mediaGeneration) return
+                    val path = result as? String
+                    if (path == null) toast("Could not download subtitle")
+                    else addLocalSubtitle(path, hit["name"] as? String ?: "Subtitle", hit["language"] as? String)
+                }
+                override fun error(code: String, message: String?, details: Any?) = success(null)
+                override fun notImplemented() = success(null)
+            },
         )
     }
 
@@ -3851,12 +4094,6 @@ class PhonePlayerActivity : Activity() {
         applySubtitleStyle()
     }
 
-    private fun showSubtitleStyle() {
-        if (subtitleStyleDialog?.isShowing != true) {
-            subtitleStyleDialog = PhonePlayerBridge.openFlutterSheet(this, "openSubtitleStyle")
-        }
-    }
-
     /** "Arabic" for "ar"; the raw code only when the phone has no name for it. */
     private fun languageName(code: String?): String? {
         if (code.isNullOrBlank() || code == "und") return null
@@ -3891,95 +4128,11 @@ class PhonePlayerActivity : Activity() {
         return "Preferred language: $name"
     }
 
-    private data class TrackSheetRows(
-        val audio: List<PhonePlayerSheet.SheetRow>,
-        val subtitles: List<PhonePlayerSheet.SheetRow>,
-        val footer: List<PhonePlayerSheet.SheetRow>,
-    )
-
-    private fun trackSheetRows(): TrackSheetRows? {
-        val p = player ?: return null
-        val tracks = p.currentTracks
-        val audioTracks = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-            .flatMap { g -> (0 until g.length).map { g to it } }
-        val textTracks = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-            .flatMap { g -> (0 until g.length).map { g to it } }
-        val audioRows = mutableListOf<PhonePlayerSheet.SheetRow>()
-        val subtitleRows = mutableListOf<PhonePlayerSheet.SheetRow>()
-
-        // Sub / Dub: the same title in another version, routed back through
-        // Dart's catalogue resolution (same episode, position kept).
-        if (categories.size > 1) {
-            for (cat in categories) {
-                val name = when (cat.lowercase()) {
-                    "dub" -> getString(R.string.phone_player_version_dub)
-                    else -> getString(R.string.phone_player_version_sub)
-                }
-                audioRows += PhonePlayerSheet.SheetRow(name.uppercase(), selected = cat == currentCategory) {
-                    if (cat != currentCategory) switchCategory(cat) else bumpControls()
-                }
-            }
-        }
-        val audioOverride = audioTracks.indexOfFirst { (group, index) ->
-            group.isTrackSelected(index) && p.trackSelectionParameters.overrides.containsKey(group.mediaTrackGroup)
-        }
-        audioRows += PhonePlayerSheet.SheetRow("Auto", selected = audioOverride < 0) { selectAudioTrack(null) }
-        audioTracks.forEachIndexed { i, (g, idx) ->
-            val f = g.getTrackFormat(idx)
-            audioRows += PhonePlayerSheet.SheetRow(
-                trackLabel(f, "Audio ${i + 1}"), detail = audioDetail(f), selected = audioOverride == i,
-            ) { selectAudioTrack(TrackSelectionOverride(g.mediaTrackGroup, idx)) }
-        }
-
-        val textOff = p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-        val textIndex = if (textOff) -1 else textTracks.indexOfFirst { (group, index) -> group.isTrackSelected(index) }
-        subtitleRows += PhonePlayerSheet.SheetRow(
-            preferredLanguageLabel(), icon = R.drawable.sheet_ic_language,
-        ) { requestSubtitleLanguage() }
-        subtitleRows += PhonePlayerSheet.SheetRow("Off", selected = textOff || textIndex < 0) { selectTextTrack(null) }
-        if (intent.getBooleanExtra(PhonePlayerIntent.EXTRA_STREMIO_SUBTITLES, false)) {
-            subtitleRows += PhonePlayerSheet.SheetRow("Addon subtitles…", icon = R.drawable.sheet_ic_addon) {
-                showAddonSubtitles()
-            }
-        }
-        textTracks.forEachIndexed { i, (g, idx) ->
-            val f = g.getTrackFormat(idx)
-            subtitleRows += PhonePlayerSheet.SheetRow(trackLabel(f, "Track ${i + 1}"), selected = textIndex == i) {
-                selectTextTrack(TrackSelectionOverride(g.mediaTrackGroup, idx))
-            }
-        }
-
-        // Always in reach: pinned under the two lists, not buried in them.
-        val footer = listOf(
-            PhonePlayerSheet.SheetRow("Search online", icon = R.drawable.sheet_ic_search) {
-                if (subtitleStyleDialog?.isShowing != true) {
-                    subtitleStyleDialog = PhonePlayerBridge.openFlutterSheet(this, "openOnlineSubtitles")
-                }
-            },
-            PhonePlayerSheet.SheetRow("Load from file", icon = R.drawable.sheet_ic_file) { pickSubtitleFile() },
-            PhonePlayerSheet.SheetRow("Translate", icon = R.drawable.sheet_ic_translate) { translateSubtitle() },
-            PhonePlayerSheet.SheetRow("Subtitle delay", icon = R.drawable.sheet_ic_delay) { showSubtitleDelay() },
-            PhonePlayerSheet.SheetRow(getString(R.string.phone_player_subtitle_style), icon = R.drawable.sheet_ic_captions) {
-                showSubtitleStyle()
-            },
-        )
-        return TrackSheetRows(audioRows, subtitleRows, footer)
-    }
-
-    private fun showTracksMenu() {
-        val rows = trackSheetRows() ?: return
-        handler.removeCallbacks(hideRunnable)
-        PhonePlayerSheet(this)
-            .setAudioSubtitleSheet(rows.audio, rows.subtitles, rows.footer)
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
-    }
-
-    /** The saved language pick, from the same Flutter picker the MPV sheet uses. */
-    private fun requestSubtitleLanguage() {
-        if (subtitleStyleDialog?.isShowing != true) {
-            subtitleStyleDialog = PhonePlayerBridge.openFlutterSheet(this, "openSubtitleLanguage")
-        }
+    private fun showTracksMenu() = showPlayerSettings {
+        PanelSection(getString(R.string.phone_player_title_tracks), listOf(
+            PanelRow(getString(R.string.phone_player_title_subtitles), page = { panelTrackPage(true) }),
+            PanelRow("Audio", page = { panelTrackPage(false) }),
+        ))
     }
 
     /** Dart saved a new preferred subtitle language; apply it to this stream. */
@@ -4064,21 +4217,6 @@ class PhonePlayerActivity : Activity() {
      * Dart re-times a copy of the file and it replaces the previous copy; subtitles
      * built into the video are not separate files and can't be moved this way.
      */
-    private fun showSubtitleDelay() {
-        val current = activeExternalSubtitle()
-        val source = delaySource ?: current?.takeIf { it.uri !in shiftedUris }
-        if (source == null) {
-            toast("Delay works on external subtitles. Load one or pick an addon subtitle")
-            return
-        }
-        delaySource = source
-        PhonePlayerSheet(this)
-            .setTitle("Subtitle delay")
-            .setDelayControl(delayMs) { total -> applySubtitleDelay(total) }
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
-    }
-
     private fun applySubtitleDelay(total: Int) {
         val source = delaySource ?: return
         if (total == delayMs) return
@@ -4184,45 +4322,6 @@ class PhonePlayerActivity : Activity() {
                 .setLabel(name.substringBeforeLast('.').ifBlank { "Subtitle" })
                 .build(),
         )
-    }
-
-    private fun showAddonSubtitles() {
-        val ch = PhonePlayerBridge.channel ?: return
-        val generation = mediaGeneration
-        val url = currentUrl
-        val loading = PhonePlayerSheet(this)
-            .setMessage("Loading addon subtitles…")
-            .setNegativeButton(android.R.string.cancel, null)
-            .showForPlayer()
-        ch.invokeMethod("addonSubtitles", mapOf(
-            "sessionId" to sessionId, "index" to currentIndex, "url" to url,
-        ), object : io.flutter.plugin.common.MethodChannel.Result {
-            override fun success(result: Any?) {
-                val visible = loading.isShowing
-                loading.dismiss()
-                if (!visible || !uiAlive() || generation != mediaGeneration || currentUrl != url) return
-                val data = result as? Map<*, *>
-                fun strings(key: String) = (data?.get(key) as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-                val tracks = subtitlesFrom(strings("subUrls"), strings("subLangs"), strings("subLabels"), strings("subFormats"), emptyList())
-                if (tracks.isEmpty()) {
-                    toast("No addon subtitles found. Try again.")
-                    return
-                }
-                PhonePlayerSheet(this@PhonePlayerActivity)
-                    .setTitle(getString(R.string.phone_player_title_subtitles))
-                    .setItems(tracks.map { it.label ?: it.language ?: "Subtitle" }.toTypedArray()) { _, which ->
-                        if (!uiAlive() || generation != mediaGeneration || currentUrl != url) return@setItems
-                        attachSubtitle(tracks[which])
-                    }
-                    .setOnDismissListener { bumpControls() }
-                    .showForPlayer()
-            }
-            override fun error(code: String, message: String?, details: Any?) {
-                loading.dismiss()
-                if (uiAlive() && generation == mediaGeneration) toast("Could not load addon subtitles. Try again.")
-            }
-            override fun notImplemented() { loading.dismiss() }
-        })
     }
 
     /** Switch Sub/Dub in place: Dart re-resolves the SAME episode through the
@@ -5639,6 +5738,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun restoreControls() {
+        if (playerSettingsPanel != null) return
         if (glassHudActive && controlsHiding) {
             showControls()
             return
@@ -5716,6 +5816,7 @@ class PhonePlayerActivity : Activity() {
     private val glassDecelerate = android.view.animation.DecelerateInterpolator()
 
     private fun showControls() {
+        if (playerSettingsPanel != null) return
         if (controlsLocked) { setUnlockHintVisible(true); return }
         val fromHidden = controls.visibility != View.VISIBLE || controls.alpha <= 0f
         controlsHiding = false
@@ -5785,7 +5886,7 @@ class PhonePlayerActivity : Activity() {
 
     /** Restart the auto-hide countdown; paused playback keeps the bar up. */
     private fun bumpControls() {
-        if (controlsLocked) return
+        if (controlsLocked || playerSettingsPanel != null) return
         if (controlsHiding) restoreControls()
         handler.removeCallbacks(hideRunnable)
         if (playerSettingsPanel == null && player?.isPlaying == true) handler.postDelayed(hideRunnable, 4_000L)
@@ -5971,7 +6072,7 @@ class PhonePlayerActivity : Activity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) playerSettingsPanel?.dismiss(animate = false)
-        if (glassStyle) glassBackdrop.refresh()
+        if (glassStyle || playerSettingsPanel != null) glassBackdrop.refresh()
         inPipMode = isInPictureInPictureMode
         scheduleSoftwareSurfaceRefresh()
         // The app behind a PiP window is live and visible; it must not stay frozen.

@@ -6744,6 +6744,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get playerSettingsSideLeft => 'اليسار';
 
   @override
+  String get playerSettingsSideCenter => 'الوسط';
+
+  @override
   String get playerRespectNotch => 'مراعاة فتحة الشاشة';
 
   @override

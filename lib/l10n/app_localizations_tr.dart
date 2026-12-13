@@ -6679,6 +6679,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get playerSettingsSideLeft => 'Sol';
 
   @override
+  String get playerSettingsSideCenter => 'Orta';
+
+  @override
   String get playerRespectNotch => 'Ekran çentiğini dikkate al';
 
   @override

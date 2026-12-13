@@ -3706,11 +3706,10 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _openPlayerSettings([_PlayerSettingsPage? page]) async {
     if (_playerSettingsOpen) return;
-    _playerSettingsOpen = true;
+    setState(() => _playerSettingsOpen = true);
     _hideTimer?.cancel();
     unawaited(_readPlayerSystemBars());
     try {
-      final prefs = sl<PlaybackPrefs>();
       final instant = PerformancePrefs.enabled || MediaQuery.disableAnimationsOf(context);
       final action = await showGeneralDialog<VoidCallback>(
         context: context,
@@ -3720,8 +3719,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       );
       if (mounted) action?.call();
     } finally {
-      _playerSettingsOpen = false;
-      if (mounted) _bumpControls();
+      if (mounted) {
+        setState(() => _playerSettingsOpen = false);
+        _bumpControls();
+      }
     }
   }
 
@@ -4311,6 +4312,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// selection without closing). Portrait chips pass [focus] to open on one
   /// column; fullscreen passes nothing and keeps the pair.
   void _openAudioSubsSheet({bool castMode = false, AudioSubsFocus? focus}) {
+    if (!castMode && !sl<AppMode>().isTv) {
+      _openPlayerSettings(focus == AudioSubsFocus.audio
+          ? _PlayerSettingsPage.audio
+          : _PlayerSettingsPage.subtitles);
+      return;
+    }
     final portraitMotion =
         _presentation == PlayerPresentation.watchPage &&
         MediaQuery.orientationOf(context) == Orientation.portrait;
@@ -5338,11 +5345,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                   if (!sl<AppMode>().isTv && !_locked && _usesGlassHud(context))
                     _GlassDock(
                       screen: this,
-                      visible: _controlsVisible && !_inPip,
+                      visible: _controlsVisible && !_inPip && !_playerSettingsOpen,
                     )
                   else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(
-                      opacity: _controlsVisible ? 1 : 0,
+                      opacity: _controlsVisible && !_playerSettingsOpen ? 1 : 0,
                       // Snappy pop-in, gentle fade-out; eased so it reads as fast.
                       duration: Duration(
                         milliseconds: _controlsVisible ? 160 : 240,

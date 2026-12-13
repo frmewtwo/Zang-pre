@@ -3022,6 +3022,7 @@
   "playerSettingsSide": "设置面板位置",
   "playerSettingsSideRight": "右侧",
   "playerSettingsSideLeft": "左侧",
+  "playerSettingsSideCenter": "居中",
   "playerRespectNotch": "避开屏幕挖孔",
   "playerRespectNotchHelp": "避免播放器控件与屏幕挖孔区域重叠。"
 }

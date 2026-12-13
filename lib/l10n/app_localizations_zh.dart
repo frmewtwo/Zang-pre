@@ -6514,6 +6514,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerSettingsSideLeft => '左侧';
 
   @override
+  String get playerSettingsSideCenter => '居中';
+
+  @override
   String get playerRespectNotch => '避开屏幕挖孔';
 
   @override
@@ -11782,6 +11785,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get playerSettingsSideLeft => '左側';
+
+  @override
+  String get playerSettingsSideCenter => '置中';
 
   @override
   String get playerRespectNotch => '避開螢幕挖孔';

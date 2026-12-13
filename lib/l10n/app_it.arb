@@ -3022,6 +3022,7 @@
   "playerSettingsSide": "Lato del pannello delle impostazioni",
   "playerSettingsSideRight": "Destra",
   "playerSettingsSideLeft": "Sinistra",
+  "playerSettingsSideCenter": "Centro",
   "playerRespectNotch": "Rispetta il ritaglio dello schermo",
   "playerRespectNotchHelp": "Mantiene i controlli del lettore lontani dal ritaglio dello schermo."
 }

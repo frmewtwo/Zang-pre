@@ -6658,6 +6658,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSettingsSideLeft => 'Left';
 
   @override
+  String get playerSettingsSideCenter => 'Center';
+
+  @override
   String get playerRespectNotch => 'Respect display cutout';
 
   @override

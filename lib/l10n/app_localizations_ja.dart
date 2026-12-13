@@ -6560,6 +6560,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerSettingsSideLeft => '左';
 
   @override
+  String get playerSettingsSideCenter => '中央';
+
+  @override
   String get playerRespectNotch => '画面の切り欠きを避ける';
 
   @override

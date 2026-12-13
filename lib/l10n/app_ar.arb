@@ -3174,6 +3174,7 @@
   "playerSettingsSide": "جانب لوحة الإعدادات",
   "playerSettingsSideRight": "اليمين",
   "playerSettingsSideLeft": "اليسار",
+  "playerSettingsSideCenter": "الوسط",
   "playerRespectNotch": "مراعاة فتحة الشاشة",
   "playerRespectNotchHelp": "أبقِ عناصر التحكم في المشغّل بعيدًا عن فتحة الشاشة."
 }

@@ -3174,6 +3174,7 @@
   "playerSettingsSide": "Sisi panel pengaturan",
   "playerSettingsSideRight": "Kanan",
   "playerSettingsSideLeft": "Kiri",
+  "playerSettingsSideCenter": "Tengah",
   "playerRespectNotch": "Hindari area takik layar",
   "playerRespectNotchHelp": "Jauhkan kontrol pemutar dari area takik layar."
 }

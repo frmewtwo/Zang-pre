@@ -1365,7 +1365,11 @@ class PlaybackPrefs {
   };
 
   static String normalizePlayerSettingsSide(Object? value) =>
-      value == 'left' ? 'left' : 'right';
+      switch (value) {
+        'left' => 'left',
+        'center' => 'center',
+        _ => 'right',
+      };
 
   String get playerSettingsSide => Hive.isBoxOpen(boxName)
       ? normalizePlayerSettingsSide(_box.get('playerSettingsSide'))

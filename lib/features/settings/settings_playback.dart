@@ -1550,6 +1550,7 @@ PlayerUiStylePicker(
                 options: {
                   'right': context.l10n.playerSettingsSideRight,
                   'left': context.l10n.playerSettingsSideLeft,
+                  'center': context.l10n.playerSettingsSideCenter,
                 },
                 save: _prefs.setPlayerSettingsSide,
               ),

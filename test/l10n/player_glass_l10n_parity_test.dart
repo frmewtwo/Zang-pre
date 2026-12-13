@@ -13,6 +13,8 @@ void main() {
       for (final key in [
         'playerUiStyle', 'playerUiClassic', 'playerUiGlassDock',
         'playerGlassBlur', 'playerGlassBlurHelp', 'playerGlassLive',
+        'playerSettingsSide', 'playerSettingsSideRight', 'playerSettingsSideLeft',
+        'playerSettingsSideCenter', 'playerRespectNotch', 'playerRespectNotchHelp',
       ]) {
         expect(arb[key], isA<String>().having((value) => value.trim(), key, isNotEmpty),
             reason: locale);

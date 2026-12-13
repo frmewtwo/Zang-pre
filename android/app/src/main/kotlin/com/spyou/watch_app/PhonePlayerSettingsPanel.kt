@@ -16,6 +16,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -33,6 +35,7 @@ internal class PhonePlayerSettingsPanel(
     private val respectNotch: () -> Boolean,
     private val root: () -> List<Section>,
     private val onDismiss: () -> Unit,
+    private val glass: (View) -> View,
 ) {
     data class Row(
         val title: String,
@@ -46,15 +49,33 @@ internal class PhonePlayerSettingsPanel(
         val liveDetail: (() -> String)? = null,
     )
 
-    data class Section(val title: String?, val rows: List<Row>)
+    data class Section(
+        val title: String?,
+        val rows: List<Row> = emptyList(),
+        val actions: List<Row> = emptyList(),
+        val editor: (() -> View)? = null,
+    )
+
+    data class Slider(
+        val title: String,
+        val value: Int,
+        val min: Int,
+        val max: Int,
+        val onChange: (Int) -> Unit,
+        val label: (Int) -> String = { "$it%" },
+    )
+
+    data class Preview(val position: Int, val size: Float, val text: Int, val background: Int, val edge: Int, val width: Float)
 
     private val host = activity.findViewById<FrameLayout>(android.R.id.content)
     private val overlay = FrameLayout(activity)
     private val card = LinearLayout(activity)
     private val scroll = ScrollView(activity)
     private val content = LinearLayout(activity)
-    private val title = label(20f, Color.WHITE, bold = true)
-    private val navigation = label(28f, Color.WHITE)
+    private val body = FrameLayout(activity)
+    private var pill: View? = null
+    private val title = label(17f, Color.WHITE, bold = true)
+    private val navigation = ImageView(activity)
     private val pages = ArrayDeque<() -> Section>()
     private var closing = false
 
@@ -75,6 +96,7 @@ internal class PhonePlayerSettingsPanel(
     private val border = if (amoled) 0xff22222c.toInt() else alpha(foregroundColor, .10f)
     private val accent = intent.getIntExtra(PhonePlayerIntent.EXTRA_ACCENT, activity.getColor(R.color.phone_player_accent))
     private val left = intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE) == "left"
+    private val centered = intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE) == "center"
     private val landscape get() = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     init {
@@ -93,8 +115,9 @@ internal class PhonePlayerSettingsPanel(
         title.setTextColor(foregroundColor)
         header.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
         navigation.apply {
-            gravity = Gravity.CENTER
-            setTextColor(accent)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            imageTintList = ColorStateList.valueOf(accent)
             background = RippleDrawable(
                 ColorStateList.valueOf(alpha(accent, .22f)),
                 shape(alpha(accent, .12f), 21, alpha(accent, .28f)),
@@ -102,13 +125,16 @@ internal class PhonePlayerSettingsPanel(
             )
             setOnClickListener { back() }
         }
-        header.addView(navigation, LinearLayout.LayoutParams(dp(42), dp(42)))
+        navigation.layoutParams = FrameLayout.LayoutParams(dp(38), dp(38))
+        header.addView(glass(navigation), LinearLayout.LayoutParams(dp(38), dp(38)))
         card.addView(header)
         content.orientation = LinearLayout.VERTICAL
-        content.setPadding(dp(12), 0, dp(12), dp(12))
         scroll.isFillViewport = false
+        scroll.clipToPadding = false
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.addView(content)
-        card.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        body.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         ViewCompat.setOnApplyWindowInsetsListener(overlay) { _, insets ->
             layout(insets)
@@ -128,7 +154,8 @@ internal class PhonePlayerSettingsPanel(
         navigation.requestFocus()
         if (animationsEnabled()) {
             card.alpha = 0f
-            if (landscape) card.translationX = offset() else card.translationY = offset()
+            card.translationX = offsetX()
+            card.translationY = offsetY()
             animate(0f, 0f, 1f)
         }
     }
@@ -139,7 +166,8 @@ internal class PhonePlayerSettingsPanel(
         Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
     }
 
-    private fun offset() = dp(if (landscape && left) -28 else 28).toFloat()
+    private fun offsetX() = if (landscape && !centered) dp(if (left) -28 else 28).toFloat() else 0f
+    private fun offsetY() = dp(if (landscape) (if (centered) 16 else 0) else 28).toFloat()
 
     private fun animate(x: Float, y: Float, opacity: Float, end: Runnable? = null) {
         card.animate().translationX(x).translationY(y).alpha(opacity).setDuration(180)
@@ -155,7 +183,7 @@ internal class PhonePlayerSettingsPanel(
             after?.invoke()
         }
         if (animate && animationsEnabled()) {
-            animate(if (landscape) offset() else 0f, if (landscape) 0f else offset(), 0f, remove)
+            animate(offsetX(), offsetY(), 0f, remove)
         } else {
             card.animate().cancel()
             remove.run()
@@ -184,18 +212,28 @@ internal class PhonePlayerSettingsPanel(
         val height = (overlay.height.takeIf { it > 0 } ?: host.height)
         val pad = dp(12)
         val availableWidth = (width - insets.left - insets.right - 2 * pad).coerceAtLeast(0)
-        val availableHeight = (height - insets.top - insets.bottom - 2 * pad).coerceAtLeast(0)
-        val panelWidth = if (landscape) minOf(
-            (width * .44f).roundToInt().coerceIn(dp(320), dp(420)), availableWidth,
-        ) else availableWidth
-        val panelHeight = if (landscape) availableHeight else minOf(availableHeight, (height * .72f).roundToInt())
-        val gravity = if (landscape) Gravity.TOP or (if (left) Gravity.LEFT else Gravity.RIGHT)
-            else Gravity.BOTTOM or Gravity.LEFT
+        val bottomInset = maxOf(insets.bottom, windowInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0)
+        val availableHeight = (height - insets.top - bottomInset - 2 * pad).coerceAtLeast(0)
+        val panelWidth = when {
+            !landscape -> availableWidth
+            centered -> (width * .42f).roundToInt().coerceIn(dp(300), dp(380)).coerceAtMost(availableWidth)
+            else -> (width * .36f).roundToInt().coerceIn(dp(272), dp(336)).coerceAtMost(availableWidth)
+        }
+        val panelHeight = when {
+            !landscape -> minOf(availableHeight, (height * .72f).roundToInt())
+            centered -> (availableHeight * .86f).roundToInt()
+            else -> availableHeight
+        }
+        val gravity = when {
+            !landscape -> Gravity.BOTTOM or Gravity.LEFT
+            centered -> Gravity.CENTER
+            else -> Gravity.TOP or (if (left) Gravity.LEFT else Gravity.RIGHT)
+        }
         val params = card.layoutParams as FrameLayout.LayoutParams
-        val l = insets.left + pad
-        val t = insets.top + pad
-        val r = insets.right + pad
-        val b = insets.bottom + pad
+        val l = if (landscape && centered) (insets.left - insets.right) / 2 else insets.left + pad
+        val t = if (landscape && centered) (insets.top - bottomInset) / 2 else insets.top + pad
+        val r = if (landscape && centered) 0 else insets.right + pad
+        val b = if (landscape && centered) 0 else bottomInset + pad
         if (params.width == panelWidth && params.height == panelHeight && params.gravity == gravity &&
             params.leftMargin == l && params.topMargin == t && params.rightMargin == r && params.bottomMargin == b
         ) return
@@ -208,25 +246,54 @@ internal class PhonePlayerSettingsPanel(
         val position = if (keepPosition) scroll.scrollY else 0
         val page = pages.lastOrNull()?.invoke()
         title.text = page?.title ?: "Player settings"
-        navigation.text = if (page == null) "×" else "‹"
+        navigation.setImageResource(if (page == null) R.drawable.phone_player_close else R.drawable.phone_player_glass_back)
         navigation.contentDescription = if (page == null) "Close" else activity.getString(R.string.phone_player_desc_back)
         content.removeAllViews()
+        pill?.let(body::removeView)
+        pill = null
+        val actions = page?.actions.orEmpty()
+        content.setPadding(dp(12), dp(6), dp(12), dp(if (actions.isEmpty()) 14 else 72))
+        page?.editor?.invoke()?.let(content::addView)
+        if (actions.isNotEmpty()) {
+            val bar = LinearLayout(activity).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(6), 0, dp(6), 0)
+                background = shape(alpha(group, .74f), 21, alpha(accent, .28f))
+            }
+            for (action in actions) {
+                bar.addView(label(13f, foregroundColor, bold = true).apply {
+                    text = action.title
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), 0, dp(12), 0)
+                    setOnClickListener { activate(action) }
+                }, LinearLayout.LayoutParams(WRAP, dp(42)))
+            }
+            bar.layoutParams = FrameLayout.LayoutParams(WRAP, dp(42))
+            pill = glass(bar).also {
+                body.addView(it, FrameLayout.LayoutParams(WRAP, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = dp(12)
+                })
+            }
+        }
         for (section in page?.let { listOf(it.copy(title = null)) } ?: root()) {
+            if (section.rows.isEmpty()) continue
             section.title?.let(::header)
             val rows = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                background = shape(group, 22, border)
+                background = shape(group, 20, border)
                 clipToOutline = true
             }
             section.rows.forEachIndexed { index, item ->
                 if (index > 0) rows.addView(View(activity).apply {
                     setBackgroundColor(alpha(foregroundColor, if (amoled) .07f else .08f))
                 }, LinearLayout.LayoutParams(MATCH, dp(1)).apply {
-                    marginStart = dp(if (section.title == null) 12 else 64)
+                    marginStart = dp(if (section.title == null) 12 else 58)
                 })
                 rows.addView(row(item, section.title != null && index == 0))
             }
-            content.addView(rows)
+            content.addView(rows, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                bottomMargin = dp(10)
+            })
         }
         scroll.post { scroll.scrollTo(0, position) }
     }
@@ -236,8 +303,8 @@ internal class PhonePlayerSettingsPanel(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(12), dp(4), dp(8))
         }
-        row.addView(View(activity).apply { background = shape(accent, 2) }, LinearLayout.LayoutParams(dp(3), dp(16)))
-        row.addView(label(14f, foregroundColor, bold = true).apply {
+        row.addView(View(activity).apply { background = shape(accent, 2) }, LinearLayout.LayoutParams(dp(3), dp(14)))
+        row.addView(label(13f, foregroundColor, bold = true).apply {
             text = name
             setPaddingRelative(dp(8), 0, 0, 0)
         })
@@ -247,7 +314,7 @@ internal class PhonePlayerSettingsPanel(
     private fun row(item: Row, lead: Boolean): View {
         val row = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(60)
+            minimumHeight = dp(48)
             isSelected = item.checked == true
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
@@ -255,14 +322,14 @@ internal class PhonePlayerSettingsPanel(
             row.addView(ImageView(activity).apply {
                 setImageResource(icon)
                 imageTintList = ColorStateList.valueOf(if (lead) accent else foregroundColor)
-                background = shape(if (lead) alpha(accent, .16f) else neutralTile, 12)
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+                background = shape(if (lead) alpha(accent, .16f) else neutralTile, 10)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(12) })
         }
         val texts = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(label(15f, foregroundColor, bold = true).apply { text = item.title })
+        texts.addView(label(14f, foregroundColor, bold = true).apply { text = item.title })
         (item.liveDetail?.invoke() ?: item.detail)?.let { detail ->
-            texts.addView(label(12.5f, alpha(foregroundColor, .65f)).apply {
+            texts.addView(label(12f, alpha(foregroundColor, .65f)).apply {
                 text = detail
                 val liveDetail = item.liveDetail
                 if (liveDetail != null) {
@@ -283,19 +350,7 @@ internal class PhonePlayerSettingsPanel(
         }
         row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
 
-        val click = {
-            when {
-                item.page != null -> {
-                    pages.addLast(item.page)
-                    render()
-                }
-                item.exit -> dismiss(after = item.action)
-                else -> {
-                    item.action?.invoke()
-                    refresh()
-                }
-            }
-        }
+        val click = { activate(item) }
         if (item.toggle != null) {
             val switchContext = ContextThemeWrapper(
                 activity, com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar,
@@ -324,6 +379,103 @@ internal class PhonePlayerSettingsPanel(
             row.setOnClickListener { click() }
         }
         return row
+    }
+
+    private fun activate(item: Row) {
+        when {
+            item.page != null -> {
+                pages.addLast(item.page)
+                render()
+            }
+            item.exit -> dismiss(after = item.action)
+            else -> {
+                item.action?.invoke()
+                refresh()
+            }
+        }
+    }
+
+    fun subtitleEditor(preview: () -> Preview, sliders: List<Slider>, reset: () -> Unit): View {
+        val editor = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val previewBox = FrameLayout(activity).apply {
+            background = shape(neutralTile, 16)
+            clipToOutline = true
+        }
+        val sample = label(20f, foregroundColor, bold = true).apply {
+            text = "The quick brown fox"
+            gravity = Gravity.CENTER
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        previewBox.addView(sample, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL))
+        fun paint() {
+            val style = preview()
+            sample.textSize = 16f * style.size.coerceIn(.5f, 2f)
+            sample.setTextColor(style.text)
+            sample.setBackgroundColor(style.background)
+            sample.setShadowLayer(style.width, 0f, 1f, style.edge)
+            // Keep the line inside the preview, including at 0% and 100%.
+            sample.post {
+                sample.translationY = (previewBox.height - sample.height).coerceAtLeast(0) * style.position / 100f
+            }
+        }
+        editor.addView(previewBox, LinearLayout.LayoutParams(MATCH, dp(88)).apply { bottomMargin = dp(10) })
+        paint()
+        val controls = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(group, 20, border)
+            setPadding(dp(12), dp(8), dp(12), dp(6))
+        }
+        for (slider in sliders) {
+            val title = label(13f, foregroundColor, bold = true)
+            fun updateLabel(value: Int) { title.text = "${slider.title} · ${slider.label(value)}" }
+            updateLabel(slider.value)
+            controls.addView(title)
+            controls.addView(SeekBar(activity).apply {
+                contentDescription = slider.title
+                max = slider.max - slider.min
+                progress = (slider.value - slider.min).coerceIn(0, max)
+                progressTintList = ColorStateList.valueOf(accent)
+                thumbTintList = ColorStateList.valueOf(accent)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(view: SeekBar) = Unit
+                    override fun onStopTrackingTouch(view: SeekBar) = Unit
+                    override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        val value = progress + slider.min
+                        updateLabel(value)
+                        slider.onChange(value)
+                        paint()
+                    }
+                })
+            }, LinearLayout.LayoutParams(MATCH, dp(36)))
+        }
+        editor.addView(controls)
+        editor.addView(row(Row("Reset to default", action = reset)).apply {
+            background = shape(group, 20, border)
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10); bottomMargin = dp(10) })
+        return editor
+    }
+
+    fun searchField(query: String, search: (String) -> Unit): View = LinearLayout(activity).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val field = EditText(activity).apply {
+            setSingleLine(true)
+            setText(query)
+            setTextColor(foregroundColor)
+            setHintTextColor(alpha(foregroundColor, .65f))
+            hint = "Search subtitles"
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, action, _ ->
+                if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) false
+                else { search(text.toString()); true }
+            }
+        }
+        addView(field, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(label(14f, accent, bold = true).apply {
+            text = "Search"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { search(field.text.toString()) }
+        })
     }
 
     private fun switchTint(checked: Int, normal: Int) = ColorStateList(

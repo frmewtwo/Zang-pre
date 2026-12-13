@@ -3022,6 +3022,7 @@
   "playerSettingsSide": "Lado del panel de ajustes",
   "playerSettingsSideRight": "Derecha",
   "playerSettingsSideLeft": "Izquierda",
+  "playerSettingsSideCenter": "Centro",
   "playerRespectNotch": "Respetar el recorte de pantalla",
   "playerRespectNotchHelp": "Mantiene los controles del reproductor fuera del recorte de pantalla."
 }

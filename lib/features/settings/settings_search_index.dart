@@ -802,7 +802,7 @@ List<_MobileLeafGroup> _mobileLeafGroups(AppLocalizations l) => [
     [
       ('playerUiStyle', l.playerUiStyle, 'classic nuvio larp glass dock'),
       ('playerGlassBlur', l.playerGlassBlur, 'frosted auto live off'),
-      ('playerSettingsSide', l.playerSettingsSide, 'floating panel left right'),
+      ('playerSettingsSide', l.playerSettingsSide, 'floating panel left right center'),
       ('playerRespectNotch', l.playerRespectNotch, 'notch cutout safe area'),
       ('seekbarStyle', l.seekbarStyle, 'wavy normal seek bar progress'),
       ('playerControls', l.playerControls, 'buttons reorder hide bar'),

@@ -6685,6 +6685,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get playerSettingsSideLeft => 'Kiri';
 
   @override
+  String get playerSettingsSideCenter => 'Tengah';
+
+  @override
   String get playerRespectNotch => 'Hindari area takik layar';
 
   @override

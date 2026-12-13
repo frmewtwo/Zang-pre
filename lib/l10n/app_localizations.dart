@@ -11623,6 +11623,7 @@ abstract class AppLocalizations {
   String get playerSettingsSide;
   String get playerSettingsSideRight;
   String get playerSettingsSideLeft;
+  String get playerSettingsSideCenter;
   String get playerRespectNotch;
   String get playerRespectNotchHelp;
 }

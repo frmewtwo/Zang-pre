@@ -15,6 +15,8 @@ enum _PlayerSettingsPage {
   online,
   translate,
   subtitleStyle,
+  subtitleLanguage,
+  audioLanguage,
 }
 
 class PlayerSettingsPanel extends StatefulWidget {
@@ -37,11 +39,23 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   ];
   _PlayerSettingsPage? get page => _pages.lastOrNull;
   Timer? _refreshTimer;
+  late final AppLifecycleListener _lifecycle;
+  AppLifecycleState? _lifecycleState = WidgetsBinding.instance.lifecycleState;
+  String? _trackLanguage;
   String? _visibleSleepValue;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _lifecycleState = state;
+        _refresh();
+      },
+    );
+    if (page == _PlayerSettingsPage.subtitles) {
+      unawaited(controller.loadAddonSubtitles());
+    }
     _refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (page == null && _visibleSleepValue != _sleepLabel) _refresh();
     });
@@ -50,6 +64,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -57,7 +72,28 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     if (mounted) setState(() {});
   }
 
-  void _open(_PlayerSettingsPage page) => setState(() => _pages.add(page));
+  void _open(_PlayerSettingsPage page) {
+    setState(() => _pages.add(page));
+    if (page == _PlayerSettingsPage.subtitles) {
+      unawaited(controller.loadAddonSubtitles());
+    }
+  }
+
+  Widget _glass(Widget child) => FutureBuilder<bool>(
+    future: prefs.playerGlassBlur == PlaybackPrefs.playerGlassOff
+        ? null
+        : screen._glassBlurSupported,
+    builder: (context, snapshot) => _GlassSurface(
+      live: _playerLiquidGlassLive(
+        prefs,
+        snapshot.data,
+        _lifecycleState,
+        controller.state.active,
+      ),
+      scale: const AlwaysStoppedAnimation(1.0),
+      child: child,
+    ),
+  );
 
   void _back() {
     if (_pages.isEmpty) {
@@ -87,6 +123,8 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     _PlayerSettingsPage.online => context.l10n.searchSubtitlesOnline,
     _PlayerSettingsPage.translate => context.l10n.translateSubtitlesTo,
     _PlayerSettingsPage.subtitleStyle => context.l10n.subtitleStyle,
+    _PlayerSettingsPage.subtitleLanguage ||
+    _PlayerSettingsPage.audioLanguage => _trackLanguage ?? '',
   };
 
   @override
@@ -103,6 +141,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   Widget _layout(BuildContext context, MediaQueryData media, bool landscape) {
     final safe = screen._playerInsets(media);
     final left = prefs.playerSettingsSide == 'left';
+    final centered = prefs.playerSettingsSide == 'center';
     final amoled = ThemeController.amoled;
     final background = amoled ? ThemeController.amoledBg : AppColors.bg;
     final scheme = Theme.of(context).colorScheme;
@@ -114,13 +153,15 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     final panelTheme = Theme.of(context).copyWith(
       colorScheme: scheme.copyWith(primary: accent, onSurface: foreground),
     );
-    final width = (media.size.width * .44).clamp(320.0, 420.0).toDouble();
+    final width = centered
+        ? (media.size.width * .42).clamp(300.0, 380.0).toDouble()
+        : (media.size.width * .36).clamp(272.0, 336.0).toDouble();
     final availableHeight = math.max(
       0.0,
       media.size.height - safe.vertical - 24,
     );
     final height = landscape
-        ? availableHeight
+        ? availableHeight * (centered ? .86 : 1)
         : math.min(media.size.height * .72, availableHeight);
     final keyboard = math.max(0.0, media.viewInsets.bottom - safe.bottom);
 
@@ -144,7 +185,11 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             padding: safe + EdgeInsets.fromLTRB(12, 12, 12, 12 + keyboard),
             child: Align(
               alignment: landscape
-                  ? (left ? Alignment.centerLeft : Alignment.centerRight)
+                  ? (centered
+                        ? Alignment.center
+                        : left
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight)
                   : Alignment.bottomCenter,
               child: FadeTransition(
                 opacity: motion,
@@ -152,7 +197,9 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   position: motion.drive(
                     Tween(
                       begin: landscape
-                          ? Offset((left ? -28 : 28) / width, 0)
+                          ? (centered
+                                ? Offset(0, 16 / math.max(1.0, height))
+                                : Offset((left ? -28 : 28) / width, 0))
                           : const Offset(0, .06),
                       end: Offset.zero,
                     ),
@@ -193,37 +240,38 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color: foreground,
-                                            fontSize: 20,
+                                            fontSize: 17,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                       ),
-                                      SizedBox.square(
-                                        dimension: 42,
-                                        child: IconButton(
-                                          tooltip: page == null
-                                              ? MaterialLocalizations.of(
-                                                  context,
-                                                ).closeButtonTooltip
-                                              : MaterialLocalizations.of(
-                                                  context,
-                                                ).backButtonTooltip,
-                                          onPressed: _back,
-                                          style: IconButton.styleFrom(
-                                            foregroundColor: accent,
-                                            backgroundColor: accent.withValues(
-                                              alpha: .12,
-                                            ),
-                                            side: BorderSide(
-                                              color: accent.withValues(
-                                                alpha: .28,
+                                      _glass(
+                                        SizedBox.square(
+                                          dimension: 38,
+                                          child: IconButton(
+                                            tooltip: page == null
+                                                ? MaterialLocalizations.of(
+                                                    context,
+                                                  ).closeButtonTooltip
+                                                : MaterialLocalizations.of(
+                                                    context,
+                                                  ).backButtonTooltip,
+                                            onPressed: _back,
+                                            style: IconButton.styleFrom(
+                                              foregroundColor: accent,
+                                              backgroundColor: accent
+                                                  .withValues(alpha: .12),
+                                              side: BorderSide(
+                                                color: accent.withValues(
+                                                  alpha: .28,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          icon: Icon(
-                                            page == null
-                                                ? Icons.close
-                                                : Icons.chevron_left,
+                                            icon: Icon(
+                                              page == null
+                                                  ? Icons.close
+                                                  : Icons.chevron_left,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -255,7 +303,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
           ? const Color(0xff121218)
           : SettingsPresentation.cardColor(context),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(
           color: amoled
               ? const Color(0xff22222c)
@@ -293,30 +341,30 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
       final foreground = Theme.of(context).colorScheme.onSurface;
       final accent = AppColors.accent;
       return ListTile(
-        minTileHeight: 60,
+        minTileHeight: 48,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         dense: true,
         onTap: action,
         leading: icon == null
             ? null
             : Container(
-                width: 40,
-                height: 40,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: lead
                       ? accent.withValues(alpha: .16)
                       : ThemeController.amoled
                       ? const Color(0xff22222a)
                       : AppColors.surface2,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 20, color: lead ? accent : foreground),
+                child: Icon(icon, size: 18, color: lead ? accent : foreground),
               ),
         title: Text(
           title,
           style: TextStyle(
             color: foreground,
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -328,7 +376,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: foreground.withValues(alpha: .65),
-                  fontSize: 12.5,
+                  fontSize: 12,
                 ),
               ),
         trailing: toggle != null
@@ -361,7 +409,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                 children: [
                   Container(
                     width: 3,
-                    height: 16,
+                    height: 14,
                     decoration: BoxDecoration(
                       color: AppColors.accent,
                       borderRadius: BorderRadius.circular(2),
@@ -370,7 +418,10 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   const SizedBox(width: 8),
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -423,7 +474,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
         controller.state.activeQuality?.quality ??
         (video?.h == null ? context.l10n.auto : '${video!.h}p');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
       children: [
         _section(context, context.l10n.playback, [
           _pageRow(
@@ -561,8 +612,241 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
 
   Widget _options(BuildContext context, List<Widget> rows) => ListView(
     key: ValueKey(page),
-    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
     children: [_group(context, rows)],
+  );
+
+  String _languageLabel(String? code) {
+    final raw = code?.trim() ?? '';
+    if (raw.isEmpty || raw == 'und') return 'Unknown language';
+    final base = raw.split(RegExp('[-_]')).first;
+    return languageOfSource(raw)?.name ?? languageOfSource(base)?.name ?? base;
+  }
+
+  Widget _trackPage(BuildContext context, _PlayerSettingsPage active) {
+    final subtitles =
+        active == _PlayerSettingsPage.subtitles ||
+        active == _PlayerSettingsPage.subtitleLanguage;
+    final detail =
+        active == _PlayerSettingsPage.subtitleLanguage ||
+        active == _PlayerSettingsPage.audioLanguage;
+    return BlocBuilder<PlayerCubit, PlayerState>(
+      bloc: controller,
+      builder: (context, state) => StreamBuilder<Track>(
+        stream: controller.player.stream.track,
+        builder: (context, snapshot) {
+          final selected = snapshot.data ?? controller.player.state.track;
+          final groups =
+              <
+                String,
+                List<
+                  ({
+                    String? title,
+                    String? detail,
+                    bool selected,
+                    Future<void> Function() pick,
+                  })
+                >
+              >{};
+          void add(
+            String? language,
+            String? title,
+            String? detail,
+            bool selected,
+            Future<void> Function() pick,
+          ) {
+            groups.putIfAbsent(_languageLabel(language), () => []).add((
+              title: title,
+              detail: detail,
+              selected: selected,
+              pick: pick,
+            ));
+          }
+
+          if (subtitles) {
+            for (final track in controller.mediaSubtitleTracks) {
+              add(
+                track.language ?? track.title,
+                track.title,
+                null,
+                selected.subtitle.id == track.id,
+                () => controller.setSubtitle(track),
+              );
+            }
+            for (final track in controller.softSubs) {
+              add(
+                track.lang,
+                track.label,
+                track.providerName,
+                controller.isSoftSubtitleSelected(track, selected.subtitle.id),
+                () async {
+                  screen._castSubtitle = track;
+                  await controller.setSoftSub(track);
+                  await screen._maybeRecast();
+                },
+              );
+            }
+          } else {
+            for (final track in controller.mediaAudioTracks) {
+              add(
+                track.language ?? track.title,
+                track.title,
+                controller.audioDetail(track),
+                selected.audio.id == track.id,
+                () => controller.setAudioTrack(track),
+              );
+            }
+          }
+          final rows = <Widget>[
+            if (!detail && subtitles)
+              _choice(context.l10n.off, selected.subtitle.id == 'no', () async {
+                screen._castSubtitle = null;
+                await controller.subtitlesOff();
+                await screen._maybeRecast();
+              }),
+            if (!detail && !subtitles && controller.categories.length > 1)
+              for (final category in controller.categories)
+                _choice(
+                  category.toUpperCase(),
+                  controller.activeCategory == category,
+                  () async {
+                    await controller.switchCategory(category);
+                    await screen._maybeRecast();
+                  },
+                ),
+            for (final entry in groups.entries)
+              if (detail
+                  ? entry.key == _trackLanguage
+                  : entry.value.length == 1)
+                for (final (i, track) in entry.value.indexed)
+                  _choice(
+                    !detail && subtitles
+                        ? entry.key
+                        : (track.title?.trim().isNotEmpty ?? false)
+                        ? track.title!
+                        : !detail
+                        ? entry.key
+                        : 'Track ${i + 1}',
+                    track.selected,
+                    track.pick,
+                    detail: !detail && subtitles ? '1 track' : track.detail,
+                  )
+              else if (!detail)
+                _row(
+                  entry.key,
+                  value:
+                      '${entry.value.length} tracks${entry.value.any((t) => t.selected) ? ' · Active' : ''}',
+                  action: () {
+                    _trackLanguage = entry.key;
+                    _open(
+                      subtitles
+                          ? _PlayerSettingsPage.subtitleLanguage
+                          : _PlayerSettingsPage.audioLanguage,
+                    );
+                  },
+                ),
+            if (!detail && subtitles) ...[
+              if (controller.sourceId == stremioSourceId)
+                _row(
+                  state.loadingAddonSubtitles
+                      ? 'Loading addon subtitles…'
+                      : 'Reload addon subtitles',
+                  action: state.loadingAddonSubtitles
+                      ? null
+                      : () => controller.loadAddonSubtitles(retry: true),
+                ),
+              _row(
+                context.l10n.loadFromFile,
+                action: screen._loadSubtitleFromFile,
+              ),
+              _DelayAdjuster(
+                label: context.l10n.subtitleDelay,
+                initial: controller.subtitleDelay,
+                onChanged: controller.setSubtitleDelay,
+                sync: (
+                  capture: controller.captureSubSync,
+                  clear: controller.clearSubSync,
+                  currentMs: () => controller.subtitleDelay.inMilliseconds,
+                  voiceOn: () => controller.subSyncVoiceMs != null,
+                  textOn: () => controller.subSyncTextMs != null,
+                ),
+              ),
+              _row(
+                context.l10n.styledSubtitlesLibass,
+                toggle: controller.styledSubtitlesOn,
+                action: () {
+                  controller.toggleStyledSubtitles();
+                  _refresh();
+                },
+              ),
+            ],
+            if (!detail && !subtitles) ...[
+              _DelayAdjuster(
+                label: context.l10n.audioDelay,
+                initial: controller.audioDelay,
+                onChanged: controller.setAudioDelay,
+              ),
+              _row(
+                context.l10n.audioNormalization,
+                toggle: prefs.audioNormalize,
+                action: () async {
+                  await controller.toggleAudioNormalize();
+                  _refresh();
+                },
+              ),
+            ],
+          ];
+          return Stack(
+            children: [
+              ListView(
+                key: ValueKey(active),
+                padding: EdgeInsets.fromLTRB(12, 6, 12, subtitles ? 72 : 14),
+                children: [_group(context, rows)],
+              ),
+              if (subtitles)
+                Positioned(
+                  bottom: 12,
+                  left: 12,
+                  right: 12,
+                  child: Center(
+                    child: _glass(
+                      SizedBox(
+                        height: 42,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _pillAction(
+                              'Style',
+                              _PlayerSettingsPage.subtitleStyle,
+                            ),
+                            _pillAction('Online', _PlayerSettingsPage.online),
+                            if (controller.canTranslateSub ||
+                                controller.softSubs.isNotEmpty)
+                              _pillAction(
+                                'Translate',
+                                _PlayerSettingsPage.translate,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _pillAction(String label, _PlayerSettingsPage page) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: Theme.of(context).colorScheme.onSurface,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      minimumSize: const Size(0, 42),
+    ),
+    onPressed: () => _open(page),
+    child: Text(label),
   );
 
   Widget _body(BuildContext context) {
@@ -577,28 +861,20 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
       );
     }
     if (active == _PlayerSettingsPage.audio ||
-        active == _PlayerSettingsPage.subtitles) {
-      return _AudioSubsSheet(
-        key: ValueKey(active),
-        controller: controller,
-        focus: active == _PlayerSettingsPage.audio
-            ? AudioSubsFocus.audio
-            : AudioSubsFocus.subtitles,
-        onInteract: _refresh,
-        onLoadFile: screen._loadSubtitleFromFile,
-        onSearchOnline: () => _open(_PlayerSettingsPage.online),
-        onTranslate: () => _open(_PlayerSettingsPage.translate),
-        onStyle: () => _open(_PlayerSettingsPage.subtitleStyle),
-        onSoftSubPicked: (track) => screen._castSubtitle = track,
-        onSubtitlesOff: () => screen._castSubtitle = null,
-        onAfterChange: () => unawaited(screen._maybeRecast()),
-      );
+        active == _PlayerSettingsPage.audioLanguage ||
+        active == _PlayerSettingsPage.subtitles ||
+        active == _PlayerSettingsPage.subtitleLanguage) {
+      return _trackPage(context, active);
     }
     if (active == _PlayerSettingsPage.online) {
       return screen._onlineSubtitleContent(onApplied: _back);
     }
     if (active == _PlayerSettingsPage.subtitleStyle) {
-      return _SubtitleStyleSheet(controller: controller, onInteract: _refresh);
+      return _SubtitleStyleSheet(
+        controller: controller,
+        onInteract: _refresh,
+        inPlayerPanel: true,
+      );
     }
     if (active == _PlayerSettingsPage.color) {
       return _ColorSheet(controller: controller, onInteract: _refresh);

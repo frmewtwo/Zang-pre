@@ -1,5 +1,14 @@
 part of 'player_screen.dart';
 
+bool _playerLiquidGlassLive(
+  PlaybackPrefs prefs, bool? supported, AppLifecycleState? lifecycle,
+  VideoSource? source,
+) => prefs.playerGlassBlur != PlaybackPrefs.playerGlassOff &&
+    supported == true &&
+    lifecycle == AppLifecycleState.resumed &&
+    source != null &&
+    !source.isDrm;
+
 class _GlassDock extends StatefulWidget {
   const _GlassDock({required this.screen, required this.visible});
 
@@ -117,12 +126,9 @@ class _GlassDockState extends State<_GlassDock>
             final mediaPadding = screen._playerInsets(MediaQuery.of(context));
             final side = math.max(mediaPadding.left, mediaPadding.right) +
                 (wide ? 20.0 : 12.0);
-            final active = controller.state.active;
-            final live = prefs.playerGlassBlur != PlaybackPrefs.playerGlassOff &&
-                device.data == true &&
-                lifecycle == AppLifecycleState.resumed &&
-                active != null &&
-                !active.isDrm;
+            final live = _playerLiquidGlassLive(
+              prefs, device.data, lifecycle, controller.state.active,
+            );
             Widget glass(Widget child) => _GlassSurface(
               live: live, scale: _surfaceScale, child: child,
             );

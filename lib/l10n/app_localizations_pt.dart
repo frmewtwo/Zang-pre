@@ -6714,6 +6714,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get playerSettingsSideLeft => 'Esquerda';
 
   @override
+  String get playerSettingsSideCenter => 'Centro';
+
+  @override
   String get playerRespectNotch => 'Respeitar o recorte da tela';
 
   @override

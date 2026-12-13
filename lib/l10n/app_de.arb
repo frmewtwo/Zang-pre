@@ -3022,6 +3022,7 @@
   "playerSettingsSide": "Seite des Einstellungsbereichs",
   "playerSettingsSideRight": "Rechts",
   "playerSettingsSideLeft": "Links",
+  "playerSettingsSideCenter": "Mitte",
   "playerRespectNotch": "Displayaussparung berücksichtigen",
   "playerRespectNotchHelp": "Hält die Wiedergabesteuerung von der Displayaussparung fern."
 }

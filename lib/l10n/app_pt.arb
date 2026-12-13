@@ -3174,6 +3174,7 @@
   "playerSettingsSide": "Lado do painel de configurações",
   "playerSettingsSideRight": "Direita",
   "playerSettingsSideLeft": "Esquerda",
+  "playerSettingsSideCenter": "Centro",
   "playerRespectNotch": "Respeitar o recorte da tela",
   "playerRespectNotchHelp": "Mantém os controles do player longe do recorte da tela."
 }

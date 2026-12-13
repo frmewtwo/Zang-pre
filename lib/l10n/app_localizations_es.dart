@@ -6703,6 +6703,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerSettingsSideLeft => 'Izquierda';
 
   @override
+  String get playerSettingsSideCenter => 'Centro';
+
+  @override
   String get playerRespectNotch => 'Respetar el recorte de pantalla';
 
   @override

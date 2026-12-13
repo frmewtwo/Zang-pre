@@ -3173,6 +3173,7 @@
   "playerSettingsSide": "Ayar panelinin tarafı",
   "playerSettingsSideRight": "Sağ",
   "playerSettingsSideLeft": "Sol",
+  "playerSettingsSideCenter": "Orta",
   "playerRespectNotch": "Ekran çentiğini dikkate al",
   "playerRespectNotchHelp": "Oynatıcı kontrollerini ekran çentiğinden uzak tutar."
 }

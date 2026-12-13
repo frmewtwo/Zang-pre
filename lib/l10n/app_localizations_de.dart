@@ -6711,6 +6711,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get playerSettingsSideLeft => 'Links';
 
   @override
+  String get playerSettingsSideCenter => 'Mitte';
+
+  @override
   String get playerRespectNotch => 'Displayaussparung berücksichtigen';
 
   @override

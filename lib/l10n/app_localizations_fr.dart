@@ -6712,6 +6712,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerSettingsSideLeft => 'Gauche';
 
   @override
+  String get playerSettingsSideCenter => 'Centre';
+
+  @override
   String get playerRespectNotch => 'Respecter la découpe de l’écran';
 
   @override

@@ -861,8 +861,10 @@ class _SubtitleStyleSheet extends StatefulWidget {
     required this.onInteract,
     this.onStyleChanged,
     this.settingsPage = false,
+    this.inPlayerPanel = false,
   });
   final bool settingsPage;
+  final bool inPlayerPanel;
   final PlayerCubit? controller;
   final VoidCallback onInteract;
   final Future<void> Function()? onStyleChanged;
@@ -1161,9 +1163,9 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
     final preview = Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
       height: 92,
-      alignment: Alignment.center,
+      alignment: Alignment(0, (_prefs.subtitlePosition / 50 - 1).clamp(-1.0, 1.0).toDouble()),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -1179,6 +1181,31 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
         ),
       ),
     );
+    if (widget.inPlayerPanel) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+        children: [
+          preview,
+          const SizedBox(height: 10),
+          Material(
+            color: ThemeController.amoled
+                ? const Color(0xff121218)
+                : SettingsPresentation.cardColor(context),
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              ...styleControls,
+              if (widget.controller case final controller?)
+                _DelayAdjuster(
+                  label: context.l10n.subtitleDelay,
+                  initial: controller.subtitleDelay,
+                  onChanged: controller.setSubtitleDelay,
+                ),
+            ]),
+          ),
+        ],
+      );
+    }
     if (widget.settingsPage) {
       return SettingsScaffold(
         title: context.l10n.subtitleStyle,
