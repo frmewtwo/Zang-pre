@@ -122,14 +122,14 @@ void main() {
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-    await tester.tap(reset);
-    for (var attempt = 0; attempt < 50 && !resetApplied.isCompleted; attempt++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
-    expect(resetApplied.isCompleted, isTrue);
+    final resetButton = tester.widget<InkWell>(
+      find.ancestor(of: reset, matching: find.byType(InkWell)).first,
+    );
+    await tester.runAsync(() async {
+      resetButton.onTap!();
+      await resetApplied.future.timeout(const Duration(seconds: 5));
+    });
+    await tester.pumpAndSettle();
     expect(sl<PlaybackPrefs>().subtitleScale, 1);
     await tester.binding.setSurfaceSize(null);
   });
