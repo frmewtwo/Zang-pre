@@ -122,11 +122,14 @@ void main() {
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-    await tester.runAsync(() async {
-      await tester.tap(reset);
-      await resetApplied.future.timeout(const Duration(seconds: 5));
-    });
-    await tester.pump();
+    await tester.tap(reset);
+    for (var attempt = 0; attempt < 50 && !resetApplied.isCompleted; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(resetApplied.isCompleted, isTrue);
     expect(sl<PlaybackPrefs>().subtitleScale, 1);
     await tester.binding.setSurfaceSize(null);
   });
