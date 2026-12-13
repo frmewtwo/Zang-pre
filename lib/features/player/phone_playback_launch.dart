@@ -619,9 +619,14 @@ Future<bool> launchPhonePlayback({
 /// Resolution and persistence stay in Dart; the Activity is only a player.
 /// Only one player is on screen at a time, so plain statics hold the session.
 class PhoneNativePlayer {
-  static String _glassEpisodeLabel(AppLocalizations l10n, Episode episode, int index) {
+  static String _glassEpisodeLabel(
+    AppLocalizations l10n,
+    Episode episode,
+    int index,
+  ) {
     final season = episode.season;
-    final number = seasonEpisodeOf(_episodes, episode) ?? episodeNumberInt(episode);
+    final number =
+        seasonEpisodeOf(_episodes, episode) ?? episodeNumberInt(episode);
     final ordinal = number == null
         ? ''
         : season == null
@@ -647,6 +652,7 @@ class PhoneNativePlayer {
       return false;
     }
   }
+
   static ({Widget content, VoidCallback restore})? Function()? _onDocked;
 
   /// The player started (true) or gave up (false) shrinking into the mini
@@ -901,20 +907,25 @@ class PhoneNativePlayer {
       seekbarStyle: prefs.seekbarStyle,
       playerUiStyle: prefs.playerUiStyle,
       playerGlassBlur: prefs.playerGlassBlur,
-      glassTitleLogo: prefs.playerUiStyle == PlaybackPrefs.playerUiGlassDock &&
+      glassTitleLogo:
+          prefs.playerUiStyle == PlaybackPrefs.playerUiGlassDock &&
           ThemeController.titleLogo,
-      glassEpisodeLabels: prefs.playerUiStyle == PlaybackPrefs.playerUiGlassDock &&
-              !_isMovie && glassL10n != null
+      glassEpisodeLabels:
+          prefs.playerUiStyle == PlaybackPrefs.playerUiGlassDock &&
+              !_isMovie &&
+              glassL10n != null
           ? [
               for (var i = 0; i < _episodes.length; i++)
                 _glassEpisodeLabel(glassL10n, _episodes[i], i),
             ]
           : null,
-      glassStrings: glassL10n == null ? null : {
-        'endsAt': glassL10n.playerGlassEndsAt('%1\$s'),
-        'rewind': glassL10n.rewind10Seconds,
-        'forward': glassL10n.forward10Seconds,
-      },
+      glassStrings: glassL10n == null
+          ? null
+          : {
+              'endsAt': glassL10n.playerGlassEndsAt('%1\$s'),
+              'rewind': glassL10n.rewind10Seconds,
+              'forward': glassL10n.forward10Seconds,
+            },
       startIndex: startIndex,
       accentColor: AppColors.accent.toARGB32(),
       playerThemeBg: AppColors.bg.toARGB32(),
@@ -2104,14 +2115,22 @@ class PhoneNativePlayer {
         final language = hit['language'];
         final fileId = hit['fileId'];
         final format = hit['format'];
-        if (id is! String || name is! String || language is! String ||
-            fileId is! int || (format != null && format is! String)) {
+        if (id is! String ||
+            name is! String ||
+            language is! String ||
+            fileId is! int ||
+            (format != null && format is! String)) {
           return null;
         }
-        return SubtitleSearchService().download(SubtitleSearchResult(
-          id: id, name: name, language: language, fileId: fileId,
-          format: format as String?,
-        ));
+        return SubtitleSearchService().download(
+          SubtitleSearchResult(
+            id: id,
+            name: name,
+            language: language,
+            fileId: fileId,
+            format: format as String?,
+          ),
+        );
       case 'setPanelSubtitlePreference':
         final args = _callArgs(call);
         final language = args?['language'];
@@ -2132,7 +2151,9 @@ class PhoneNativePlayer {
         final outlineType = args?['outlineType'];
         String hex(int value, {bool opaque = false}) {
           final rgb = (value & 0xffffff).toRadixString(16).padLeft(6, '0');
-          final alpha = opaque ? 'ff' : ((value >> 24) & 0xff).toRadixString(16).padLeft(2, '0');
+          final alpha = opaque
+              ? 'ff'
+              : ((value >> 24) & 0xff).toRadixString(16).padLeft(2, '0');
           return '#$rgb$alpha';
         }
         await Future.wait([
@@ -2144,8 +2165,10 @@ class PhoneNativePlayer {
           ],
           if (background is int)
             prefs.setSubtitleBgOpacity(((background >> 24) & 0xff) / 255),
-          if (outlineColor is int) prefs.setSubtitleOutlineColorHex(hex(outlineColor)),
-          if (outlineWidth is num) prefs.setSubtitleOutlineWidth(outlineWidth.toDouble()),
+          if (outlineColor is int)
+            prefs.setSubtitleOutlineColorHex(hex(outlineColor)),
+          if (outlineWidth is num)
+            prefs.setSubtitleOutlineWidth(outlineWidth.toDouble()),
           if (outlineType is String) prefs.setSubtitleOutlineType(outlineType),
           if (args?['reset'] == true) prefs.setSubtitleFont(''),
         ]);

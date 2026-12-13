@@ -211,4 +211,14 @@ void main() {
       expect(player.subtitles.single.id, '3');
     },
   );
+
+  test('duplicate subtitle titles still select the exact track ID', () async {
+    await cubit.setSubtitle(const mk.SubtitleTrack('3', 'English CC', 'en'));
+    await cubit.setSubtitle(const mk.SubtitleTrack('4', 'English CC', 'en'));
+    expect(player.subtitles.map((track) => track.id), ['3', '4']);
+    await cubit.subtitlesOff();
+    expect(player.subtitles.last.id, 'no');
+    expect(sl<TitlePrefsStore>().subtitleChoice('stremio', 'show'), 'off');
+  });
+
 }

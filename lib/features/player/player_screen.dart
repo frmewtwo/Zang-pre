@@ -3208,7 +3208,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _openEnhanceSheet() => _openPlayerSettings(_PlayerSettingsPage.enhance);
 
   // ── Colour adjustment (mpv equalizer sliders + quick presets) ─────────────
-  void _openColorProfileSheet() => _openPlayerSettings(_PlayerSettingsPage.color);
+  void _openColorProfileSheet() =>
+      _openPlayerSettings(_PlayerSettingsPage.color);
 
   // ── Episodes picker — slides in from the right (CloudStream-style) ─────────
   void _openEpisodesPanel() {
@@ -3687,7 +3688,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _readPlayerSystemBars() async {
     if (!Platform.isAndroid || sl<AppMode>().isTv) return;
     try {
-      final bars = await _deviceChannel.invokeListMethod<double>('playerSystemBars');
+      final bars = await _deviceChannel.invokeListMethod<double>(
+        'playerSystemBars',
+      );
       if (!mounted || bars == null || bars.length != 4) return;
       final next = EdgeInsets.fromLTRB(bars[0], bars[1], bars[2], bars[3]);
       if (next == _androidPlayerBars.value) return;
@@ -3713,12 +3716,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     _hideTimer?.cancel();
     unawaited(_readPlayerSystemBars());
     try {
-      final instant = PerformancePrefs.enabled || MediaQuery.disableAnimationsOf(context);
+      final instant =
+          PerformancePrefs.enabled || MediaQuery.disableAnimationsOf(context);
       final action = await showGeneralDialog<VoidCallback>(
         context: context,
         barrierColor: Colors.transparent,
-        transitionDuration: instant ? Duration.zero : const Duration(milliseconds: 180),
-        pageBuilder: (_, animation, _) => PlayerSettingsPanel._(this, page, animation),
+        transitionDuration: instant
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        pageBuilder: (_, animation, _) =>
+            PlayerSettingsPanel._(this, page, animation),
       );
       if (mounted) action?.call();
     } finally {
@@ -4316,9 +4323,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// column; fullscreen passes nothing and keeps the pair.
   void _openAudioSubsSheet({bool castMode = false, AudioSubsFocus? focus}) {
     if (!castMode && !sl<AppMode>().isTv) {
-      _openPlayerSettings(focus == AudioSubsFocus.audio
-          ? _PlayerSettingsPage.audio
-          : _PlayerSettingsPage.subtitles);
+      _openPlayerSettings(
+        focus == AudioSubsFocus.audio
+            ? _PlayerSettingsPage.audio
+            : _PlayerSettingsPage.subtitles,
+      );
       return;
     }
     final portraitMotion =
@@ -4370,7 +4379,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   // ── Translate the active subtitle into a chosen language ──────────────────
-  void _openTranslateSheet() => _openPlayerSettings(_PlayerSettingsPage.translate);
+  void _openTranslateSheet() =>
+      _openPlayerSettings(_PlayerSettingsPage.translate);
 
   Future<void> _loadSubtitleFromFile() async {
     try {
@@ -4412,15 +4422,16 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   String get _onlineSubtitleQuery =>
       (widget.showTitle?.trim().isNotEmpty ?? false)
-          ? widget.showTitle!.trim()
-          : (widget.scrobbleTitle?.trim() ?? '');
+      ? widget.showTitle!.trim()
+      : (widget.scrobbleTitle?.trim() ?? '');
 
   Future<void> _applyOnlineSubtitle(String path) async {
     await _c.setSubtitleFromFile(path);
     if (mounted) _bumpControls();
   }
 
-  void _openOnlineSubtitleSheet() => _openPlayerSettings(_PlayerSettingsPage.online);
+  void _openOnlineSubtitleSheet() =>
+      _openPlayerSettings(_PlayerSettingsPage.online);
 
   void _openQualitySheet() {
     // Prefer adaptive HLS-master variants when present (Auto + variants);
@@ -5348,7 +5359,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                   if (!sl<AppMode>().isTv && !_locked && _usesGlassHud(context))
                     _GlassDock(
                       screen: this,
-                      visible: _controlsVisible && !_inPip && !_playerSettingsOpen,
+                      visible:
+                          _controlsVisible && !_inPip && !_playerSettingsOpen,
                     )
                   else if (!sl<AppMode>().isTv && !_locked)
                     AnimatedOpacity(

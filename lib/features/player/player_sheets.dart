@@ -829,7 +829,7 @@ Future<void> openSubtitleStyleSheet(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         child: SafeArea(
           top: false,
-          child: _SubtitleStyleSheet(
+          child: SubtitleStyleEditor(
             controller: controller,
             onInteract: onInteract,
             onStyleChanged: onStyleChanged,
@@ -845,7 +845,7 @@ class SubtitleStyleSettingsScreen extends StatelessWidget {
   const SubtitleStyleSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => _SubtitleStyleSheet(
+  Widget build(BuildContext context) => SubtitleStyleEditor(
     controller: null,
     onInteract: () {},
     settingsPage: true,
@@ -855,8 +855,9 @@ class SubtitleStyleSettingsScreen extends StatelessWidget {
 /// Live subtitle styling: bundled-font picker, text colour swatches, a
 /// background-opacity slider, a vertical-position slider, and size. Each change
 /// persists to [PlaybackPrefs] and re-applies via [PlayerCubit.applySubtitleStyle].
-class _SubtitleStyleSheet extends StatefulWidget {
-  const _SubtitleStyleSheet({
+class SubtitleStyleEditor extends StatefulWidget {
+  const SubtitleStyleEditor({
+    super.key,
     required this.controller,
     required this.onInteract,
     this.onStyleChanged,
@@ -870,10 +871,10 @@ class _SubtitleStyleSheet extends StatefulWidget {
   final Future<void> Function()? onStyleChanged;
 
   @override
-  State<_SubtitleStyleSheet> createState() => _SubtitleStyleSheetState();
+  State<SubtitleStyleEditor> createState() => _SubtitleStyleSheetState();
 }
 
-class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
+class _SubtitleStyleSheetState extends State<SubtitleStyleEditor> {
   PlaybackPrefs get _prefs => sl<PlaybackPrefs>();
 
   /// Which fonts are usable now (Default/bundled/downloaded). A font that isn't
@@ -1009,9 +1010,12 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
     final fontControls = <Widget>[
       header('font', context.l10n.font),
       ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: h * 0.28),
+        constraints: widget.inPlayerPanel
+            ? const BoxConstraints()
+            : BoxConstraints(maxHeight: h * 0.28),
         child: ListView(
           shrinkWrap: true,
+          physics: widget.inPlayerPanel ? const NeverScrollableScrollPhysics() : null,
           padding: EdgeInsets.zero,
           children: [
             for (final f in kBundledSubtitleFonts)

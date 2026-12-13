@@ -747,7 +747,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
       return screen._onlineSubtitleContent(onApplied: _back);
     }
     if (active == _PlayerSettingsPage.subtitleStyle) {
-      return _SubtitleStyleSheet(
+      return SubtitleStyleEditor(
         controller: controller,
         onInteract: () {},
         inPlayerPanel: true,

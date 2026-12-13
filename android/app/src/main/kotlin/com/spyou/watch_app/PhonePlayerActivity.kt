@@ -2416,7 +2416,8 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun panelGlass(content: View): View {
-        if (!intent.getBooleanExtra("playerSettingsGlass", true)) return content
+        if (!intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_GLASS, false)) return content
+        content.background = null
         return GlassHostLayout(this, content).apply {
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(view: View) {

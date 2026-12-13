@@ -32,7 +32,7 @@ jobs:
       - name: Verify changed Dart files are formatted
         id: format
         run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMR d055c313 HEAD -- lib/features/player lib/core/ui/floating_glass_header.dart test/features/player | grep '\.dart$')
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR b819a8f7 HEAD -- lib/features/player lib/core/ui/floating_glass_header.dart test/features/player | grep '\.dart$')
           test "${#files[@]}" -gt 0
           dart format "${files[@]}"
           git diff -- "${files[@]}" > "$RUNNER_TEMP/dart-format.patch"

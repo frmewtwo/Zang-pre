@@ -13,7 +13,10 @@ final _trackTypes = <String, RegExp>{
     r'\b(?:signs\s*(?:&|and|\+)\s*songs|songs\s*(?:&|and|\+)\s*signs)\b',
     caseSensitive: false,
   ),
-  'Standard': RegExp(r'\b(?:standard|full|regular dialogue)\b', caseSensitive: false),
+  'Standard': RegExp(
+    r'\b(?:standard|full|regular dialogue)\b',
+    caseSensitive: false,
+  ),
   'Commentary': RegExp(r'\bcommentary\b', caseSensitive: false),
 };
 
@@ -33,7 +36,8 @@ String playerTrackLanguage(String? language, String? title) {
     final value = raw?.trim() ?? '';
     if (value.isEmpty || value.toLowerCase() == 'und') continue;
     final match = _localeTag.firstMatch(value);
-    if (match != null && (raw == language || _exactLanguage(match[1]!) != null)) {
+    if (match != null &&
+        (raw == language || _exactLanguage(match[1]!) != null)) {
       final code = match[1]!.toLowerCase();
       final script = match[2]?.toLowerCase();
       final region = match[3]?.toUpperCase();
@@ -69,16 +73,12 @@ List<String> playerTrackBadges(
 }) {
   final metadata = '${title ?? ''} ${language ?? ''}';
   if (!subtitles) {
-    return [
-      if (_trackTypes['Commentary']!.hasMatch(metadata)) 'Commentary',
-    ];
+    return [if (_trackTypes['Commentary']!.hasMatch(metadata)) 'Commentary'];
   }
   final special = [
     for (final name in ['SDH', 'CC', 'Forced', 'Signs & Songs'])
       if (_trackTypes[name]!.hasMatch(metadata)) name,
   ];
   if (special.isNotEmpty) return special;
-  return [
-    if (_trackTypes['Standard']!.hasMatch(metadata)) 'Standard',
-  ];
+  return [if (_trackTypes['Standard']!.hasMatch(metadata)) 'Standard'];
 }

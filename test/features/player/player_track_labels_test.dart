@@ -23,14 +23,18 @@ void main() {
     for (final type in ['Standard', 'CC', 'SDH', 'Forced', 'Signs & Songs']) {
       expect(playerTrackBadges('English ($type)', subtitles: true), [type]);
     }
-    expect(playerTrackBadges(null, subtitles: true, language: 'English CC'), ['CC']);
+    expect(playerTrackBadges(null, subtitles: true, language: 'English CC'), [
+      'CC',
+    ]);
     expect(playerTrackBadges('English', subtitles: true), isEmpty);
     expect(playerTrackBadges('unforced', subtitles: true), isEmpty);
   });
 
   test('audio commentary shares the language group with regular audio', () {
     expect(playerTrackLanguage(null, 'English Commentary'), 'English');
-    expect(playerTrackBadges('Director Commentary 5.1', subtitles: false), ['Commentary']);
+    expect(playerTrackBadges('Director Commentary 5.1', subtitles: false), [
+      'Commentary',
+    ]);
     expect(playerTrackBadges('English 5.1', subtitles: false), isEmpty);
   });
 }
