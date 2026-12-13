@@ -1,10 +1,8 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:watch_app/core/app_mode.dart';
 import 'package:watch_app/core/di/injector.dart';
@@ -70,13 +68,9 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('subtitle_editor');
-    await tester.runAsync(() async {
-      Hive.init(dir.path);
-      await PlaybackPrefs.init();
-      sl.registerSingleton(PlaybackPrefs());
-      sl.registerSingleton(const AppMode(isTv: false));
-      await sl<PlaybackPrefs>().setSubtitleScale(1.5);
-    });
+    final prefs = _SubtitleStylePrefs();
+    sl.registerSingleton<PlaybackPrefs>(prefs);
+    sl.registerSingleton(const AppMode(isTv: false));
     const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -84,11 +78,9 @@ void main() {
     addTearDown(() async {
       messenger.setMockMethodCallHandler(pathChannel, null);
       await sl.reset();
-      await Hive.close();
       dir.deleteSync(recursive: true);
     });
     final reset = find.byIcon(Icons.restart_alt_rounded);
-    final resetApplied = Completer<void>();
     for (final size in [const Size(300, 520), const Size(320, 240)]) {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(
@@ -103,9 +95,7 @@ void main() {
                 child: SubtitleStyleEditor(
                   key: ValueKey(size),
                   controller: null,
-                  onInteract: () {
-                    if (!resetApplied.isCompleted) resetApplied.complete();
-                  },
+                  onInteract: () {},
                   inPlayerPanel: true,
                 ),
               ),
@@ -122,15 +112,89 @@ void main() {
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-    final resetButton = tester.widget<InkWell>(
-      find.ancestor(of: reset, matching: find.byType(InkWell)).first,
-    );
-    await tester.runAsync(() async {
-      resetButton.onTap!();
-      await resetApplied.future.timeout(const Duration(seconds: 5));
-    });
+    await tester.tap(reset);
     await tester.pumpAndSettle();
-    expect(sl<PlaybackPrefs>().subtitleScale, 1);
+    expect(prefs.subtitleScale, 1);
+    expect(prefs.subtitlePosition, 95);
+    expect(prefs.subtitleFont, '');
+    expect(prefs.subtitleTextOpacity, 1);
+    expect(prefs.subtitleBgOpacity, 0);
+    expect(prefs.subtitleOutlineWidth, 2);
+    expect(prefs.subtitleOutlineType, 'soft');
+    expect(prefs.subtitleColorHex, '#FFFFFFFF');
+    expect(prefs.subtitleOutlineColorHex, '#000000FF');
     await tester.binding.setSurfaceSize(null);
   });
+}
+
+class _SubtitleStylePrefs extends PlaybackPrefs {
+  @override
+  String subtitleFont = 'Inter';
+  @override
+  String subtitleColorHex = '#FFFF00FF';
+  @override
+  double subtitleScale = 1.5;
+  @override
+  int subtitlePosition = 60;
+  @override
+  double subtitleTextOpacity = .6;
+  @override
+  double subtitleBgOpacity = .3;
+  @override
+  double subtitleOutlineWidth = 4;
+  @override
+  String subtitleOutlineType = 'bold';
+  @override
+  String subtitleOutlineColorHex = '#FFFFFFFF';
+
+  @override
+  bool get styledSubtitles => false;
+
+  @override
+  Map<String, String> get customSubtitleFonts => const {};
+
+  @override
+  Future<void> setSubtitleFont(String value) async {
+    subtitleFont = value;
+  }
+
+  @override
+  Future<void> setSubtitleColorHex(String value) async {
+    subtitleColorHex = value;
+  }
+
+  @override
+  Future<void> setSubtitleScale(double value) async {
+    subtitleScale = value;
+  }
+
+  @override
+  Future<void> setSubtitlePosition(int value) async {
+    subtitlePosition = value;
+  }
+
+  @override
+  Future<void> setSubtitleTextOpacity(double value) async {
+    subtitleTextOpacity = value;
+  }
+
+  @override
+  Future<void> setSubtitleBgOpacity(double value) async {
+    subtitleBgOpacity = value;
+  }
+
+  @override
+  Future<void> setSubtitleOutlineWidth(double value) async {
+    subtitleOutlineWidth = value;
+  }
+
+  @override
+  Future<void> setSubtitleOutlineType(String value) async {
+    subtitleOutlineType = value;
+  }
+
+  @override
+  Future<void> setSubtitleOutlineColorHex(String value) async {
+    subtitleOutlineColorHex = value;
+  }
 }
