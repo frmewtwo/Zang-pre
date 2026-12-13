@@ -69,6 +69,9 @@ jobs:
           flutter pub get
           flutter gen-l10n
 
+      - name: Test player Glass preferences
+        run: flutter test test/core/playback/player_glass_prefs_test.dart
+
       - name: Resolve Nightly version from pubspec.yaml
         id: version
         run: |
