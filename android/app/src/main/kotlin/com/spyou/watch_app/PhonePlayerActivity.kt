@@ -168,6 +168,9 @@ class PhonePlayerActivity : Activity() {
             intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_UI_STYLE),
         ) == "glass_dock"
     }
+    private val settingsGlassEnabled by lazy {
+        intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_GLASS, false)
+    }
     private val glassDeviceSupported by lazy { PlayerGlassDevice.supportsLiveBlur(this) }
     private var glassHudReady = false
     private var restoreClassicHud: (() -> Unit)? = null
@@ -1071,7 +1074,7 @@ class PhonePlayerActivity : Activity() {
 
             override fun onTracksChanged(tracks: Tracks) {
                 playerSettingsPanel?.refresh()
-                if (intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR) != "off") {
+                if (settingsGlassEnabled || intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_GLASS_BLUR) != "off") {
                     glassProtection = if (tracks.groups.isEmpty()) null else glassDrmSource ||
                         tracks.groups.any { group ->
                             (0 until group.length).any { group.getTrackFormat(it).drmInitData != null }
@@ -2416,7 +2419,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     private fun panelGlass(content: View): View {
-        if (!intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_GLASS, false)) return content
+        if (!settingsGlassEnabled) return content
         content.background = null
         return GlassHostLayout(this, content).apply {
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -3553,7 +3556,7 @@ class PhonePlayerActivity : Activity() {
         drmKid: String? = null,
         drmKey: String? = null,
     ) {
-        if (glassStyle) {
+        if (glassStyle || settingsGlassEnabled) {
             glassDrmSource = !drmKid.isNullOrBlank() || !drmKey.isNullOrBlank()
             glassProtection = null
             glassBackdrop.stop()
@@ -3665,7 +3668,7 @@ class PhonePlayerActivity : Activity() {
         hideNextUpCard()
         resetZoom()
         val generation = ++mediaGeneration
-        if (glassStyle) {
+        if (glassStyle || settingsGlassEnabled) {
             glassProtection = null
             glassBackdrop.stop()
         }
