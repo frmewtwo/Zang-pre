@@ -450,7 +450,7 @@ internal class PhonePlayerSettingsPanel(
             }, LinearLayout.LayoutParams(MATCH, dp(36)))
         }
         editor.addView(controls)
-        editor.addView(row(Row("Reset to default", action = reset)).apply {
+        editor.addView(row(Row("Reset to default", action = reset), lead = false).apply {
             background = shape(group, 20, border)
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10); bottomMargin = dp(10) })
         return editor
