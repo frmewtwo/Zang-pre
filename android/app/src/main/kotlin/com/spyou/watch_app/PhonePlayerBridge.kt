@@ -340,6 +340,23 @@ object PhonePlayerBridge {
                 ?.let { i.putExtra(PhonePlayerIntent.EXTRA_SUB_FORMATS, it.toTypedArray()) }
             call.argument<List<Boolean>>("subDefaults")
                 ?.let { defaults -> i.putExtra(PhonePlayerIntent.EXTRA_SUB_DEFAULTS, defaults.toBooleanArray()) }
+            call.argument<Number>("playerThemeBg")?.let {
+                i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_BG, it.toInt())
+            }
+            call.argument<Number>("playerThemeSurface")?.let {
+                i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE, it.toInt())
+            }
+            call.argument<Number>("playerThemeSurface2")?.let {
+                i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_SURFACE2, it.toInt())
+            }
+            call.argument<Number>("playerThemeForeground")?.let {
+                i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_THEME_FOREGROUND, it.toInt())
+            }
+            i.putExtra(PhonePlayerIntent.EXTRA_CAN_SWITCH_PLAYER, call.argument<Boolean>("canSwitchPlayer") ?: false)
+            i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_AMOLED, call.argument<Boolean>("playerAmoled") ?: false)
+            i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_SETTINGS_SIDE, call.argument<String>("playerSettingsSide"))
+            i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH, call.argument<Boolean>("playerRespectNotch") ?: false)
+            i.putExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH_LABEL, call.argument<String>("playerRespectNotchLabel"))
             i.putExtra(
                 PhonePlayerIntent.EXTRA_ACCENT,
                 (call.argument<Number>("accentColor") ?: 0xFFFF4D5E.toInt()).toInt(),

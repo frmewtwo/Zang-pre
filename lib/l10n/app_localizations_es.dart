@@ -6692,4 +6692,20 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get downloadLiveUpdatesSettings =>
       'Ajustes de actualizaciones en vivo del sistema';
+
+  @override
+  String get playerSettingsSide => 'Lado del panel de ajustes';
+
+  @override
+  String get playerSettingsSideRight => 'Derecha';
+
+  @override
+  String get playerSettingsSideLeft => 'Izquierda';
+
+  @override
+  String get playerRespectNotch => 'Respetar el recorte de pantalla';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Mantiene los controles del reproductor fuera del recorte de pantalla.';
 }

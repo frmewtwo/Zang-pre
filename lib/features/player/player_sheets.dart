@@ -31,8 +31,14 @@ enum AudioSubsFocus { audio, subtitles }
   subtitles: focus != AudioSubsFocus.audio,
 );
 
+Color _toolForeground(BuildContext context, {bool muted = false}) =>
+    SettingsPresentation.of(context)
+    ? Theme.of(context).colorScheme.onSurface.withValues(alpha: muted ? .65 : 1)
+    : muted ? AppColors.textSecondary : AppColors.textPrimary;
+
 class _AudioSubsSheet extends StatefulWidget {
   const _AudioSubsSheet({
+    super.key,
     required this.controller,
     required this.onInteract,
     required this.onLoadFile,
@@ -41,6 +47,7 @@ class _AudioSubsSheet extends StatefulWidget {
     this.castMode = false,
     this.focus,
     this.onAfterChange,
+    this.onStyle,
     this.onSoftSubPicked,
     this.onSubtitlesOff,
   });
@@ -57,6 +64,7 @@ class _AudioSubsSheet extends StatefulWidget {
   /// the side-by-side pair. Null (every existing caller) keeps both columns.
   final AudioSubsFocus? focus;
   final VoidCallback? onAfterChange;
+  final VoidCallback? onStyle;
   final ValueChanged<Subtitle>? onSoftSubPicked;
   final VoidCallback? onSubtitlesOff;
 
@@ -192,7 +200,12 @@ class _AudioSubsSheetState extends State<_AudioSubsSheet> {
                     active: false,
                     onTap: () {
                       widget.onInteract();
-                      openSubtitleStyleSheet(context, c, widget.onInteract);
+                      final onStyle = widget.onStyle;
+                      if (onStyle == null) {
+                        openSubtitleStyleSheet(context, c, widget.onInteract);
+                      } else {
+                        onStyle();
+                      }
                     },
                   ),
                   _SheetRow(
@@ -432,9 +445,11 @@ class _OnlineSubtitleSheet extends StatefulWidget {
     required this.initialQuery,
     required this.onApply,
     this.initialLanguage = '',
+    this.onApplied,
     this.imdbId,
     this.tmdbId,
   });
+  final VoidCallback? onApplied;
   final String initialQuery;
   final Future<void> Function(String localPath) onApply;
 
@@ -523,7 +538,13 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
       final path = await _service.download(r);
       if (!mounted) return;
       await widget.onApply(path);
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      final onApplied = widget.onApplied;
+      if (onApplied != null) {
+        onApplied();
+      } else {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -571,14 +592,14 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                 Text(
                   context.l10n.language,
                   style: AppText.caption.copyWith(
-                    color: AppColors.textSecondary,
+                    color: _toolForeground(context, muted: true),
                   ),
                 ),
                 const SizedBox(width: 8),
                 DropdownButton<String>(
                   value: _selectedLang.isEmpty ? '' : _selectedLang,
                   dropdownColor: AppColors.surface2,
-                  style: AppText.body.copyWith(color: AppColors.textPrimary),
+                  style: AppText.body.copyWith(color: _toolForeground(context)),
                   underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(
@@ -586,7 +607,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                       child: Text(
                         context.l10n.any,
                         style: AppText.body.copyWith(
-                          color: AppColors.textPrimary,
+                          color: _toolForeground(context),
                         ),
                       ),
                     ),
@@ -596,7 +617,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
                         child: Text(
                           lang.name,
                           style: AppText.body.copyWith(
-                            color: AppColors.textPrimary,
+                            color: _toolForeground(context),
                           ),
                         ),
                       ),
@@ -616,7 +637,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
               autofocus: widget.initialQuery.trim().isEmpty,
               textInputAction: TextInputAction.search,
               cursorColor: AppColors.accent,
-              style: AppText.body.copyWith(color: AppColors.textPrimary),
+              style: AppText.body.copyWith(color: _toolForeground(context)),
               decoration: InputDecoration(
                 hintText: context.l10n.movieOrShowTitle,
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -662,7 +683,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
           child: Text(
             _error!,
             textAlign: TextAlign.center,
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
+            style: AppText.body.copyWith(color: _toolForeground(context, muted: true)),
           ),
         ),
       );
@@ -1130,7 +1151,7 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
           icon: const Icon(Icons.restart_alt_rounded, size: 19),
           label: Text(context.l10n.resetToDefault),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
+            foregroundColor: _toolForeground(context),
             side: BorderSide(color: AppColors.hairline),
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
@@ -1872,7 +1893,7 @@ class _SheetRow extends StatelessWidget {
                         style: AppText.body.copyWith(
                           color: toggleValue == null && active
                               ? AppColors.accent
-                              : AppColors.textPrimary,
+                              : _toolForeground(context),
                           fontWeight: toggleValue == null && active
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -1885,7 +1906,7 @@ class _SheetRow extends StatelessWidget {
                         Text(
                           subtitle!,
                           style: AppText.caption.copyWith(
-                            color: AppColors.textSecondary,
+                            color: _toolForeground(context, muted: true),
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1912,7 +1933,7 @@ class _SheetRow extends StatelessWidget {
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   )
                 else if (icon != null)
-                  Icon(icon, color: AppColors.textSecondary, size: 20)
+                  Icon(icon, color: _toolForeground(context, muted: true), size: 20)
                 else ...[
                   if (active)
                     Icon(
@@ -1928,7 +1949,7 @@ class _SheetRow extends StatelessWidget {
                       tooltip: MaterialLocalizations.of(
                         context,
                       ).deleteButtonTooltip,
-                      color: AppColors.textSecondary,
+                      color: _toolForeground(context, muted: true),
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsetsDirectional.only(start: 8),

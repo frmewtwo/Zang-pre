@@ -3170,5 +3170,10 @@
 	"playerGlassEpisode": "E{episode}",
 	"downloadLiveUpdates": "Pembaruan unduhan langsung",
 	"downloadLiveUpdatesSubtitle": "Tampilkan progres unduhan aktif di tampilan sistem Android yang didukung.",
-	"downloadLiveUpdatesSettings": "Pengaturan Pembaruan Langsung sistem"
+	"downloadLiveUpdatesSettings": "Pengaturan Pembaruan Langsung sistem",
+  "playerSettingsSide": "Sisi panel pengaturan",
+  "playerSettingsSideRight": "Kanan",
+  "playerSettingsSideLeft": "Kiri",
+  "playerRespectNotch": "Hindari area takik layar",
+  "playerRespectNotchHelp": "Jauhkan kontrol pemutar dari area takik layar."
 }

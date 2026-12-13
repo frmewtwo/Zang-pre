@@ -6700,4 +6700,20 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get downloadLiveUpdatesSettings =>
       'Systemeinstellungen für Live-Updates';
+
+  @override
+  String get playerSettingsSide => 'Seite des Einstellungsbereichs';
+
+  @override
+  String get playerSettingsSideRight => 'Rechts';
+
+  @override
+  String get playerSettingsSideLeft => 'Links';
+
+  @override
+  String get playerRespectNotch => 'Displayaussparung berücksichtigen';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Hält die Wiedergabesteuerung von der Displayaussparung fern.';
 }

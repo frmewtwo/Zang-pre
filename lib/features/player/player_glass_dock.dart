@@ -114,7 +114,7 @@ class _GlassDockState extends State<_GlassDock>
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 280;
             final wide = constraints.maxWidth >= 560;
-            final mediaPadding = MediaQuery.paddingOf(context);
+            final mediaPadding = screen._playerInsets(MediaQuery.of(context));
             final side = math.max(mediaPadding.left, mediaPadding.right) +
                 (wide ? 20.0 : 12.0);
             final active = controller.state.active;
@@ -191,7 +191,7 @@ class _GlassDockState extends State<_GlassDock>
                                 button(GlassSymbol.groups, l10n.watchTogether, () => screen.setState(() => screen._chatOpen = !screen._chatOpen))
                               else if (sl.isRegistered<CastController>() && sl<CastController>().castSupported)
                                 button(GlassSymbol.cast, l10n.cast, () => sl<CastController>().pickDevice()),
-                              button(GlassSymbol.settings, l10n.settingsTitle, screen._openSettings),
+                              button(GlassSymbol.settings, l10n.settingsTitle, screen._openPlayerSettings),
                               button(GlassSymbol.lock, l10n.lockControls, screen._toggleLock),
                             ], top: true),
                             const SizedBox(width: 10),
@@ -320,12 +320,12 @@ class _GlassDockState extends State<_GlassDock>
                                                 ),
                                               button(GlassSymbol.fit, _PlayerScreenState._fits[screen._fitIndex].$2, screen._cycleFit),
                                               button(GlassSymbol.cc, l10n.audioSubs,
-                                                  () => screen._openAudioSubsSheet(focus: AudioSubsFocus.subtitles)),
+                                                  () => screen._openPlayerSettings(_PlayerSettingsPage.subtitles)),
                                               button(GlassSymbol.headphones, l10n.audioSubs,
-                                                  () => screen._openAudioSubsSheet(focus: AudioSubsFocus.audio)),
+                                                  () => screen._openPlayerSettings(_PlayerSettingsPage.audio)),
                                               button(GlassSymbol.layers, l10n.moreSources, screen._openSourceSheet),
                                               button(GlassSymbol.more, l10n.more,
-                                                  () => screen._openWatchMorePanel(fromGlass: true)),
+                                                  screen._openPlayerSettings),
                                             ]),
                                           ),
                                         ),

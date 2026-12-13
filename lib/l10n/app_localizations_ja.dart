@@ -6549,4 +6549,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get downloadLiveUpdatesSettings => 'システムのライブ更新設定';
+
+  @override
+  String get playerSettingsSide => '設定パネルの位置';
+
+  @override
+  String get playerSettingsSideRight => '右';
+
+  @override
+  String get playerSettingsSideLeft => '左';
+
+  @override
+  String get playerRespectNotch => '画面の切り欠きを避ける';
+
+  @override
+  String get playerRespectNotchHelp => 'プレーヤーの操作ボタンが画面の切り欠きに重ならないようにします。';
 }

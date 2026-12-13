@@ -43,6 +43,7 @@ import '../../core/ui/subtitle_language_picker.dart';
 import '../../core/playback/watch_history.dart';
 import '../../core/playback/tv_playback_helpers.dart' show shouldScrobble;
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/tracker/tracker_hub.dart';
 import '../../core/tracker/simkl_playback_session.dart';
 import '../../core/ui/global_messenger.dart';
@@ -59,7 +60,6 @@ import 'player_screen.dart'
 import 'subtitle_style.dart';
 import 'watch_page_info.dart';
 import 'in_app_mini_player.dart';
-import '../../core/theme/theme_controller.dart';
 import '../../l10n/l10n.dart';
 import '../detail/cubit/detail_cubit.dart' show seasonOf;
 
@@ -285,6 +285,15 @@ Map<String, dynamic> phonePlayerArgs({
   required List<String> episodeLabels,
   required int startIndex,
   required int accentColor,
+  int? playerThemeBg,
+  int? playerThemeSurface,
+  int? playerThemeSurface2,
+  int? playerThemeForeground,
+  bool playerAmoled = false,
+  bool canSwitchPlayer = false,
+  String playerSettingsSide = 'right',
+  bool playerRespectNotch = false,
+  String? playerRespectNotchLabel,
   required bool softwareDecoding,
   String? decoderMode,
   bool nativeCacheEnabled = false,
@@ -379,6 +388,15 @@ Map<String, dynamic> phonePlayerArgs({
     'isMovie': isMovie,
     'startIndex': startIndex,
     'accentColor': accentColor,
+    'playerThemeBg': playerThemeBg,
+    'playerThemeSurface': playerThemeSurface,
+    'playerThemeSurface2': playerThemeSurface2,
+    'playerThemeForeground': playerThemeForeground,
+    'playerAmoled': playerAmoled,
+    'canSwitchPlayer': canSwitchPlayer,
+    'playerSettingsSide': playerSettingsSide,
+    'playerRespectNotch': playerRespectNotch,
+    'playerRespectNotchLabel': playerRespectNotchLabel,
     'softwareDecoding': softwareDecoding,
     'decoderMode': decoderMode ?? (softwareDecoding ? 'sw' : 'auto'),
     'nativeCacheEnabled': nativeCacheEnabled,
@@ -586,6 +604,7 @@ Future<bool> launchPhonePlayback({
     onDocked: onDocked,
     onMinimizing: onMinimizing,
     glassL10n: nextUpL10nFor(context),
+    playerThemeForeground: Theme.of(context).colorScheme.onSurface.toARGB32(),
     nextUpPalette: nextUpPaletteFor(context),
     nextUpStrings: nextUpStringsMap(nextUpL10nFor(context)),
   );
@@ -795,6 +814,7 @@ class PhoneNativePlayer {
     ({Widget content, VoidCallback restore})? Function()? onDocked,
     void Function(bool reveal)? onMinimizing,
     AppLocalizations? glassL10n,
+    int? playerThemeForeground,
     NextUpThemePalette? nextUpPalette,
     Map<String, String>? nextUpStrings,
   }) async {
@@ -893,6 +913,15 @@ class PhoneNativePlayer {
       },
       startIndex: startIndex,
       accentColor: AppColors.accent.toARGB32(),
+      playerThemeBg: AppColors.bg.toARGB32(),
+      playerThemeSurface: AppColors.surface.toARGB32(),
+      playerThemeSurface2: AppColors.surface2.toARGB32(),
+      playerThemeForeground: playerThemeForeground,
+      playerAmoled: ThemeController.amoled,
+      canSwitchPlayer: engineFallback != null && onEngineFallback != null,
+      playerSettingsSide: prefs.playerSettingsSide,
+      playerRespectNotch: prefs.playerRespectNotch,
+      playerRespectNotchLabel: glassL10n?.playerRespectNotch,
       softwareDecoding: prefs.videoDecoder == 'sw',
       decoderMode: prefs.videoDecoder,
       nativeCacheEnabled: prefs.phoneNativeCacheEnabled,
@@ -2036,6 +2065,22 @@ class PhoneNativePlayer {
               (args?['positionMs'] as num?)?.toInt() ?? payload['positionMs'];
           return payload;
         }
+      case 'setPanelSubtitleLayout':
+        final args = _callArgs(call);
+        if (args?['sessionId'] != _sessionId) return null;
+        final prefs = sl<PlaybackPrefs>();
+        final scale = args?['scale'];
+        final position = args?['position'];
+        if (scale is num) await prefs.setSubtitleScale(scale.toDouble());
+        if (position is int) await prefs.setSubtitlePosition(position);
+        return null;
+      case 'setPlayerRespectNotch':
+        final args = _callArgs(call);
+        final value = args?['value'];
+        if (args?['sessionId'] == _sessionId && value is bool) {
+          await sl<PlaybackPrefs>().setPlayerRespectNotch(value);
+        }
+        return null;
       case 'setAmbientLandscape':
         {
           final value = _callArgs(call)?['value'] as bool?;

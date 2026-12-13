@@ -1364,6 +1364,22 @@ class PlaybackPrefs {
     _ => playerGlassAuto,
   };
 
+  static String normalizePlayerSettingsSide(Object? value) =>
+      value == 'left' ? 'left' : 'right';
+
+  String get playerSettingsSide => Hive.isBoxOpen(boxName)
+      ? normalizePlayerSettingsSide(_box.get('playerSettingsSide'))
+      : 'right';
+
+  Future<void> setPlayerSettingsSide(String value) =>
+      _box.put('playerSettingsSide', normalizePlayerSettingsSide(value));
+
+  bool get playerRespectNotch =>
+      Hive.isBoxOpen(boxName) && _box.get('playerRespectNotch') == true;
+
+  Future<void> setPlayerRespectNotch(bool value) =>
+      _box.put('playerRespectNotch', value);
+
   // Performance mode forces the cheap look everywhere these are read (the
   // Flutter player, the native player's launch args, the settings summary).
   // The saved choice is untouched, so turning the mode off restores it.

@@ -1,5 +1,6 @@
 // Adapted from PR #232 by Goutam Bohra (frmewtwo).
 import 'dart:async';
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data' show BytesBuilder;
@@ -21,6 +22,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/cache/app_image_cache.dart';
 import '../../core/ui/copy_playback_link.dart';
 import '../../core/ui/settings_search_target.dart';
+import '../../core/ui/performance_prefs.dart';
+import '../../core/ui/settings_widgets.dart';
 import '../settings/settings_scaffold.dart';
 import '../../core/di/injector.dart';
 import '../../core/metadata/title_logo_service.dart';
@@ -108,6 +111,7 @@ part 'player_cast_panel.dart';
 part 'player_overlays.dart';
 part 'player_controls_overlay.dart';
 part 'player_glass_dock.dart';
+part 'player_settings_panel.dart';
 part 'player_seek_bar.dart';
 part 'player_controls_widgets.dart';
 part 'player_episodes_panel.dart';
@@ -704,6 +708,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// When the running sleep timer fires; null when none. Reported to the
   /// phone remote.
   DateTime? _sleepEndsAt;
+  int? _sleepPresetMinutes;
 
   bool _chatOpen = false; // in-room chat panel visible
 
@@ -789,6 +794,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) ==
         AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_readPlayerSystemBars());
+    });
     // iPhone only: free picture memory while the video plays.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PlaybackMemory.trimForPlayback(context);
@@ -2437,6 +2445,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _androidPlayerBars.dispose();
     _fullscreenRotationPull.dispose();
     _minimizeRequests.dispose();
     _orientationTurns?.cancel();
@@ -2537,6 +2546,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _scheduleHide() {
     _hideTimer?.cancel();
+    if (_playerSettingsOpen) return;
     _hideTimer = Timer(const Duration(seconds: 4), () {
       // Don't hide while paused (no auto-hide when not playing).
       if (mounted && _c.player.state.playing) {
@@ -3192,76 +3202,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   // ── Anime4K enhancement (real-time GLSL upscaler) ─────────────────────────
-  void _openEnhanceSheet() {
-    // Shaders are downloaded on demand from Settings; if they aren't on disk
-    // yet, point the user there instead of showing an inert list.
-    if (!ShaderPresets.downloaded) {
-      _sheet<void>(
-        _SheetColumn(
-          header: context.l10n.anime4kEnhancement,
-          children: [
-            _SheetRow(
-              label: context.l10n.downloadInSettings,
-              subtitle: context.l10n.getTheAnime4KShaders06MBThenTurnItOn,
-              active: false,
-              onTap: () => Navigator.pop(context),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    final prefs = sl<PlaybackPrefs>();
-    final currentStyle = prefs.videoShaderStyle;
-    final currentTier = prefs.videoShaderTier;
-    _sheet<void>(
-      _SheetColumn(
-        header: context.l10n.anime4kEnhancement,
-        children: [
-          for (final s in ShaderPresets.styles)
-            _SheetRow(
-              label: s.label,
-              subtitle: s.description,
-              active: s.id == currentStyle,
-              onTap: () {
-                Navigator.pop(context);
-                _c.setShaderStyle(s.id);
-                if (mounted) setState(() {}); // refresh the More icon state
-                _bumpControls();
-              },
-            ),
-          // GPU tier — how heavy the upscaler runs. Shown with what each does.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: Text(
-              context.l10n.gpuTIER,
-              style: AppText.caption.copyWith(
-                color: AppColors.textTertiary,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-          for (final t in ShaderPresets.tiers)
-            _SheetRow(
-              label: ShaderPresets.tierLabel(t),
-              subtitle: ShaderPresets.tierDescription(t),
-              active: t == currentTier,
-              onTap: () {
-                Navigator.pop(context);
-                _c.setShaderTier(t);
-                if (mounted) setState(() {});
-                _bumpControls();
-              },
-            ),
-        ],
-      ),
-    );
-  }
+  void _openEnhanceSheet() => _openPlayerSettings(_PlayerSettingsPage.enhance);
 
   // ── Colour adjustment (mpv equalizer sliders + quick presets) ─────────────
-  void _openColorProfileSheet() {
-    _sheet<void>(_ColorSheet(controller: _c, onInteract: _bumpControls));
-  }
+  void _openColorProfileSheet() => _openPlayerSettings(_PlayerSettingsPage.color);
 
   // ── Episodes picker — slides in from the right (CloudStream-style) ─────────
   void _openEpisodesPanel() {
@@ -3343,10 +3287,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       _sleepEndOfEpisode = endOfEpisode;
       _sleepActive = endOfEpisode || d != null;
     });
+    _sleepPresetMinutes = d?.inMinutes;
     _sleepEndsAt = d == null ? null : DateTime.now().add(d);
     if (d != null) {
       _sleepTimer = Timer(d, () {
         _sleepEndsAt = null;
+        _sleepPresetMinutes = null;
         if (!mounted) return;
         _c.player.pause();
         setState(() => _sleepActive = false);
@@ -3725,11 +3671,69 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (mounted) setState(() {});
   }
 
-  void _openWatchMorePanel({bool fromGlass = false}) {
+  final _androidPlayerBars = ValueNotifier<EdgeInsets?>(null);
+  bool _playerSettingsOpen = false;
+
+  EdgeInsets _playerInsets(MediaQueryData media) {
+    if (sl<PlaybackPrefs>().playerRespectNotch || !Platform.isAndroid) {
+      return media.viewPadding;
+    }
+    return _androidPlayerBars.value ?? media.viewPadding;
+  }
+
+  Future<void> _readPlayerSystemBars() async {
+    if (!Platform.isAndroid || sl<AppMode>().isTv) return;
+    try {
+      final bars = await _deviceChannel.invokeListMethod<double>('playerSystemBars');
+      if (!mounted || bars == null || bars.length != 4) return;
+      final next = EdgeInsets.fromLTRB(bars[0], bars[1], bars[2], bars[3]);
+      if (next == _androidPlayerBars.value) return;
+      _androidPlayerBars.value = next;
+      setState(() {});
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_readPlayerSystemBars());
+    });
+  }
+
+  Future<void> _openPlayerSettings([_PlayerSettingsPage? page]) async {
+    if (_playerSettingsOpen) return;
+    _playerSettingsOpen = true;
+    _hideTimer?.cancel();
+    unawaited(_readPlayerSystemBars());
+    try {
+      final prefs = sl<PlaybackPrefs>();
+      final instant = PerformancePrefs.enabled || MediaQuery.disableAnimationsOf(context);
+      final action = await showGeneralDialog<VoidCallback>(
+        context: context,
+        barrierColor: Colors.transparent,
+        transitionDuration: instant ? Duration.zero : const Duration(milliseconds: 180),
+        pageBuilder: (_, animation, _) => PlayerSettingsPanel._(this, page, animation),
+      );
+      if (mounted) action?.call();
+    } finally {
+      _playerSettingsOpen = false;
+      if (mounted) _bumpControls();
+    }
+  }
+
+  void _openWatchMorePanel() {
+    if (!sl<AppMode>().isTv) {
+      _openPlayerSettings();
+      return;
+    }
     _ControlsOverlay.showPlayerMorePanel(
       context: context,
-      animatePortraitEntrance: !fromGlass,
-      onFullscreen: fromGlass ? null : () => _enterFullscreen(portrait: true),
+      animatePortraitEntrance: true,
+      onFullscreen: () => _enterFullscreen(portrait: true),
       onInteract: _bumpControls,
       decoderLabel: _shortDecoder(_c.decoderMode),
       enhanceActive: sl<PlaybackPrefs>().videoShaderStyle != 'off',
@@ -4356,27 +4360,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   // ── Translate the active subtitle into a chosen language ──────────────────
-  void _openTranslateSheet() {
-    final pref = sl<PlaybackPrefs>().translateSubtitleTo;
-    _sheet<void>(
-      _SheetColumn(
-        header: context.l10n.translateSubtitlesTo,
-        children: [
-          for (final lang in kSubtitleLanguages)
-            _SheetRow(
-              label: lang.name,
-              active: lang.iso1 == pref,
-              onTap: () {
-                Navigator.pop(context);
-                sl<PlaybackPrefs>().setTranslateSubtitleTo(lang.iso1);
-                _c.translateCurrentSub(lang.iso1);
-                _bumpControls();
-              },
-            ),
-        ],
-      ),
-    );
-  }
+  void _openTranslateSheet() => _openPlayerSettings(_PlayerSettingsPage.translate);
 
   Future<void> _loadSubtitleFromFile() async {
     try {
@@ -4402,21 +4386,31 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   /// Online subtitle search (OpenSubtitles). Prefills with the show title and,
   /// on tap, downloads the chosen subtitle then applies it to the player.
-  void _openOnlineSubtitleSheet() {
-    final initialQuery = (widget.showTitle?.trim().isNotEmpty ?? false)
-        ? widget.showTitle!.trim()
-        : (widget.scrobbleTitle?.trim() ?? '');
-    showOnlineSubtitleSheet(
-      context,
-      initialQuery: initialQuery,
-      imdbId: widget.imdbId,
-      tmdbId: widget.tmdbId,
-      onApply: (path) async {
-        await _c.setSubtitleFromFile(path);
-        _bumpControls();
-      },
+  Widget _onlineSubtitleContent({required VoidCallback onApplied}) {
+    final preferred = sl<PlaybackPrefs>().preferredSubtitleLanguage;
+    return SingleChildScrollView(
+      child: _OnlineSubtitleSheet(
+        initialQuery: _onlineSubtitleQuery,
+        initialLanguage: preferred.isEmpty ? 'en' : preferred,
+        imdbId: widget.imdbId,
+        tmdbId: widget.tmdbId,
+        onApply: _applyOnlineSubtitle,
+        onApplied: onApplied,
+      ),
     );
   }
+
+  String get _onlineSubtitleQuery =>
+      (widget.showTitle?.trim().isNotEmpty ?? false)
+          ? widget.showTitle!.trim()
+          : (widget.scrobbleTitle?.trim() ?? '');
+
+  Future<void> _applyOnlineSubtitle(String path) async {
+    await _c.setSubtitleFromFile(path);
+    if (mounted) _bumpControls();
+  }
+
+  void _openOnlineSubtitleSheet() => _openPlayerSettings(_PlayerSettingsPage.online);
 
   void _openQualitySheet() {
     // Prefer adaptive HLS-master variants when present (Auto + variants);
@@ -5377,14 +5371,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                           onQuality: _openQualitySheet,
                           onSources: _openSourceSheet,
                           onLock: _toggleLock,
-                          onSettings: _openSettings,
+                          onSettings: _openPlayerSettings,
+                          onMore: _openPlayerSettings,
                           barConfig: _barConfig,
                           onZoom: _cycleFit,
                           onMinimize: _minimizeAction,
                           onPip: _pipSupported ? _enterPip : null,
-                          onSwitchPlayer: _canSwitchToNative
-                              ? _switchToNativePlayer
-                              : null,
                           onTranslate: _c.canTranslateSub
                               ? _openTranslateSheet
                               : null,
@@ -5423,10 +5415,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                           enhanceActive:
                               sl<PlaybackPrefs>().videoShaderStyle != 'off',
                           onColorProfile: _openColorProfileSheet,
-                          ambientActive:
-                              sl<PlaybackPrefs>().ambientPlayer ||
-                              sl<PlaybackPrefs>().ambientLandscape,
-                          onAmbientToggle: _toggleAmbientPlayer,
                         ),
                       ),
                     )

@@ -11619,6 +11619,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System Live Update settings'**
   String get downloadLiveUpdatesSettings;
+
+  String get playerSettingsSide;
+  String get playerSettingsSideRight;
+  String get playerSettingsSideLeft;
+  String get playerRespectNotch;
+  String get playerRespectNotchHelp;
 }
 
 class _AppLocalizationsDelegate

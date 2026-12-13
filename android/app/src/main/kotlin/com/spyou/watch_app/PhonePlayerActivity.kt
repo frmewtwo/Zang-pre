@@ -55,6 +55,9 @@ import com.spyou.watch_app.cast.CastManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.util.Locale
 
+private typealias PanelRow = PhonePlayerSettingsPanel.Row
+private typealias PanelSection = PhonePlayerSettingsPanel.Section
+
 /**
  * The phone's own native video player.
  *
@@ -169,6 +172,8 @@ class PhonePlayerActivity : Activity() {
     private var glassHudReady = false
     private var restoreClassicHud: (() -> Unit)? = null
     private val glassHudActive get() = restoreClassicHud != null
+    private var playerSettingsPanel: PhonePlayerSettingsPanel? = null
+    private var respectPlayerNotch = false
     private var glassSideInset = 0
     private var glassBottomInset = 0
     private val glassHosts = mutableListOf<GlassHostLayout>()
@@ -609,7 +614,6 @@ class PhonePlayerActivity : Activity() {
     private var castManager: CastManager? = null
     private var castSupported = false
     private var episodePanel: PhoneEpisodePanel? = null
-    private var moreDialog: android.app.Dialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -806,6 +810,7 @@ class PhonePlayerActivity : Activity() {
         wavySeekbar = seekbarStyleExtra == "wavy"
         seekMs = (intent.getIntExtra(PhonePlayerIntent.EXTRA_SEEK_SECONDS, 10) * 1000L)
             .coerceAtLeast(1_000L)
+        respectPlayerNotch = intent.getBooleanExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH, false)
         subtitlePreference = intent.getStringExtra(PhonePlayerIntent.EXTRA_SUB_PREFERENCE).orEmpty()
         subtitleScale = intent.getFloatExtra(PhonePlayerIntent.EXTRA_SUB_SCALE, 1f)
         subtitlePosition = intent.getIntExtra(PhonePlayerIntent.EXTRA_SUB_POSITION, 95)
@@ -1064,6 +1069,7 @@ class PhonePlayerActivity : Activity() {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                playerSettingsPanel?.refresh()
                 if (glassStyle) {
                     glassProtection = if (tracks.groups.isEmpty()) null else glassDrmSource ||
                         tracks.groups.any { group ->
@@ -1358,54 +1364,61 @@ class PhonePlayerActivity : Activity() {
         (left.parent as View).minimumWidth = dp((left.childCount + right.childCount) * 48 + 16)
     }
 
+    private fun arrangementKeys() =
+        listOf("speed", "tracks", "quality", "sources", "more", "episodes", "rotate", "fit", "cast", "info", "translate")
+            .filter { it != "episodes" || !isMovie }
+
+    private fun controlSlot(key: String) =
+        controlLayout.asMap().entries.firstOrNull { key in it.value }?.key ?: "hidden"
+
+    private fun saveControlSlot(key: String, slot: String) {
+        val next = controlLayout.move(key, slot)
+        if (next == null) {
+            toast(getString(R.string.phone_player_controls_limit))
+            return
+        }
+        val channel = PhonePlayerBridge.channel
+        if (channel == null) {
+            toast(getString(R.string.phone_player_controls_save_error))
+            return
+        }
+        val result = object : io.flutter.plugin.common.MethodChannel.Result {
+            override fun success(result: Any?) {
+                if (!uiAlive()) return
+                if (result == true) {
+                    controlLayout = next
+                    applyFullscreenControls()
+                    playerSettingsPanel?.refresh()
+                    bumpControls()
+                } else showError()
+            }
+            override fun error(code: String, message: String?, details: Any?) = showError()
+            override fun notImplemented() = showError()
+
+            private fun showError() {
+                if (uiAlive()) toast(getString(R.string.phone_player_controls_save_error))
+            }
+        }
+        channel.invokeMethod("saveControlLayout", next.asMap() + ("sessionId" to sessionId), result)
+    }
+
     private fun showControlArrangement() {
         handler.removeCallbacks(hideRunnable)
-        val keys = listOf("speed", "tracks", "quality", "sources", "more", "episodes", "rotate", "fit", "cast", "info", "translate")
-            .filter { it != "episodes" || !isMovie }
+        val keys = arrangementKeys()
         val labels = keys.map { key ->
-            val label = when (key) {
-                "cast" -> getString(R.string.phone_player_menu_cast)
-                else -> getString(controlSpec(key)!!.second)
-            }
-            val slot = controlLayout.asMap().entries.firstOrNull { key in it.value }?.key ?: "hidden"
-            "$label · ${controlSlotLabel(slot)}"
+            val label = getString(if (key == "cast") R.string.phone_player_menu_cast else controlSpec(key)!!.second)
+            "$label · ${controlSlotLabel(controlSlot(key))}"
         }.toTypedArray()
         PhonePlayerSheet(this)
             .setTitle(R.string.phone_player_arrange_controls)
             .setItems(labels) { _, index ->
                 val key = keys[index]
                 val slots = listOf("top", "left", "right", "hidden")
-                val current = controlLayout.asMap().entries.firstOrNull { key in it.value }?.key ?: "hidden"
                 PhonePlayerSheet(this)
                     .setTitle(labels[index].substringBefore(" · "))
-                    .setSingleChoiceItems(slots.map { controlSlotLabel(it) }.toTypedArray(), slots.indexOf(current)) { dialog, choice ->
+                    .setSingleChoiceItems(slots.map { controlSlotLabel(it) }.toTypedArray(), slots.indexOf(controlSlot(key))) { dialog, choice ->
                         dialog.dismiss()
-                        val next = controlLayout.move(key, slots[choice])
-                        if (next == null) {
-                            toast(getString(R.string.phone_player_controls_limit))
-                            return@setSingleChoiceItems
-                        }
-                        val channel = PhonePlayerBridge.channel
-                        if (channel == null) {
-                            toast(getString(R.string.phone_player_controls_save_error))
-                            return@setSingleChoiceItems
-                        }
-                        channel.invokeMethod("saveControlLayout", next.asMap() + ("sessionId" to sessionId), object : io.flutter.plugin.common.MethodChannel.Result {
-                            override fun success(result: Any?) {
-                                if (!uiAlive()) return
-                                if (result == true) {
-                                    controlLayout = next
-                                    applyFullscreenControls()
-                                    bumpControls()
-                                } else toast(getString(R.string.phone_player_controls_save_error))
-                            }
-                            override fun error(code: String, message: String?, details: Any?) {
-                                if (uiAlive()) toast(getString(R.string.phone_player_controls_save_error))
-                            }
-                            override fun notImplemented() {
-                                if (uiAlive()) toast(getString(R.string.phone_player_controls_save_error))
-                            }
-                        })
+                        saveControlSlot(key, slots[choice])
                     }.setOnDismissListener { bumpControls() }.show()
             }.setOnDismissListener { bumpControls() }.show()
     }
@@ -1427,6 +1440,7 @@ class PhonePlayerActivity : Activity() {
             nextUpCard.visibility = View.VISIBLE
         }
         controlsLocked = locked
+        if (locked) playerSettingsPanel?.dismiss(animate = false)
         if (unlockControl == null) {
             val column = LinearLayout(this).apply {
                 id = R.id.btn_controls_unlock
@@ -1505,7 +1519,6 @@ class PhonePlayerActivity : Activity() {
         restoreSpeedAfterHold()
         resetRotationPull(animate = false)
         super.onConfigurationChanged(newConfig)
-        moreDialog?.dismiss()
         episodePanel?.dismiss()
         watchPage = !portraitFullscreen && newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
         updateOrientationLayout()
@@ -2292,10 +2305,10 @@ class PhonePlayerActivity : Activity() {
             cycleDisplayMode()
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_cc, getString(R.string.phone_player_menu_subtitles)) {
-            showSubtitleMenu()
+            showPlayerSettings { PanelSection(getString(R.string.phone_player_title_subtitles), panelTrackRows(true)) }
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_headphones, getString(R.string.phone_player_title_tracks)) {
-            showTracksMenu()
+            showPlayerSettings { PanelSection("Audio", panelTrackRows(false)) }
         })
         actions.addView(glassButton(R.drawable.phone_player_glass_layers, getString(R.string.phone_player_menu_sources)) {
             showSourceMenu()
@@ -2352,9 +2365,9 @@ class PhonePlayerActivity : Activity() {
 
     private fun applyGlassInsets(windowInsets: WindowInsetsCompat?) {
         if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return
-        val insets = windowInsets?.getInsets(
-            WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars(),
-        ) ?: Insets.NONE
+        val systemBars = WindowInsetsCompat.Type.systemBars()
+        val insetTypes = if (respectPlayerNotch) systemBars or WindowInsetsCompat.Type.displayCutout() else systemBars
+        val insets = windowInsets?.getInsets(insetTypes) ?: Insets.NONE
         val side = maxOf(insets.left, insets.right) + dp(20)
         glassSideInset = side
         glassBottomInset = insets.bottom + dp(16)
@@ -2374,23 +2387,264 @@ class PhonePlayerActivity : Activity() {
         placeGlassSegment()
     }
 
-    private fun showGlassSettings() {
-        val actions = listOf<Pair<Int, () -> Unit>>(
-            R.string.phone_player_title_speed to { showSpeedMenu() },
-            R.string.phone_player_title_quality to { showQualityMenu() },
-            R.string.phone_player_menu_display to { showDisplayMenu() },
-            R.string.phone_player_menu_decoder to { showDecoderMenu() },
-            (if (ambientEnabled || ambientLandscape) R.string.phone_player_menu_ambient_on
-                else R.string.phone_player_menu_ambient_off) to { toggleAmbient() },
-        )
-        PhonePlayerSheet(this)
-            .setTitle(getString(R.string.phone_player_glass_settings))
-            .setItems(actions.map { getString(it.first) }.toTypedArray()) { dialog, index ->
-                dialog.dismiss()
-                actions[index].second()
+    private fun showGlassSettings() = showPlayerSettings()
+
+    private fun showPlayerSettings(initialPage: (() -> PanelSection)? = null) {
+        if (playerSettingsPanel != null) return
+        handler.removeCallbacks(hideRunnable)
+        playerSettingsPanel = PhonePlayerSettingsPanel(
+            activity = this,
+            respectNotch = { respectPlayerNotch },
+            root = ::playerSettingsSections,
+            onDismiss = {
+                playerSettingsPanel = null
+                if (uiAlive()) bumpControls()
+            },
+        ).also { it.show(initialPage) }
+    }
+
+    private fun playerSettingsSections(): List<PanelSection> {
+        val p = player
+        val qualityHeight = p?.trackSelectionParameters?.overrides?.values
+            ?.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.let { pick ->
+                pick.trackIndices.firstOrNull()?.let { pick.mediaTrackGroup.getFormat(it).height }
             }
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
+        val ambientMode = ambientModeNow()
+        val decoder = decoderOverride ?: defaultDecoderMode
+        val aspect = panelAspects()[resizeIndex]
+        fun page(label: String, value: String?, icon: Int, content: () -> List<PanelRow>) =
+            PanelRow(label, value, icon, page = { PanelSection(label, content()) })
+        fun tool(label: Int, icon: Int, action: () -> Unit) =
+            PanelRow(getString(label), icon = icon, exit = true, action = action)
+        return listOf(
+            PanelSection("Playback", buildList {
+                add(page("Speed", "${p?.playbackParameters?.speed ?: 1f}x", R.drawable.phone_player_speed, ::panelSpeed))
+                if (panelTracks(C.TRACK_TYPE_VIDEO).size > 1) {
+                    add(page(getString(R.string.phone_player_title_quality),
+                        qualityHeight?.takeIf { it > 0 }?.let { "${it}p" } ?: "Auto",
+                        R.drawable.phone_player_quality, ::panelQuality))
+                }
+                add(page(getString(R.string.phone_player_title_subtitles), selectedTrackLabel(C.TRACK_TYPE_TEXT) ?: "Off",
+                    R.drawable.phone_player_glass_cc) { panelTrackRows(subtitles = true) })
+                add(page("Audio", selectedTrackLabel(C.TRACK_TYPE_AUDIO) ?: "Auto",
+                    R.drawable.phone_player_glass_headphones) { panelTrackRows(subtitles = false) })
+                add(PanelRow("Sleep timer", icon = R.drawable.sheet_ic_sleep, liveDetail = ::sleepValue,
+                    page = { PanelSection("Sleep timer", panelSleep()) }))
+            }),
+            PanelSection("Display & Video", buildList {
+                add(page("Aspect ratio", aspect, R.drawable.phone_player_display, ::panelAspect))
+                add(page("Ambient glow", panelAmbientModes[ambientMode], R.drawable.phone_player_display) {
+                    panelAmbientModes.mapIndexed { index, label ->
+                        PanelRow(label, checked = index == ambientModeNow(), action = { applyAmbientMode(index) })
+                    }
+                })
+                add(PanelRow(
+                    intent.getStringExtra(PhonePlayerIntent.EXTRA_PLAYER_RESPECT_NOTCH_LABEL) ?: "Respect display cutout",
+                    icon = R.drawable.phone_player_display,
+                    toggle = respectPlayerNotch,
+                    action = ::togglePlayerNotch,
+                ))
+                if (isPortraitCard()) {
+                    add(tool(R.string.phone_player_watch_fullscreen, R.drawable.phone_player_display, ::openPortraitFullscreen))
+                }
+                add(tool(R.string.phone_player_menu_rotate, R.drawable.phone_player_rotate, ::toggleRotation))
+            }),
+            PanelSection("Engine & Tools", buildList {
+                add(page(getString(R.string.phone_player_menu_decoder), decoderLabel(decoder),
+                    android.R.drawable.ic_menu_preferences, ::panelDecoders))
+                if (intent.getBooleanExtra(PhonePlayerIntent.EXTRA_CAN_SWITCH_PLAYER, false)) {
+                    add(PanelRow(getString(R.string.phone_player_menu_switch_player), "Switch to mpv",
+                        R.drawable.phone_player_sources, exit = true, action = ::requestManualSwitch))
+                }
+                if (castSupported) add(tool(R.string.phone_player_menu_cast, R.drawable.phone_player_cast, ::pickCast))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                ) add(tool(R.string.phone_player_menu_pip, R.drawable.ic_pip_play) { pip.enter(null) })
+                if (canMinimize()) add(tool(R.string.phone_player_menu_minimize, R.drawable.ic_pip_play) { minimizeWithMorph() })
+                add(page(getString(R.string.phone_player_arrange_controls), null,
+                    android.R.drawable.ic_menu_preferences, ::panelArrangement))
+                add(page("Stream info", null, R.drawable.phone_player_info, ::panelStreamInfo))
+                add(tool(R.string.phone_player_menu_sources, R.drawable.phone_player_sources, ::showSourceMenu))
+                if (!isMovie) add(tool(R.string.phone_player_menu_episodes, R.drawable.phone_player_episodes, ::showEpisodeMenu))
+            }),
+        )
+    }
+
+    private fun panelTracks(type: Int) = player?.currentTracks?.groups.orEmpty()
+        .filter { it.type == type }
+        .flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { group to it }
+        }
+
+    private fun selectedTrackLabel(type: Int): String? =
+        panelTracks(type).firstOrNull { (group, index) -> group.isTrackSelected(index) }
+            ?.let { (group, index) -> trackLabel(group.getTrackFormat(index), "Track ${index + 1}") }
+
+    private fun panelTrackRows(subtitles: Boolean): List<PanelRow> {
+        val tracks = trackSheetRows() ?: return emptyList()
+        return if (subtitles) {
+            tracks.subtitles.mapIndexed { index, row ->
+                PanelRow(row.label, row.detail, row.icon, row.selected.takeIf { index != 0 && row.icon == null },
+                    exit = row.icon != null, action = row.onClick)
+            } + tracks.footer.filter {
+                it.icon != R.drawable.sheet_ic_delay && it.icon != R.drawable.sheet_ic_captions
+            }.map { row ->
+                PanelRow(row.label, icon = row.icon, exit = true, action = row.onClick)
+            } + PanelRow("Subtitle delay", icon = R.drawable.sheet_ic_delay,
+                page = { PanelSection("Subtitle delay", panelSubtitleDelay()) }) +
+                PanelRow(getString(R.string.phone_player_subtitle_style), icon = R.drawable.sheet_ic_captions,
+                    page = ::panelSubtitleStyle)
+        } else tracks.audio.map { row ->
+            PanelRow(row.label, row.detail, row.icon, row.selected, action = row.onClick)
+        }
+    }
+
+    private fun panelSubtitleStyle() = PanelSection(
+        getString(R.string.phone_player_subtitle_style),
+        listOf(
+            PanelRow("Subtitle size", "${(subtitleScale * 100).toInt()}%", page = {
+                PanelSection("Subtitle size", listOf(.75f, 1f, 1.25f, 1.5f, 2f).map { scale ->
+                    PanelRow("${(scale * 100).toInt()}%", checked = subtitleScale == scale,
+                        action = { setPanelSubtitleLayout(scale = scale) })
+                })
+            }),
+            PanelRow("Subtitle position", "$subtitlePosition%", page = {
+                PanelSection("Subtitle position", listOf(5, 25, 50, 75, 95).map { position ->
+                    PanelRow("$position%", checked = subtitlePosition == position,
+                        action = { setPanelSubtitleLayout(position = position) })
+                })
+            }),
+            PanelRow("Fonts, colors and outline", exit = true, action = ::showSubtitleStyle),
+        ),
+    )
+
+    private fun setPanelSubtitleLayout(scale: Float? = null, position: Int? = null) {
+        if (scale != null) subtitleScale = scale
+        if (position != null) subtitlePosition = position
+        applySubtitleStyle()
+        PhonePlayerBridge.channel?.invokeMethod(
+            "setPanelSubtitleLayout", mapOf("sessionId" to sessionId, "scale" to scale, "position" to position),
+        )
+    }
+
+    private fun panelSubtitleDelay(): List<PanelRow> {
+        val source = delaySource ?: activeExternalSubtitle()?.takeIf { it.uri !in shiftedUris }
+            ?: return listOf(PanelRow("Load an external subtitle to adjust its delay"))
+        delaySource = source
+        return listOf(
+            PanelRow(String.format(Locale.getDefault(), "%+.2f s", delayMs / 1000f)),
+            PanelRow("Earlier by 0.1 s", action = { applySubtitleDelay(delayMs - 100) }),
+            PanelRow("Later by 0.1 s", action = { applySubtitleDelay(delayMs + 100) }),
+            PanelRow("Reset", action = { applySubtitleDelay(0) }),
+        )
+    }
+
+    private fun panelSpeed(): List<PanelRow> {
+        val p = player ?: return emptyList()
+        return listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f).map { rate ->
+            PanelRow("${rate}x", checked = p.playbackParameters.speed == rate,
+                action = { p.playbackParameters = PlaybackParameters(rate) })
+        }
+    }
+
+    private fun panelQuality(): List<PanelRow> {
+        val p = player ?: return emptyList()
+        val selected = p.trackSelectionParameters.overrides.values.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+        fun choice(label: String, pick: TrackSelectionOverride?) = PanelRow(label, checked = selected == pick, action = {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .apply { if (pick != null) addOverride(pick) }
+                .build()
+        })
+        return listOf(choice("Auto", null)) + panelTracks(C.TRACK_TYPE_VIDEO)
+            .sortedByDescending { (group, index) -> group.getTrackFormat(index).height }
+            .map { (group, index) ->
+                val height = group.getTrackFormat(index).height
+                choice(if (height > 0) "${height}p" else "Track ${index + 1}",
+                    TrackSelectionOverride(group.mediaTrackGroup, index))
+            }
+    }
+
+    private fun panelAspects() = listOf(
+        getString(R.string.phone_player_mode_fit),
+        getString(R.string.phone_player_mode_fill),
+        getString(R.string.phone_player_mode_zoom),
+    )
+
+    private fun panelAspect() = panelAspects().mapIndexed { index, label ->
+        PanelRow(label, checked = resizeIndex == index, action = { setDisplayMode(index) })
+    }
+
+    private val panelAmbientModes = listOf("Off", "Portrait", "Landscape", "Both")
+
+    private fun ambientModeNow() = (if (ambientEnabled) 1 else 0) + (if (ambientLandscape) 2 else 0)
+
+    private fun togglePlayerNotch() {
+        respectPlayerNotch = !respectPlayerNotch
+        if (glassHudActive) applyGlassInsets(ViewCompat.getRootWindowInsets(controls))
+        playerSettingsPanel?.updateInsets()
+        PhonePlayerBridge.channel?.invokeMethod(
+            "setPlayerRespectNotch", mapOf("sessionId" to sessionId, "value" to respectPlayerNotch),
+        )
+    }
+
+    private fun sleepValue() = when {
+        sleepEndOfEpisode -> "End of episode"
+        !sleepActive -> "Off"
+        else -> fmt((sleepEndsAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+    }
+
+    private fun panelSleep() = listOf(PanelRow("Off", checked = !sleepActive, action = { setSleep(0) })) +
+        listOf(15, 30, 45, 60).map { minutes ->
+            PanelRow("$minutes min", checked = sleepMinutes == minutes, action = { setSleep(minutes) })
+        } + listOf(
+            PanelRow("End of episode", checked = sleepEndOfEpisode, action = { setSleep(0, endOfEpisode = true) }),
+            PanelRow("Close app when timer ends", toggle = sleepCloseApp, action = { sleepCloseApp = !sleepCloseApp }),
+        )
+
+    private fun decoderLabel(mode: String) = getString(when (mode) {
+        "copy" -> R.string.phone_player_decoder_hardware_plus
+        "direct" -> R.string.phone_player_decoder_system
+        "sw" -> R.string.phone_player_decoder_software
+        else -> R.string.phone_player_decoder_auto
+    })
+
+    private fun panelDecoders() = listOf("auto", "copy", "direct", "sw").map { mode ->
+        val current = decoderOverride ?: defaultDecoderMode
+        PanelRow(decoderLabel(mode), checked = current == mode, action = {
+            if (mode != current && switchDecoder(mode)) {
+                defaultDecoderMode = mode
+                PhonePlayerBridge.channel?.invokeMethod(
+                    "setVideoDecoder", mapOf("sessionId" to sessionId, "mode" to mode),
+                )
+            }
+        })
+    }
+
+    private fun panelArrangement() = arrangementKeys().map { key ->
+        val name = getString(if (key == "cast") R.string.phone_player_menu_cast else controlSpec(key)!!.second)
+        PanelRow(name, controlSlotLabel(controlSlot(key)), page = {
+            PanelSection(name, listOf("top", "left", "right", "hidden").map { slot ->
+                PanelRow(controlSlotLabel(slot), checked = controlSlot(key) == slot,
+                    action = { saveControlSlot(key, slot) })
+            })
+        })
+    }
+
+    private fun panelStreamInfo(): List<PanelRow> {
+        val video = player?.videoFormat
+        val audio = player?.audioFormat
+        val resolution = video?.takeIf { it.width > 0 && it.height > 0 }
+        val source = (mirrors.firstOrNull { it["url"] == currentUrl }?.get("label") as? String)
+            ?.takeIf { it.isNotBlank() } ?: android.net.Uri.parse(currentUrl).host ?: "Local file"
+        return listOfNotNull(
+            resolution?.let { PanelRow("Resolution", "${it.width} × ${it.height}") },
+            (video?.codecs ?: video?.sampleMimeType)?.let { PanelRow("Video codec", it) },
+            (audio?.codecs ?: audio?.sampleMimeType)?.let { PanelRow("Audio codec", it) },
+            video?.frameRate?.takeIf { it > 0 }?.let { PanelRow("Frame rate", "$it fps") },
+            video?.bitrate?.takeIf { it > 0 }?.let { PanelRow("Bitrate", "${it / 1000} kbps") },
+            PanelRow("Source", source),
+        )
     }
 
     private fun glassLabel() = TextView(this).apply {
@@ -3490,35 +3744,6 @@ class PhonePlayerActivity : Activity() {
         return wantedName.isNotEmpty() && candidateName.equals(wantedName, ignoreCase = true)
     }
 
-    private fun showSubtitleMenu() {
-        val p = player ?: return
-        handler.removeCallbacks(hideRunnable)
-        val groups = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        val labels = mutableListOf("Off")
-        val picks = mutableListOf<TrackSelectionOverride?>(null)
-        for (g in groups) {
-            for (i in 0 until g.length) {
-                val f = g.getTrackFormat(i)
-                labels += f.label ?: f.language ?: "Track ${labels.size}"
-                picks += TrackSelectionOverride(g.mediaTrackGroup, i)
-            }
-        }
-        if (labels.size == 1) {
-            android.widget.Toast
-                .makeText(this, "No subtitles in this stream", android.widget.Toast.LENGTH_SHORT)
-                .show()
-            bumpControls()
-            return
-        }
-        PhonePlayerSheet(this)
-            .setTitle(getString(R.string.phone_player_title_subtitles))
-            .setItems(labels.toTypedArray()) { _, which ->
-                selectTextTrack(picks[which])
-            }
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
-    }
-
     private fun showSpeedMenu() {
         val p = player ?: return
         handler.removeCallbacks(hideRunnable)
@@ -3666,9 +3891,14 @@ class PhonePlayerActivity : Activity() {
         return "Preferred language: $name"
     }
 
-    private fun showTracksMenu() {
-        val p = player ?: return
-        handler.removeCallbacks(hideRunnable)
+    private data class TrackSheetRows(
+        val audio: List<PhonePlayerSheet.SheetRow>,
+        val subtitles: List<PhonePlayerSheet.SheetRow>,
+        val footer: List<PhonePlayerSheet.SheetRow>,
+    )
+
+    private fun trackSheetRows(): TrackSheetRows? {
+        val p = player ?: return null
         val tracks = p.currentTracks
         val audioTracks = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             .flatMap { g -> (0 until g.length).map { g to it } }
@@ -3733,8 +3963,14 @@ class PhonePlayerActivity : Activity() {
                 showSubtitleStyle()
             },
         )
+        return TrackSheetRows(audioRows, subtitleRows, footer)
+    }
+
+    private fun showTracksMenu() {
+        val rows = trackSheetRows() ?: return
+        handler.removeCallbacks(hideRunnable)
         PhonePlayerSheet(this)
-            .setAudioSubtitleSheet(audioRows, subtitleRows, footer)
+            .setAudioSubtitleSheet(rows.audio, rows.subtitles, rows.footer)
             .setOnDismissListener { bumpControls() }
             .showForPlayer()
     }
@@ -3866,6 +4102,7 @@ class PhonePlayerActivity : Activity() {
                 val uri = android.net.Uri.fromFile(java.io.File(path))
                 shiftedUris += uri
                 delayMs = total
+                playerSettingsPanel?.refresh()
                 val secs = String.format(java.util.Locale.US, "%+.2f", total / 1000f)
                 attachSubtitle(
                     MediaItem.SubtitleConfiguration.Builder(uri)
@@ -4078,56 +4315,36 @@ class PhonePlayerActivity : Activity() {
         bumpControls()
     }
 
-    /** "Ambient player screen" setting, flipped live from the More menu.
-     * [updateOrientationLayout] already knows how to apply/clear the glow and
-     * start/stop sampling, so re-running it is the whole live-apply step. */
-    private fun toggleAmbient() {
-        val items = arrayOf("Off", "Portrait", "Landscape", "Portrait and landscape")
-        val current = (if (ambientEnabled) 1 else 0) + (if (ambientLandscape) 2 else 0)
-        android.app.AlertDialog.Builder(this, R.style.PhonePlayerDialog)
-            .setTitle("Ambient glow")
-            .setSingleChoiceItems(items, current) { d, which ->
-                ambientEnabled = which and 1 != 0
-                ambientLandscape = which and 2 != 0
-                updateOrientationLayout()
-                bumpControls()
-                val ch = PhonePlayerBridge.channel
-                ch?.invokeMethod("setAmbientPlayer", mapOf("value" to ambientEnabled))
-                ch?.invokeMethod("setAmbientLandscape", mapOf("value" to ambientLandscape))
-                d.dismiss()
-            }
-            .showForPlayer()
+    private fun applyAmbientMode(mode: Int) {
+        ambientEnabled = mode and 1 != 0
+        ambientLandscape = mode and 2 != 0
+        updateOrientationLayout()
+        bumpControls()
+        val channel = PhonePlayerBridge.channel
+        channel?.invokeMethod("setAmbientPlayer", mapOf("value" to ambientEnabled))
+        channel?.invokeMethod("setAmbientLandscape", mapOf("value" to ambientLandscape))
     }
 
-    private fun cycleDisplayMode() {
-        val modes = intArrayOf(AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            AspectRatioFrameLayout.RESIZE_MODE_FILL, AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-        resizeIndex = (resizeIndex + 1) % modes.size
-        playerView.resizeMode = modes[resizeIndex]
+    private fun setDisplayMode(index: Int) {
+        resizeIndex = index
+        playerView.resizeMode = when (index) {
+            1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
         updateAmbientState()
         bumpControls()
     }
 
+    private fun cycleDisplayMode() = setDisplayMode((resizeIndex + 1) % 3)
+
     private fun showDisplayMenu() {
         handler.removeCallbacks(hideRunnable)
-        val modes = intArrayOf(
-            AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            AspectRatioFrameLayout.RESIZE_MODE_FILL,
-            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        )
-        val labels = arrayOf(
-            getString(R.string.phone_player_mode_fit),
-            getString(R.string.phone_player_mode_fill),
-            getString(R.string.phone_player_mode_zoom)
-        )
         PhonePlayerSheet(this)
             .setTitle(getString(R.string.phone_player_menu_display))
-            .setSingleChoiceItems(labels, resizeIndex) { dialog, which ->
+            .setSingleChoiceItems(panelAspects().toTypedArray(), resizeIndex) { dialog, which ->
                 dialog.dismiss()
-                resizeIndex = which
-                playerView.resizeMode = modes[which]
-                updateAmbientState()
-                bumpControls()
+                setDisplayMode(which)
             }
             .setOnDismissListener { bumpControls() }
             .showForPlayer()
@@ -4145,11 +4362,13 @@ class PhonePlayerActivity : Activity() {
     private var sleepEndOfEpisode = false
     private var sleepCloseApp = false
     private var sleepMinutes = 0
+    private var sleepEndsAt = 0L
 
     private fun setSleep(minutes: Int, endOfEpisode: Boolean = false) {
         sleepRunnable?.let(handler::removeCallbacks)
         sleepRunnable = null
         sleepMinutes = minutes
+        sleepEndsAt = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
         sleepEndOfEpisode = endOfEpisode
         sleepActive = endOfEpisode || minutes > 0
         if (minutes > 0) {
@@ -4175,141 +4394,16 @@ class PhonePlayerActivity : Activity() {
         if (sleepCloseApp) finishAndRemoveTask()
     }
 
-    private fun showSleepMenu() {
-        handler.removeCallbacks(hideRunnable)
-        val lengths = listOf(5, 15, 30, 45, 60)
-        val labels = mutableListOf("Off")
-        lengths.forEach { labels += "$it min" }
-        labels += "End of episode"
-        labels += if (sleepCloseApp) "Close the app when it ends: on" else "Close the app when it ends: off"
-        val checked = when {
-            !sleepActive -> 0
-            sleepEndOfEpisode -> lengths.size + 1
-            else -> lengths.indexOf(sleepMinutes).let { if (it >= 0) it + 1 else 0 }
-        }
-        PhonePlayerSheet(this)
-            .setTitle("Sleep timer")
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-                dialog.dismiss()
-                when {
-                    which == 0 -> setSleep(0)
-                    which <= lengths.size -> setSleep(lengths[which - 1])
-                    which == lengths.size + 1 -> setSleep(0, endOfEpisode = true)
-                    else -> {
-                        sleepCloseApp = !sleepCloseApp
-                        toast(if (sleepCloseApp) "The app will close when the timer ends" else "The app will stay open")
-                        showSleepMenu()
-                    }
-                }
-            }
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
+    private fun openPortraitFullscreen() {
+        portraitFullscreen = true
+        watchPage = false
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        updateOrientationLayout()
+        inflateQuickActions()
+        bumpControls()
     }
 
-    private fun showMoreMenu() {
-        handler.removeCallbacks(hideRunnable)
-        val portrait = isPortraitCard()
-        val portraitShortcuts = setOf("tracks", "sources", "episodes", "rotate")
-        val items = mutableListOf<Triple<String, Int, () -> Unit>>()
-        fun add(label: Int, icon: Int, shortcut: String? = null, action: () -> Unit) {
-            if (shortcut != null) {
-                val duplicate = if (portrait) {
-                    shortcut in portraitShortcuts
-                } else {
-                    val id = controlSpec(shortcut)?.first
-                    id != null && controls.findViewById<View>(id)?.visibility == View.VISIBLE
-                }
-                if (duplicate) return
-            }
-            items += Triple(getString(label), icon, action)
-        }
-
-        if (portrait) {
-            add(R.string.phone_player_watch_fullscreen, R.drawable.phone_player_display) {
-                portraitFullscreen = true
-                watchPage = false
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                updateOrientationLayout()
-                inflateQuickActions()
-                bumpControls()
-            }
-        }
-        add(R.string.phone_player_title_speed, R.drawable.phone_player_speed, "speed") { showSpeedMenu() }
-        add(R.string.phone_player_title_tracks, R.drawable.phone_player_tracks, "tracks") { showTracksMenu() }
-        add(R.string.phone_player_title_quality, R.drawable.phone_player_quality, "quality") { showQualityMenu() }
-        add(R.string.phone_player_menu_sources, R.drawable.phone_player_sources, "sources") { showSourceMenu() }
-        if (!isMovie) {
-            add(R.string.phone_player_menu_episodes, R.drawable.phone_player_episodes, "episodes") { showEpisodeMenu() }
-        }
-        add(R.string.phone_player_menu_display, R.drawable.phone_player_display, "fit") { showDisplayMenu() }
-        add(R.string.phone_player_menu_rotate, R.drawable.phone_player_rotate, "rotate") { toggleRotation() }
-        if (castSupported) {
-            add(R.string.phone_player_menu_cast, R.drawable.phone_player_cast, "cast") { pickCast() }
-        }
-        if (!portrait) {
-            add(R.string.phone_player_arrange_controls, android.R.drawable.ic_menu_preferences, "settings") {
-                showControlArrangement()
-            }
-        }
-        items += Triple(
-            if (sleepActive) "Sleep timer: on" else "Sleep timer",
-            R.drawable.sheet_ic_sleep,
-        ) { showSleepMenu() }
-        if (player?.currentMediaItem != null && !switching) {
-            add(R.string.phone_player_menu_decoder, R.drawable.phone_player_display) { showDecoderMenu() }
-        }
-        add(R.string.phone_player_menu_switch_player, R.drawable.phone_player_sources) { requestManualSwitch() }
-        val ambientLabel = if (ambientEnabled || ambientLandscape) R.string.phone_player_menu_ambient_on
-            else R.string.phone_player_menu_ambient_off
-        add(ambientLabel, R.drawable.phone_player_display) { toggleAmbient() }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            add(R.string.phone_player_menu_pip, R.drawable.ic_pip_play) { pip.enter(null) }
-        }
-        if (canMinimize()) {
-            add(R.string.phone_player_menu_minimize, R.drawable.ic_pip_play) { minimizeWithMorph() }
-        }
-        add(R.string.phone_player_menu_info, R.drawable.phone_player_info, "info") { showInfo() }
-        val dialog = PhonePlayerSheet(this)
-            .setItemIcons(items.map { it.second })
-            .setTitle(getString(R.string.phone_player_title_more))
-            .setItems(items.map { it.first }.toTypedArray()) { dialog, index ->
-                dialog.dismiss()
-                items[index].third()
-            }
-            .setOnDismissListener {
-                moreDialog = null
-                bumpControls()
-            }
-            .showForPlayer()
-        moreDialog = dialog
-    }
-
-    private fun showDecoderMenu() {
-        val modes = arrayOf("copy", "direct", "sw", "auto")
-        val labels = arrayOf(
-            getString(R.string.phone_player_decoder_hardware_plus),
-            getString(R.string.phone_player_decoder_system),
-            getString(R.string.phone_player_decoder_software),
-            getString(R.string.phone_player_decoder_auto),
-        )
-        val mode = decoderOverride ?: defaultDecoderMode
-        val selected = modes.indexOf(mode)
-        PhonePlayerSheet(this)
-            .setTitle(getString(R.string.phone_player_menu_decoder))
-            .setSingleChoiceItems(labels, selected) { dialog, index ->
-                dialog.dismiss()
-                val choice = modes[index]
-                if (choice != defaultDecoderMode || index != selected) {
-                    if (index != selected && !switchDecoder(choice)) return@setSingleChoiceItems
-                    defaultDecoderMode = choice
-                    PhonePlayerBridge.channel?.invokeMethod(
-                        "setVideoDecoder", mapOf("sessionId" to sessionId, "mode" to choice),
-                    )
-                }
-            }
-            .setOnDismissListener { bumpControls() }
-            .showForPlayer()
-    }
+    private fun showMoreMenu() = showPlayerSettings()
 
     private fun switchDecoder(mode: String): Boolean {
         val previous = player ?: return false
@@ -5694,7 +5788,7 @@ class PhonePlayerActivity : Activity() {
         if (controlsLocked) return
         if (controlsHiding) restoreControls()
         handler.removeCallbacks(hideRunnable)
-        if (player?.isPlaying == true) handler.postDelayed(hideRunnable, 4_000L)
+        if (playerSettingsPanel == null && player?.isPlaying == true) handler.postDelayed(hideRunnable, 4_000L)
     }
 
     /** Tap the time chip to flip the total into a "-remaining" countdown, like the MPV player. */
@@ -5876,6 +5970,7 @@ class PhonePlayerActivity : Activity() {
         newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) playerSettingsPanel?.dismiss(animate = false)
         if (glassStyle) glassBackdrop.refresh()
         inPipMode = isInPictureInPictureMode
         scheduleSoftwareSurfaceRefresh()
@@ -5912,6 +6007,7 @@ class PhonePlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        playerSettingsPanel?.dismiss(animate = false)
         if (glassStyle) glassBackdrop.stop()
         NextEpisodePrecache.cancel()
         sleepRunnable?.let(handler::removeCallbacks)
@@ -5943,9 +6039,6 @@ class PhonePlayerActivity : Activity() {
         val finalDuration = (player?.duration ?: 0L).coerceAtLeast(0L)
         if (!engineFallbackRequested) reportClosed()
         handler.removeCallbacksAndMessages(null)
-        moreDialog?.setOnDismissListener(null)
-        moreDialog?.dismiss()
-        moreDialog = null
         if (active === this) {
             if (docked) PhonePlayerBridge.dockHost()?.clearPhoneDockPip()
             active = null
@@ -5966,6 +6059,7 @@ class PhonePlayerActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        playerSettingsPanel?.let { it.back(); return }
         if (pendingHostFront != null) return // already minimizing
         if (controlsLocked) { setControlsLocked(false); return }
         if (portraitFullscreen && showWatchPage()) return

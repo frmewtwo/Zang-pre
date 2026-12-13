@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "E{episode}",
 	"downloadLiveUpdates": "Aggiornamenti dei download in tempo reale",
 	"downloadLiveUpdatesSubtitle": "Mostra l'avanzamento dei download attivi sulle superfici di sistema Android supportate.",
-	"downloadLiveUpdatesSettings": "Impostazioni di sistema degli aggiornamenti in tempo reale"
+	"downloadLiveUpdatesSettings": "Impostazioni di sistema degli aggiornamenti in tempo reale",
+  "playerSettingsSide": "Lato del pannello delle impostazioni",
+  "playerSettingsSideRight": "Destra",
+  "playerSettingsSideLeft": "Sinistra",
+  "playerRespectNotch": "Rispetta il ritaglio dello schermo",
+  "playerRespectNotchHelp": "Mantiene i controlli del lettore lontani dal ritaglio dello schermo."
 }

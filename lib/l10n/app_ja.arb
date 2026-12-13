@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "第{episode}話",
 	"downloadLiveUpdates": "ダウンロードのライブ更新",
 	"downloadLiveUpdatesSubtitle": "対応する Android のシステム画面に、実行中のダウンロードの進行状況を表示します。",
-	"downloadLiveUpdatesSettings": "システムのライブ更新設定"
+	"downloadLiveUpdatesSettings": "システムのライブ更新設定",
+  "playerSettingsSide": "設定パネルの位置",
+  "playerSettingsSideRight": "右",
+  "playerSettingsSideLeft": "左",
+  "playerRespectNotch": "画面の切り欠きを避ける",
+  "playerRespectNotchHelp": "プレーヤーの操作ボタンが画面の切り欠きに重ならないようにします。"
 }

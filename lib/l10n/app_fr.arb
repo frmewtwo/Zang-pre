@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "É{episode}",
 	"downloadLiveUpdates": "Mises à jour en direct des téléchargements",
 	"downloadLiveUpdatesSubtitle": "Affiche la progression des téléchargements actifs sur les surfaces système Android compatibles.",
-	"downloadLiveUpdatesSettings": "Paramètres système des mises à jour en direct"
+	"downloadLiveUpdatesSettings": "Paramètres système des mises à jour en direct",
+  "playerSettingsSide": "Côté du panneau des paramètres",
+  "playerSettingsSideRight": "Droite",
+  "playerSettingsSideLeft": "Gauche",
+  "playerRespectNotch": "Respecter la découpe de l’écran",
+  "playerRespectNotchHelp": "Garde les commandes du lecteur à l’écart de la découpe de l’écran."
 }

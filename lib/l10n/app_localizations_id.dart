@@ -6674,4 +6674,20 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get downloadLiveUpdatesSettings =>
       'Pengaturan Pembaruan Langsung sistem';
+
+  @override
+  String get playerSettingsSide => 'Sisi panel pengaturan';
+
+  @override
+  String get playerSettingsSideRight => 'Kanan';
+
+  @override
+  String get playerSettingsSideLeft => 'Kiri';
+
+  @override
+  String get playerRespectNotch => 'Hindari area takik layar';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Jauhkan kontrol pemutar dari area takik layar.';
 }

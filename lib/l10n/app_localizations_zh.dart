@@ -6503,6 +6503,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get downloadLiveUpdatesSettings => '系统实时更新设置';
+
+  @override
+  String get playerSettingsSide => '设置面板位置';
+
+  @override
+  String get playerSettingsSideRight => '右侧';
+
+  @override
+  String get playerSettingsSideLeft => '左侧';
+
+  @override
+  String get playerRespectNotch => '避开屏幕挖孔';
+
+  @override
+  String get playerRespectNotchHelp => '避免播放器控件与屏幕挖孔区域重叠。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -11758,4 +11773,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get downloadLiveUpdatesSettings => '系統即時更新設定';
+
+  @override
+  String get playerSettingsSide => '設定面板位置';
+
+  @override
+  String get playerSettingsSideRight => '右側';
+
+  @override
+  String get playerSettingsSideLeft => '左側';
+
+  @override
+  String get playerRespectNotch => '避開螢幕挖孔';
+
+  @override
+  String get playerRespectNotchHelp => '避免播放器控制項與螢幕挖孔區域重疊。';
 }

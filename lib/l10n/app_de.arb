@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "F{episode}",
 	"downloadLiveUpdates": "Live-Download-Updates",
 	"downloadLiveUpdatesSubtitle": "Zeigt den Fortschritt aktiver Downloads auf unterstützten Android-Systemoberflächen an.",
-	"downloadLiveUpdatesSettings": "Systemeinstellungen für Live-Updates"
+	"downloadLiveUpdatesSettings": "Systemeinstellungen für Live-Updates",
+  "playerSettingsSide": "Seite des Einstellungsbereichs",
+  "playerSettingsSideRight": "Rechts",
+  "playerSettingsSideLeft": "Links",
+  "playerRespectNotch": "Displayaussparung berücksichtigen",
+  "playerRespectNotchHelp": "Hält die Wiedergabesteuerung von der Displayaussparung fern."
 }

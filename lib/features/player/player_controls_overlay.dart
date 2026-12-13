@@ -18,6 +18,7 @@ class _ControlsOverlay extends StatelessWidget {
     required this.onRotate,
     required this.portraitMode,
     required this.onSettings,
+    required this.onMore,
     required this.barConfig,
     required this.onZoom,
     required this.zoomLabel,
@@ -34,9 +35,6 @@ class _ControlsOverlay extends StatelessWidget {
     this.onPip,
     this.onTranslate,
     this.onMinimize,
-    this.onSwitchPlayer,
-    required this.ambientActive,
-    required this.onAmbientToggle,
     this.onChat,
     this.onInfo,
     this.infoOpen = false,
@@ -64,6 +62,7 @@ class _ControlsOverlay extends StatelessWidget {
   onRotate; // flip between locked landscape and locked portrait
   final bool portraitMode; // true while watching upright
   final VoidCallback onSettings;
+  final VoidCallback onMore;
 
   /// The user's control arrangement — which bar each control sits on, in what
   /// order. Drives both bars; anything not placed is reachable via ⋮ More.
@@ -84,10 +83,6 @@ class _ControlsOverlay extends StatelessWidget {
   final VoidCallback onMegaSkip;
   final VoidCallback? onMinimize;
   final VoidCallback? onPip; // null = PiP unsupported (hide the button)
-  final VoidCallback? onSwitchPlayer; // null = no other engine to switch to
-  final bool
-  ambientActive; // current state of the "Ambient player screen" setting
-  final VoidCallback onAmbientToggle;
   final VoidCallback? onChat; // in-room chat toggle (null = no active room)
   final VoidCallback? onInfo; // toggle the info panel (null = no fields picked)
   final bool infoOpen; // whether the info panel is currently shown
@@ -98,28 +93,6 @@ class _ControlsOverlay extends StatelessWidget {
   final bool enhanceActive; // an upscaling preset is currently on
   final VoidCallback onColorProfile; // opens the colour-profile picker
   final bool visible; // drives the bars' slide-in (top drops, bottom rises)
-
-  /// Overflow sheet that slides up from the bottom (like the Android player's) —
-  /// holds the occasional actions so the control bars stay clean.
-  void _showMore(BuildContext context) {
-    showPlayerMorePanel(
-      context: context,
-      onInteract: onInteract,
-      decoderLabel: decoderLabel,
-      enhanceActive: enhanceActive,
-      onDecoder: onDecoder,
-      onEnhance: onEnhance,
-      onColorProfile: onColorProfile,
-      onScreenshot: onScreenshot,
-      sleepActive: sleepActive,
-      onSleep: onSleep,
-      onPip: onPip,
-      onMinimize: onMinimize,
-      onSwitchPlayer: onSwitchPlayer,
-      ambientActive: ambientActive,
-      onAmbientToggle: onAmbientToggle,
-    );
-  }
 
   /// Shared overflow panel (decoder / enhance / colour / snapshot / sleep /
   /// PiP). The fullscreen overlay and the portrait watch page open the same
@@ -408,7 +381,7 @@ class _ControlsOverlay extends StatelessWidget {
       case 'sources':
         return (Icons.layers_rounded, 'Sources', onSources);
       case 'more':
-        return (Icons.more_vert_rounded, 'More', () => _showMore(context));
+        return (Icons.more_vert_rounded, 'More', onMore);
       case 'episodes':
         if (onEpisodes == null) return null;
         return (Icons.video_library_outlined, 'Episodes', onEpisodes!);

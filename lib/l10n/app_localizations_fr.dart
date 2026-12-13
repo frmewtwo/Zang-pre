@@ -6701,4 +6701,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get downloadLiveUpdatesSettings =>
       'Paramètres système des mises à jour en direct';
+
+  @override
+  String get playerSettingsSide => 'Côté du panneau des paramètres';
+
+  @override
+  String get playerSettingsSideRight => 'Droite';
+
+  @override
+  String get playerSettingsSideLeft => 'Gauche';
+
+  @override
+  String get playerRespectNotch => 'Respecter la découpe de l’écran';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Garde les commandes du lecteur à l’écart de la découpe de l’écran.';
 }

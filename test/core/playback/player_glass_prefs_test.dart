@@ -16,7 +16,11 @@ void main() {
 
     expect(prefs.playerUiStyle, 'classic');
     expect(prefs.playerGlassBlur, 'auto');
+    expect(prefs.playerSettingsSide, 'right');
+    expect(prefs.playerRespectNotch, isFalse);
     await PlaybackPrefs.init();
+    expect(prefs.playerSettingsSide, 'right');
+    expect(prefs.playerRespectNotch, isFalse);
     expect(prefs.playerUiStyle, 'classic');
     expect(prefs.playerGlassBlur, 'auto');
 
@@ -25,6 +29,17 @@ void main() {
     await box.put('playerGlassBlur', false);
     expect(prefs.playerUiStyle, 'classic');
     expect(prefs.playerGlassBlur, 'auto');
+
+    await prefs.setPlayerSettingsSide('left');
+    await prefs.setPlayerRespectNotch(true);
+    await box.close();
+    await PlaybackPrefs.init();
+    expect(PlaybackPrefs().playerSettingsSide, 'left');
+    expect(PlaybackPrefs().playerRespectNotch, isTrue);
+    await prefs.setPlayerSettingsSide('invalid');
+    expect(prefs.playerSettingsSide, 'right');
+    await prefs.setPlayerRespectNotch(false);
+    expect(PlaybackPrefs().playerRespectNotch, isFalse);
 
     await prefs.setPlayerGlassBlur('live');
     await prefs.setPlayerUiStyle('glass_dock');

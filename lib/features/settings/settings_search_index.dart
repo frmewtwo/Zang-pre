@@ -650,7 +650,7 @@ Iterable<MobileSettingsResult> mobileSettingsLeaves(
     'androidDiskCache' ||
     'bufferCacheSize' ||
     'androidCacheClear' => android,
-    'inAppMiniPlayer' => handheld,
+    'inAppMiniPlayer' || 'playerSettingsSide' || 'playerRespectNotch' => handheld,
     'nextEpisodeCountdown' => prefs.showNextEpisodePopup,
     'megaSkipDuration' => prefs.megaSkip,
     'seekButtonDuration' => prefs.seekButtons,
@@ -802,6 +802,8 @@ List<_MobileLeafGroup> _mobileLeafGroups(AppLocalizations l) => [
     [
       ('playerUiStyle', l.playerUiStyle, 'classic nuvio larp glass dock'),
       ('playerGlassBlur', l.playerGlassBlur, 'frosted auto live off'),
+      ('playerSettingsSide', l.playerSettingsSide, 'floating panel left right'),
+      ('playerRespectNotch', l.playerRespectNotch, 'notch cutout safe area'),
       ('seekbarStyle', l.seekbarStyle, 'wavy normal seek bar progress'),
       ('playerControls', l.playerControls, 'buttons reorder hide bar'),
       (

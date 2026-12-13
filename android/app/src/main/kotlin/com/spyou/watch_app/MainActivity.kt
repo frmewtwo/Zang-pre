@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -1500,6 +1501,14 @@ class MainActivity : AppCompatActivity(), FlutterEngineConfigurator {
                     }
                     // Both landscape sides by sensor, even with Auto-rotate off. Flutter's
                     // own landscape lock maps to USER_LANDSCAPE, which obeys that toggle.
+                    "playerSystemBars" -> {
+                        val bars = ViewCompat.getRootWindowInsets(window.decorView)
+                            ?.getInsets(WindowInsetsCompat.Type.systemBars())
+                        val density = resources.displayMetrics.density.toDouble()
+                        result.success(bars?.let {
+                            listOf(it.left / density, it.top / density, it.right / density, it.bottom / density)
+                        })
+                    }
                     "sensorLandscape" -> {
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         result.success(null)

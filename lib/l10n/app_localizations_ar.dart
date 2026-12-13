@@ -6733,4 +6733,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get downloadLiveUpdatesSettings => 'إعدادات التحديثات المباشرة للنظام';
+
+  @override
+  String get playerSettingsSide => 'جانب لوحة الإعدادات';
+
+  @override
+  String get playerSettingsSideRight => 'اليمين';
+
+  @override
+  String get playerSettingsSideLeft => 'اليسار';
+
+  @override
+  String get playerRespectNotch => 'مراعاة فتحة الشاشة';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'أبقِ عناصر التحكم في المشغّل بعيدًا عن فتحة الشاشة.';
 }

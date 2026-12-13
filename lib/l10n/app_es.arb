@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "E{episode}",
 	"downloadLiveUpdates": "Actualizaciones de descargas en vivo",
 	"downloadLiveUpdatesSubtitle": "Muestra el progreso de las descargas activas en las superficies del sistema Android compatibles.",
-	"downloadLiveUpdatesSettings": "Ajustes de actualizaciones en vivo del sistema"
+	"downloadLiveUpdatesSettings": "Ajustes de actualizaciones en vivo del sistema",
+  "playerSettingsSide": "Lado del panel de ajustes",
+  "playerSettingsSideRight": "Derecha",
+  "playerSettingsSideLeft": "Izquierda",
+  "playerRespectNotch": "Respetar el recorte de pantalla",
+  "playerRespectNotchHelp": "Mantiene los controles del reproductor fuera del recorte de pantalla."
 }

@@ -6668,4 +6668,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get downloadLiveUpdatesSettings => 'Sistem Canlı Güncelleme ayarları';
+
+  @override
+  String get playerSettingsSide => 'Ayar panelinin tarafı';
+
+  @override
+  String get playerSettingsSideRight => 'Sağ';
+
+  @override
+  String get playerSettingsSideLeft => 'Sol';
+
+  @override
+  String get playerRespectNotch => 'Ekran çentiğini dikkate al';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Oynatıcı kontrollerini ekran çentiğinden uzak tutar.';
 }

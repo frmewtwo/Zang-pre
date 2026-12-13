@@ -3635,5 +3635,10 @@
 	},
 	"downloadLiveUpdates": "Live download updates",
 	"downloadLiveUpdatesSubtitle": "Show active download progress on supported Android system surfaces.",
-	"downloadLiveUpdatesSettings": "System Live Update settings"
+	"downloadLiveUpdatesSettings": "System Live Update settings",
+  "playerSettingsSide": "Settings panel side",
+  "playerSettingsSideRight": "Right",
+  "playerSettingsSideLeft": "Left",
+  "playerRespectNotch": "Respect display cutout",
+  "playerRespectNotchHelp": "Keep player controls clear of the display cutout."
 }

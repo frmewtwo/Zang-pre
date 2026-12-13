@@ -6688,4 +6688,20 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get downloadLiveUpdatesSettings =>
       'Impostazioni di sistema degli aggiornamenti in tempo reale';
+
+  @override
+  String get playerSettingsSide => 'Lato del pannello delle impostazioni';
+
+  @override
+  String get playerSettingsSideRight => 'Destra';
+
+  @override
+  String get playerSettingsSideLeft => 'Sinistra';
+
+  @override
+  String get playerRespectNotch => 'Rispetta il ritaglio dello schermo';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Mantiene i controlli del lettore lontani dal ritaglio dello schermo.';
 }

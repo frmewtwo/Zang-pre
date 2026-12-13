@@ -6647,4 +6647,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadLiveUpdatesSettings => 'System Live Update settings';
+
+  @override
+  String get playerSettingsSide => 'Settings panel side';
+
+  @override
+  String get playerSettingsSideRight => 'Right';
+
+  @override
+  String get playerSettingsSideLeft => 'Left';
+
+  @override
+  String get playerRespectNotch => 'Respect display cutout';
+
+  @override
+  String get playerRespectNotchHelp =>
+      'Keep player controls clear of the display cutout.';
 }

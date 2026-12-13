@@ -892,6 +892,8 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
           label: l.display,
           ids: const [
             'playerUiStyle',
+            'playerSettingsSide',
+            'playerRespectNotch',
             'playerGlassBlur',
             'seekbarStyle',
             'playerControls',
@@ -1539,6 +1541,33 @@ PlayerUiStylePicker(
               ),
               ),
             ),
+          if (!sl<AppMode>().isTv) ...[
+            SettingsAnchoredRow(
+              id: 'playerSettingsSide',
+              child: _playerAppearancePicker(
+                title: context.l10n.playerSettingsSide,
+                value: _prefs.playerSettingsSide,
+                options: {
+                  'right': context.l10n.playerSettingsSideRight,
+                  'left': context.l10n.playerSettingsSideLeft,
+                },
+                save: _prefs.setPlayerSettingsSide,
+              ),
+            ),
+            SettingsAnchoredRow(
+              id: 'playerRespectNotch',
+              child: _toggleRow(
+                icon: Icons.crop_free,
+                title: context.l10n.playerRespectNotch,
+                subtitle: context.l10n.playerRespectNotchHelp,
+                value: _prefs.playerRespectNotch,
+                onChanged: (value) async {
+                  await _prefs.setPlayerRespectNotch(value);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          ],
           if (!sl<AppMode>().isTv)
             SettingsAnchoredRow(
               id: 'playerGlassBlur',

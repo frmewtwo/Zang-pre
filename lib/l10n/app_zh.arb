@@ -3018,5 +3018,10 @@
 	"playerGlassEpisode": "第{episode}集",
 	"downloadLiveUpdates": "下载实时更新",
 	"downloadLiveUpdatesSubtitle": "在支持的 Android 系统界面上显示进行中的下载进度。",
-	"downloadLiveUpdatesSettings": "系统实时更新设置"
+	"downloadLiveUpdatesSettings": "系统实时更新设置",
+  "playerSettingsSide": "设置面板位置",
+  "playerSettingsSideRight": "右侧",
+  "playerSettingsSideLeft": "左侧",
+  "playerRespectNotch": "避开屏幕挖孔",
+  "playerRespectNotchHelp": "避免播放器控件与屏幕挖孔区域重叠。"
 }

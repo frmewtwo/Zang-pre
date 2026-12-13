@@ -3170,5 +3170,10 @@
 	"playerGlassEpisode": "الحلقة {episode}",
 	"downloadLiveUpdates": "تحديثات التنزيل المباشرة",
 	"downloadLiveUpdatesSubtitle": "اعرض تقدّم التنزيلات النشطة على واجهات نظام Android المدعومة.",
-	"downloadLiveUpdatesSettings": "إعدادات التحديثات المباشرة للنظام"
+	"downloadLiveUpdatesSettings": "إعدادات التحديثات المباشرة للنظام",
+  "playerSettingsSide": "جانب لوحة الإعدادات",
+  "playerSettingsSideRight": "اليمين",
+  "playerSettingsSideLeft": "اليسار",
+  "playerRespectNotch": "مراعاة فتحة الشاشة",
+  "playerRespectNotchHelp": "أبقِ عناصر التحكم في المشغّل بعيدًا عن فتحة الشاشة."
 }
