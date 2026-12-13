@@ -39,20 +39,13 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   ];
   _PlayerSettingsPage? get page => _pages.lastOrNull;
   Timer? _refreshTimer;
-  late final AppLifecycleListener _lifecycle;
-  AppLifecycleState? _lifecycleState = WidgetsBinding.instance.lifecycleState;
+  final _scrollPositions = PageStorageBucket();
   String? _trackLanguage;
   String? _visibleSleepValue;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onStateChange: (state) {
-        _lifecycleState = state;
-        _refresh();
-      },
-    );
     if (page == _PlayerSettingsPage.subtitles) {
       unawaited(controller.loadAddonSubtitles());
     }
@@ -64,7 +57,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
-    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -78,22 +70,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
       unawaited(controller.loadAddonSubtitles());
     }
   }
-
-  Widget _glass(Widget child) => FutureBuilder<bool>(
-    future: prefs.playerGlassBlur == PlaybackPrefs.playerGlassOff
-        ? null
-        : screen._glassBlurSupported,
-    builder: (context, snapshot) => _GlassSurface(
-      live: _playerLiquidGlassLive(
-        prefs,
-        snapshot.data,
-        _lifecycleState,
-        controller.state.active,
-      ),
-      scale: const AlwaysStoppedAnimation(1.0),
-      child: child,
-    ),
-  );
 
   void _back() {
     if (_pages.isEmpty) {
@@ -142,27 +118,19 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     final safe = screen._playerInsets(media);
     final left = prefs.playerSettingsSide == 'left';
     final centered = prefs.playerSettingsSide == 'center';
-    final amoled = ThemeController.amoled;
-    final background = amoled ? ThemeController.amoledBg : AppColors.bg;
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = amoled ? Colors.white : scheme.onSurface;
-    final accent = AppColors.accent;
-    final motion = widget.animation.drive(
-      CurveTween(curve: Curves.easeOutCubic),
-    );
-    final panelTheme = Theme.of(context).copyWith(
-      colorScheme: scheme.copyWith(primary: accent, onSurface: foreground),
-    );
-    final width = centered
-        ? (media.size.width * .42).clamp(300.0, 380.0).toDouble()
-        : (media.size.width * .36).clamp(272.0, 336.0).toDouble();
+    final background = SettingsPresentation.sheetColor(context);
+    final foreground = Theme.of(context).colorScheme.onSurface;
+    final motion = widget.animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    final width = (media.size.width * (centered ? .48 : .42))
+        .clamp(304.0, 420.0)
+        .toDouble();
     final availableHeight = math.max(
       0.0,
       media.size.height - safe.vertical - 24,
     );
     final height = landscape
         ? availableHeight * (centered ? .86 : 1)
-        : math.min(media.size.height * .72, availableHeight);
+        : math.min(media.size.height * .86, availableHeight);
     final keyboard = math.max(0.0, media.viewInsets.bottom - safe.bottom);
 
     return PopScope(
@@ -206,16 +174,14 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   ),
                   child: RepaintBoundary(
                     child: SettingsPresentation(
-                      child: Theme(
-                        data: panelTheme,
+                      child: SettingsControls(
                         child: Material(
                           color: background,
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(26),
-                            side: BorderSide(
-                              color: foreground.withValues(alpha: .10),
-                            ),
+                            borderRadius: landscape
+                                ? BorderRadius.circular(24)
+                                : const BorderRadius.vertical(top: Radius.circular(24)),
                           ),
                           child: SizedBox(
                             width: landscape ? width : double.infinity,
@@ -238,47 +204,33 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                                               : _title(page!),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
+                                          style: AppText.headline.copyWith(
                                             color: foreground,
                                             fontSize: 17,
-                                            fontWeight: FontWeight.bold,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ),
-                                      _glass(
-                                        SizedBox.square(
-                                          dimension: 38,
-                                          child: IconButton(
-                                            tooltip: page == null
-                                                ? MaterialLocalizations.of(
-                                                    context,
-                                                  ).closeButtonTooltip
-                                                : MaterialLocalizations.of(
-                                                    context,
-                                                  ).backButtonTooltip,
-                                            onPressed: _back,
-                                            style: IconButton.styleFrom(
-                                              foregroundColor: accent,
-                                              backgroundColor: accent
-                                                  .withValues(alpha: .12),
-                                              side: BorderSide(
-                                                color: accent.withValues(
-                                                  alpha: .28,
-                                                ),
-                                              ),
-                                            ),
-                                            icon: Icon(
-                                              page == null
-                                                  ? Icons.close
-                                                  : Icons.chevron_left,
-                                            ),
-                                          ),
-                                        ),
+                                      FloatingGlassCircleButton(
+                                        size: 48,
+                                        tooltip: page == null
+                                            ? MaterialLocalizations.of(context).closeButtonTooltip
+                                            : MaterialLocalizations.of(context).backButtonTooltip,
+                                        onPressed: _back,
+                                        icon: page == null ? Icons.close : Icons.arrow_back,
                                       ),
                                     ],
                                   ),
                                 ),
-                                Expanded(child: Builder(builder: _body)),
+                                Expanded(
+                                  child: PageStorage(
+                                    bucket: _scrollPositions,
+                                    child: KeyedSubtree(
+                                      key: ValueKey(page),
+                                      child: Builder(builder: _body),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -295,38 +247,10 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     );
   }
 
-  Widget _group(BuildContext context, List<Widget> children) {
-    final amoled = ThemeController.amoled;
-    final foreground = Theme.of(context).colorScheme.onSurface;
-    return Material(
-      color: amoled
-          ? const Color(0xff121218)
-          : SettingsPresentation.cardColor(context),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: amoled
-              ? const Color(0xff22222c)
-              : foreground.withValues(alpha: .10),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 64,
-                color: foreground.withValues(alpha: amoled ? .07 : .08),
-              ),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
+  static const _contentPadding = EdgeInsets.fromLTRB(16, 8, 16, 20);
+
+  Widget _group(List<Widget> children) =>
+      SettingsCard(margin: EdgeInsets.zero, children: children);
 
   Widget _row(
     String title, {
@@ -335,100 +259,66 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     bool lead = false,
     bool? selected,
     bool? toggle,
+    List<String> badges = const [],
     VoidCallback? action,
   }) => Builder(
     builder: (context) {
-      final foreground = Theme.of(context).colorScheme.onSurface;
-      final accent = AppColors.accent;
+      final accent = SettingsPresentation.accent(
+        context,
+        SettingsPresentation.cardColor(context),
+      );
+      final trailing = toggle != null
+          ? Switch(value: toggle, onChanged: action == null ? null : (_) => action())
+          : selected == true
+          ? Icon(Icons.check_rounded, color: accent, size: 20)
+          : selected == false
+          ? const SizedBox(width: 20)
+          : null;
+      if (icon != null) {
+        return SettingsTile(
+          icon: icon,
+          title: title,
+          subtitle: value,
+          subtitleMaxLines: 2,
+          iconAccent: lead,
+          onTap: action,
+          trailing: trailing,
+        );
+      }
       return ListTile(
-        minTileHeight: 48,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        dense: true,
-        onTap: action,
-        leading: icon == null
-            ? null
-            : Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: lead
-                      ? accent.withValues(alpha: .16)
-                      : ThemeController.amoled
-                      ? const Color(0xff22222a)
-                      : AppColors.surface2,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: lead ? accent : foreground),
-              ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: foreground,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
+        minTileHeight: 64,
+        selected: selected ?? false,
+        selectedColor: accent,
+        subtitleTextStyle: AppText.body.copyWith(
+          color: SettingsPresentation.subtitleColor(context),
+          fontSize: 13,
         ),
-        subtitle: value == null
-            ? null
-            : Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: foreground.withValues(alpha: .65),
-                  fontSize: 12,
-                ),
+        title: Text(title, style: AppText.headline.copyWith(fontSize: 15)),
+        subtitle: value == null && badges.isEmpty ? null : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (value != null) Text(value),
+            if (badges.isNotEmpty)
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [for (final badge in badges) SettingsStatusBadge(label: badge)],
               ),
-        trailing: toggle != null
-            ? Switch(
-                value: toggle,
-                onChanged: action == null ? null : (_) => action(),
-              )
-            : selected == true
-            ? Icon(Icons.check, color: accent, size: 20)
-            : selected == null && action != null
-            ? Icon(
-                Icons.chevron_right,
-                color: foreground.withValues(alpha: .55),
-                size: 20,
-              )
-            : null,
+          ],
+        ),
+        trailing: trailing ?? (action != null ? const Icon(Icons.chevron_right, size: 20) : null),
+        onTap: action,
       );
     },
   );
 
-  Widget _section(BuildContext context, String title, List<Widget> rows) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 3,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _group(context, rows),
-          ],
-        ),
+  Widget _section(String title, List<Widget> rows, {bool first = false}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsSectionLabel(title, first: first),
+          _group(rows),
+        ],
       );
 
   Widget _pageRow(
@@ -474,9 +364,10 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
         controller.state.activeQuality?.quality ??
         (video?.h == null ? context.l10n.auto : '${video!.h}p');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+      key: const PageStorageKey('player-settings-root'),
+      padding: _contentPadding,
       children: [
-        _section(context, context.l10n.playback, [
+        _section(context.l10n.playback, [
           _pageRow(
             _PlayerSettingsPage.speed,
             Icons.speed,
@@ -505,8 +396,8 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             Icons.bedtime_outlined,
             _visibleSleepValue,
           ),
-        ]),
-        _section(context, 'Display & Video', [
+        ], first: true),
+        _section('Display & Video', [
           _pageRow(
             _PlayerSettingsPage.aspect,
             Icons.aspect_ratio,
@@ -528,6 +419,20 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               _refresh();
             },
           ),
+          if (screen._presentation == PlayerPresentation.watchPage)
+            _row(
+              'Fullscreen',
+              icon: Icons.fullscreen,
+              action: () =>
+                  _exitTo(() => screen._enterFullscreen(portrait: true)),
+            ),
+          _row(
+            'Rotate',
+            icon: Icons.screen_rotation,
+            action: () => _exitTo(screen._toggleOrientation),
+          ),
+        ]),
+        _section('Engine & Tools', [
           _pageRow(
             _PlayerSettingsPage.enhance,
             Icons.auto_awesome_outlined,
@@ -538,8 +443,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             Icons.palette_outlined,
             _colorLabel,
           ),
-        ]),
-        _section(context, 'Engine & Tools', [
           _pageRow(
             _PlayerSettingsPage.decoder,
             Icons.memory,
@@ -578,13 +481,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             action: () => _exitTo(screen._captureScreenshot),
           ),
           _pageRow(_PlayerSettingsPage.stream, Icons.info_outline, null),
-          if (screen._presentation == PlayerPresentation.watchPage)
-            _row(
-              'Fullscreen',
-              icon: Icons.fullscreen,
-              action: () =>
-                  _exitTo(() => screen._enterFullscreen(portrait: true)),
-            ),
           _row(
             'All app settings',
             icon: Icons.settings_outlined,
@@ -600,9 +496,11 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     bool selected,
     FutureOr<void> Function() apply, {
     String? detail,
+    List<String> badges = const [],
   }) => _row(
     title,
     value: detail,
+    badges: badges,
     selected: selected,
     action: () async {
       await apply();
@@ -611,17 +509,10 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
   );
 
   Widget _options(BuildContext context, List<Widget> rows) => ListView(
-    key: ValueKey(page),
-    padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
-    children: [_group(context, rows)],
+    key: PageStorageKey(page),
+    padding: _contentPadding,
+    children: [_group(rows)],
   );
-
-  String _languageLabel(String? code) {
-    final raw = code?.trim() ?? '';
-    if (raw.isEmpty || raw == 'und') return 'Unknown language';
-    final base = raw.split(RegExp('[-_]')).first;
-    return languageOfSource(raw)?.name ?? languageOfSource(base)?.name ?? base;
-  }
 
   Widget _trackPage(BuildContext context, _PlayerSettingsPage active) {
     final subtitles =
@@ -643,6 +534,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   ({
                     String? title,
                     String? detail,
+                    List<String> badges,
                     bool selected,
                     Future<void> Function() pick,
                   })
@@ -655,7 +547,9 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             bool selected,
             Future<void> Function() pick,
           ) {
-            groups.putIfAbsent(_languageLabel(language), () => []).add((
+            final group = playerTrackLanguage(language, title);
+            groups.putIfAbsent(group, () => []).add((
+              badges: playerTrackBadges(title, subtitles: subtitles, language: language),
               title: title,
               detail: detail,
               selected: selected,
@@ -666,7 +560,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
           if (subtitles) {
             for (final track in controller.mediaSubtitleTracks) {
               add(
-                track.language ?? track.title,
+                track.language,
                 track.title,
                 null,
                 selected.subtitle.id == track.id,
@@ -689,7 +583,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
           } else {
             for (final track in controller.mediaAudioTracks) {
               add(
-                track.language ?? track.title,
+                track.language,
                 track.title,
                 controller.audioDetail(track),
                 selected.audio.id == track.id,
@@ -715,36 +609,28 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                   },
                 ),
             for (final entry in groups.entries)
-              if (detail
-                  ? entry.key == _trackLanguage
-                  : entry.value.length == 1)
-                for (final (i, track) in entry.value.indexed)
-                  _choice(
-                    !detail && subtitles
-                        ? entry.key
-                        : (track.title?.trim().isNotEmpty ?? false)
-                        ? track.title!
-                        : !detail
-                        ? entry.key
-                        : 'Track ${i + 1}',
-                    track.selected,
-                    track.pick,
-                    detail: !detail && subtitles ? '1 track' : track.detail,
-                  )
-              else if (!detail)
+              if (!detail)
                 _row(
                   entry.key,
-                  value:
-                      '${entry.value.length} tracks${entry.value.any((t) => t.selected) ? ' · Active' : ''}',
+                  value: entry.value.length == 1 ? '1 track' : '${entry.value.length} tracks',
+                  badges: [
+                    for (final track in entry.value.where((track) => track.selected))
+                      if (track.badges.isEmpty) 'Selected' else '${track.badges.join(' · ')} selected',
+                  ],
                   action: () {
                     _trackLanguage = entry.key;
-                    _open(
-                      subtitles
-                          ? _PlayerSettingsPage.subtitleLanguage
-                          : _PlayerSettingsPage.audioLanguage,
-                    );
+                    _open(subtitles ? _PlayerSettingsPage.subtitleLanguage : _PlayerSettingsPage.audioLanguage);
                   },
-                ),
+                )
+              else if (entry.key == _trackLanguage)
+                for (final (i, track) in entry.value.indexed)
+                  _choice(
+                    (track.title?.trim().isNotEmpty ?? false) ? track.title! : 'Track ${i + 1}',
+                    track.selected,
+                    track.pick,
+                    detail: track.detail,
+                    badges: track.badges,
+                  ),
             if (!detail && subtitles) ...[
               if (controller.sourceId == stremioSourceId)
                 _row(
@@ -796,58 +682,45 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               ),
             ],
           ];
-          return Stack(
+          return ListView(
+            key: PageStorageKey((active, detail ? _trackLanguage : null)),
+            padding: _contentPadding,
             children: [
-              ListView(
-                key: ValueKey(active),
-                padding: EdgeInsets.fromLTRB(12, 6, 12, subtitles ? 72 : 14),
-                children: [_group(context, rows)],
-              ),
-              if (subtitles)
-                Positioned(
-                  bottom: 12,
-                  left: 12,
-                  right: 12,
-                  child: Center(
-                    child: _glass(
-                      SizedBox(
-                        height: 42,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _pillAction(
-                              'Style',
-                              _PlayerSettingsPage.subtitleStyle,
-                            ),
-                            _pillAction('Online', _PlayerSettingsPage.online),
-                            if (controller.canTranslateSub ||
-                                controller.softSubs.isNotEmpty)
-                              _pillAction(
-                                'Translate',
-                                _PlayerSettingsPage.translate,
-                              ),
-                          ],
-                        ),
-                      ),
+              if (subtitles && !detail) ...[
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    FloatingGlassCircleButton(
+                      size: 48,
+                      icon: Icons.palette_outlined,
+                      tooltip: context.l10n.subtitleStyle,
+                      onPressed: () => _open(_PlayerSettingsPage.subtitleStyle),
                     ),
-                  ),
+                    FloatingGlassCircleButton(
+                      size: 48,
+                      icon: Icons.search,
+                      tooltip: context.l10n.searchSubtitlesOnline,
+                      onPressed: () => _open(_PlayerSettingsPage.online),
+                    ),
+                    if (controller.canTranslateSub || controller.softSubs.isNotEmpty)
+                      FloatingGlassCircleButton(
+                        size: 48,
+                        icon: Icons.translate,
+                        tooltip: context.l10n.translateSubtitlesTo,
+                        onPressed: () => _open(_PlayerSettingsPage.translate),
+                      ),
+                  ],
                 ),
+                const SizedBox(height: 12),
+              ],
+              _group(rows),
             ],
           );
         },
       ),
     );
   }
-
-  Widget _pillAction(String label, _PlayerSettingsPage page) => TextButton(
-    style: TextButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.onSurface,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      minimumSize: const Size(0, 42),
-    ),
-    onPressed: () => _open(page),
-    child: Text(label),
-  );
 
   Widget _body(BuildContext context) {
     final active = page;
@@ -872,7 +745,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     if (active == _PlayerSettingsPage.subtitleStyle) {
       return _SubtitleStyleSheet(
         controller: controller,
-        onInteract: _refresh,
+        onInteract: () {},
         inPlayerPanel: true,
       );
     }

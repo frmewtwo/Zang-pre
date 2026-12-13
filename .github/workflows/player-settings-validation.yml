@@ -15,7 +15,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       ZANGETSU_NO_DISCORD: "1"
     steps:
@@ -27,11 +27,24 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter gen-l10n
+      - name: Verify changed Dart files are formatted
+        id: format
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR d055c313 HEAD -- lib/features/player test/features/player | grep '\.dart$')
+          dart format "${files[@]}"
+          git diff -- "${files[@]}" > "$RUNNER_TEMP/dart-format.patch"
+          git diff --exit-code -- "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.format.outcome == 'failure'
+        with:
+          name: dart-format-patch
+          path: ${{ runner.temp }}/dart-format.patch
       - name: Check analyzer errors
+        if: success() || steps.format.outcome == 'failure'
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
-      - name: Run player settings tests
-        run: >
-          flutter test
-          test/core/playback/player_glass_prefs_test.dart
-          test/l10n/player_glass_l10n_parity_test.dart
-          test/features/player/player_glass_icons_test.dart
+      - name: Run unit and widget tests
+        if: "!cancelled()"
+        run: flutter test
+      - name: Run supported integration tests
+        if: "!cancelled() && hashFiles('integration_test/**/*_test.dart') != ''"
+        run: flutter test integration_test -d linux

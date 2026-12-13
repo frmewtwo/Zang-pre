@@ -1006,7 +1006,7 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
       id: id,
       onlyById: true,
     );
-    final styleControls = <Widget>[
+    final fontControls = <Widget>[
       header('font', context.l10n.font),
       ConstrainedBox(
         constraints: BoxConstraints(maxHeight: h * 0.28),
@@ -1044,6 +1044,8 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
           ],
         ),
       ),
+    ];
+    final appearanceControls = <Widget>[
       header('textColour', context.l10n.textColour),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1061,7 +1063,19 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
           ],
         ),
       ),
-      header('textOpacity', context.l10n.textOpacity),
+      if (!widget.inPlayerPanel) header('textOpacity', context.l10n.textOpacity),
+      if (widget.inPlayerPanel)
+        SettingsSlider(
+          title: context.l10n.textOpacity,
+          format: (v) => '${(v * 100).round()}%',
+
+        value: _prefs.subtitleTextOpacity,
+        min: 0.1,
+        max: 1,
+        divisions: 9,
+        onChanged: (v) => _apply(() => _prefs.setSubtitleTextOpacity(v)),
+        )
+      else
       _SliderRow(
         value: _prefs.subtitleTextOpacity,
         min: 0.1,
@@ -1107,7 +1121,19 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
           ],
         ),
       ),
-      header('outlineWidth', context.l10n.outlineWidth),
+      if (!widget.inPlayerPanel) header('outlineWidth', context.l10n.outlineWidth),
+      if (widget.inPlayerPanel)
+        SettingsSlider(
+          title: context.l10n.outlineWidth,
+          format: (v) => v.toStringAsFixed(1),
+
+        value: _prefs.subtitleOutlineWidth,
+        min: 0,
+        max: 8,
+        divisions: 16,
+        onChanged: (v) => _apply(() => _prefs.setSubtitleOutlineWidth(v)),
+        )
+      else
       _SliderRow(
         value: _prefs.subtitleOutlineWidth,
         min: 0,
@@ -1116,7 +1142,19 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
         label: _prefs.subtitleOutlineWidth.toStringAsFixed(1),
         onChanged: (v) => _apply(() => _prefs.setSubtitleOutlineWidth(v)),
       ),
-      header('background', context.l10n.background),
+      if (!widget.inPlayerPanel) header('background', context.l10n.background),
+      if (widget.inPlayerPanel)
+        SettingsSlider(
+          title: context.l10n.background,
+          format: (v) => '${(v * 100).round()}%',
+
+        value: _prefs.subtitleBgOpacity,
+        min: 0,
+        max: 1,
+        divisions: 10,
+        onChanged: (v) => _apply(() => _prefs.setSubtitleBgOpacity(v)),
+        )
+      else
       _SliderRow(
         value: _prefs.subtitleBgOpacity,
         min: 0,
@@ -1125,7 +1163,21 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
         label: '${(_prefs.subtitleBgOpacity * 100).round()}%',
         onChanged: (v) => _apply(() => _prefs.setSubtitleBgOpacity(v)),
       ),
-      header('positionLabel', context.l10n.positionLabel),
+    ];
+    final placementControls = <Widget>[
+      if (!widget.inPlayerPanel) header('positionLabel', context.l10n.positionLabel),
+      if (widget.inPlayerPanel)
+        SettingsSlider(
+          title: context.l10n.positionLabel,
+          format: (v) => '${v.round()}%',
+
+        value: _prefs.subtitlePosition.toDouble(),
+        min: 0,
+        max: 100,
+        divisions: 100,
+        onChanged: (v) => _apply(() => _prefs.setSubtitlePosition(v.round())),
+        )
+      else
       _SliderRow(
         value: _prefs.subtitlePosition.toDouble(),
         min: 0,
@@ -1135,7 +1187,19 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
             '${_prefs.subtitlePosition}% · ${_prefs.subtitlePosition >= 50 ? context.l10n.positionBottom : context.l10n.positionTop}',
         onChanged: (v) => _apply(() => _prefs.setSubtitlePosition(v.round())),
       ),
-      header('subtitleSize', context.l10n.subtitleSize),
+      if (!widget.inPlayerPanel) header('subtitleSize', context.l10n.subtitleSize),
+      if (widget.inPlayerPanel)
+        SettingsSlider(
+          title: context.l10n.subtitleSize,
+          format: (v) => '${(v * 100).round()}%',
+
+        value: size.clamp(0.25, 5.0),
+        min: 0.25,
+        max: 5.0,
+        divisions: 95,
+        onChanged: (v) => _apply(() => _prefs.setSubtitleScale(v)),
+        )
+      else
       _SliderRow(
         value: size.clamp(0.25, 5.0),
         min: 0.25,
@@ -1144,9 +1208,14 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
         label: '${(size * 100).round()}%',
         onChanged: (v) => _apply(() => _prefs.setSubtitleScale(v)),
       ),
+    ];
+    final styleControls = <Widget>[
+      ...fontControls,
+      ...appearanceControls,
+      ...placementControls,
       if (widget.settingsPage)
-        header('resetToDefault', context.l10n.resetToDefault),
-      Padding(
+        if (!widget.inPlayerPanel) header('resetToDefault', context.l10n.resetToDefault),
+      if (!widget.inPlayerPanel) Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         child: OutlinedButton.icon(
           onPressed: _resetToDefault,
@@ -1166,42 +1235,46 @@ class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
       alignment: Alignment(0, (_prefs.subtitlePosition / 50 - 1).clamp(-1.0, 1.0).toDouble()),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF33405E), Color(0xFF0E121B)],
-        ),
+        color: SettingsPresentation.cardColor(context),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
           context.l10n.theQuickBrownFox,
           textAlign: TextAlign.center,
           style: buildSubtitleTextStyle(_prefs, fontSize: 22.0 * size),
-        ),
+        )),
       ),
     );
     if (widget.inPlayerPanel) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+        key: const PageStorageKey('player-subtitle-style'),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
+          const SettingsSectionLabel('Preview', first: true),
           preview,
-          const SizedBox(height: 10),
-          Material(
-            color: ThemeController.amoled
-                ? const Color(0xff121218)
-                : SettingsPresentation.cardColor(context),
-            borderRadius: BorderRadius.circular(20),
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              ...styleControls,
-              if (widget.controller case final controller?)
-                _DelayAdjuster(
-                  label: context.l10n.subtitleDelay,
-                  initial: controller.subtitleDelay,
-                  onChanged: controller.setSubtitleDelay,
-                ),
-            ]),
+          const SettingsSectionLabel('Text & placement'),
+          SettingsCard(
+            margin: EdgeInsets.zero,
+            children: [...placementControls, ...fontControls],
+          ),
+          const SettingsSectionLabel('Appearance'),
+          SettingsCard(margin: EdgeInsets.zero, children: appearanceControls),
+          if (widget.controller case final controller?)
+            _DelayAdjuster(
+              label: context.l10n.subtitleDelay,
+              initial: controller.subtitleDelay,
+              onChanged: controller.setSubtitleDelay,
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FloatingGlassCircleButton(
+              size: 48,
+              tooltip: context.l10n.resetToDefault,
+              icon: Icons.restart_alt_rounded,
+              onPressed: _resetToDefault,
+            ),
           ),
         ],
       );
