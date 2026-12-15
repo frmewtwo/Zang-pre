@@ -117,6 +117,150 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @torboxInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'TorBox Instant'**
+  String get torboxInstant;
+
+  /// No description provided for @torboxConnectedInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · Instant'**
+  String get torboxConnectedInstant;
+
+  /// No description provided for @torboxAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get torboxAccount;
+
+  /// No description provided for @torboxSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with TorBox'**
+  String get torboxSignIn;
+
+  /// No description provided for @torboxEnterKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter API key'**
+  String get torboxEnterKey;
+
+  /// No description provided for @torboxTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get torboxTestConnection;
+
+  /// No description provided for @torboxInstantPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant playback'**
+  String get torboxInstantPlayback;
+
+  /// No description provided for @torboxEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable TorBox Instant'**
+  String get torboxEnable;
+
+  /// No description provided for @torboxExcludeP2p.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude uncached P2P streams'**
+  String get torboxExcludeP2p;
+
+  /// No description provided for @torboxExcludeP2pDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide torrents unless TorBox confirms they are cached. Direct links remain available.'**
+  String get torboxExcludeP2pDescription;
+
+  /// No description provided for @torboxPrepareLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-prepare top links'**
+  String get torboxPrepareLinks;
+
+  /// No description provided for @torboxPlanFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get torboxPlanFree;
+
+  /// No description provided for @torboxInvalidKey.
+  ///
+  /// In en, this message translates to:
+  /// **'TorBox rejected the API key. Check it or reconnect.'**
+  String get torboxInvalidKey;
+
+  /// No description provided for @torboxConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach TorBox. Try again.'**
+  String get torboxConnectionFailed;
+
+  /// No description provided for @torboxDeviceInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this link on this or another device and enter the code shown below.'**
+  String get torboxDeviceInstructions;
+
+  /// No description provided for @torboxCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get torboxCopyLink;
+
+  /// No description provided for @torboxLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get torboxLinkCopied;
+
+  /// No description provided for @torboxDeviceWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for TorBox approval…'**
+  String get torboxDeviceWaiting;
+
+  /// No description provided for @torboxDeviceExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired. Start sign-in again.'**
+  String get torboxDeviceExpired;
+
+  /// No description provided for @torboxChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking TorBox cache…'**
+  String get torboxChecking;
+
+  /// No description provided for @torboxCached.
+  ///
+  /// In en, this message translates to:
+  /// **'CACHED'**
+  String get torboxCached;
+
+  /// No description provided for @torboxUncached.
+  ///
+  /// In en, this message translates to:
+  /// **'UNCACHED'**
+  String get torboxUncached;
+
+  /// No description provided for @torboxUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'UNKNOWN'**
+  String get torboxUnknown;
+
+  /// No description provided for @torboxLinkNotCached.
+  ///
+  /// In en, this message translates to:
+  /// **'This stream is no longer cached on TorBox.'**
+  String get torboxLinkNotCached;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:

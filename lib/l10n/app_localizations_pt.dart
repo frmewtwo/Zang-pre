@@ -9,6 +9,78 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get torboxInstant => 'TorBox Instant';
+
+  @override
+  String get torboxConnectedInstant => 'Conectado · Instantâneo';
+
+  @override
+  String get torboxAccount => 'Conta';
+
+  @override
+  String get torboxSignIn => 'Entrar com TorBox';
+
+  @override
+  String get torboxEnterKey => 'Inserir chave de API';
+
+  @override
+  String get torboxTestConnection => 'Testar conexão';
+
+  @override
+  String get torboxInstantPlayback => 'Reprodução instantânea';
+
+  @override
+  String get torboxEnable => 'Ativar TorBox Instant';
+
+  @override
+  String get torboxExcludeP2p => 'Excluir transmissões P2P fora do cache';
+
+  @override
+  String get torboxExcludeP2pDescription => 'Oculta torrents até o TorBox confirmar que estão no cache. Os links diretos continuam disponíveis.';
+
+  @override
+  String get torboxPrepareLinks => 'Preparar os melhores links';
+
+  @override
+  String get torboxPlanFree => 'Grátis';
+
+  @override
+  String get torboxInvalidKey => 'O TorBox rejeitou a chave de API. Verifique-a ou reconecte.';
+
+  @override
+  String get torboxConnectionFailed => 'Não foi possível conectar ao TorBox. Tente novamente.';
+
+  @override
+  String get torboxDeviceInstructions => 'Abra este link neste ou em outro dispositivo e insira o código abaixo.';
+
+  @override
+  String get torboxCopyLink => 'Copiar link';
+
+  @override
+  String get torboxLinkCopied => 'Link copiado';
+
+  @override
+  String get torboxDeviceWaiting => 'Aguardando a aprovação do TorBox…';
+
+  @override
+  String get torboxDeviceExpired => 'O código expirou. Inicie a sessão novamente.';
+
+  @override
+  String get torboxChecking => 'Verificando o cache do TorBox…';
+
+  @override
+  String get torboxCached => 'EM CACHE';
+
+  @override
+  String get torboxUncached => 'FORA DO CACHE';
+
+  @override
+  String get torboxUnknown => 'DESCONHECIDO';
+
+  @override
+  String get torboxLinkNotCached => 'Esta transmissão não está mais no cache do TorBox.';
+
+  @override
   String get cancel => 'Cancelar';
 
   @override

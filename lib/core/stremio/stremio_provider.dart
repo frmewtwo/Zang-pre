@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../debrid/torbox_api_client.dart';
+import '../debrid/torbox_instant_service.dart';
 import '../models/episode.dart';
 import '../models/home_section.dart';
 import '../models/media_detail.dart';
@@ -10,6 +12,8 @@ import '../provider/base_provider.dart';
 import 'stremio_manager.dart';
 import 'stremio_ref.dart';
 import 'stremio_stream_mapping.dart';
+import 'stremio_torbox.dart';
+
 import 'package:zangetsu_source_bridge/stremio.dart';
 
 /// Retains only catalogues that failed, while accepting genuinely empty results.
@@ -38,14 +42,17 @@ List<HomeSection> retainFailedStremioRows(
 /// The one provider the app registers for Stremio. It owns every enabled addon
 /// internally so saved titles use one source id and one external id.
 class StremioProvider implements BaseProvider {
-  StremioProvider(this.manager);
+  StremioProvider(this.manager, {TorboxInstantService Function()? torbox})
+    : _torbox = torbox;
 
   final StremioManager manager;
+  final TorboxInstantService Function()? _torbox;
 
   ({
     String url,
     bool allowTorrent,
     int revision,
+    (int, bool, bool)? torboxRevision,
     DateTime at,
     Future<List<VideoSource>> sources,
   })?
@@ -55,11 +62,13 @@ class StremioProvider implements BaseProvider {
     String url, {
     bool allowTorrent = false,
   }) async {
+    final torboxRevision = _torbox?.call().playbackRevision;
     final previous = _prefetched;
     if (previous != null &&
         previous.url == url &&
         previous.allowTorrent == allowTorrent &&
         previous.revision == manager.revision &&
+        previous.torboxRevision == torboxRevision &&
         DateTime.now().difference(previous.at) < const Duration(minutes: 2)) {
       await previous.sources;
       return;
@@ -72,6 +81,7 @@ class StremioProvider implements BaseProvider {
       url: url,
       allowTorrent: allowTorrent,
       revision: manager.revision,
+      torboxRevision: torboxRevision,
       at: DateTime.now(),
       sources: future,
     );
@@ -410,15 +420,19 @@ class StremioProvider implements BaseProvider {
       throw const StremioInstallException('addon is not installed');
     }
     final warmed = _prefetched;
+    final torbox = _torbox?.call();
     if (fast &&
         warmed != null &&
         warmed.url == episodeUrl &&
         warmed.allowTorrent == allowTorrent) {
       _prefetched = null;
       if (warmed.revision == manager.revision &&
+          warmed.torboxRevision == torbox?.playbackRevision &&
           DateTime.now().difference(warmed.at) < const Duration(minutes: 2)) {
         final cached = await warmed.sources;
-        if (warmed.revision == manager.revision && cached.isNotEmpty) {
+        if (warmed.revision == manager.revision &&
+            warmed.torboxRevision == torbox?.playbackRevision &&
+            cached.isNotEmpty) {
           return cached;
         }
       }
@@ -428,21 +442,70 @@ class StremioProvider implements BaseProvider {
       await session.done;
       final sources = <VideoSource>[];
       final seen = <String>{};
-      for (final group in session.currentGroups) {
-        for (final choice in group.choices) {
-          if (!session.isCurrent(choice)) continue;
-          final source = stremioVideoSource(
-            choice,
-            streamAddonName: group.installation.name,
-            allowTorrent: allowTorrent,
-          );
-          if (source != null && seen.add(source.url)) {
+      final groups = session.currentGroups;
+      final availability = await torbox?.checkAvailability([
+        for (final group in groups)
+          for (final choice in group.choices)
+            if (choice.stream.kind == StremioStreamKind.torrent)
+              choice.stream.infoHash,
+      ]);
+      bool cached(StremioLinkChoice choice) =>
+          choice.stream.kind == StremioStreamKind.torrent &&
+          torbox?.isReady == true &&
+          availability?[normalizeTorboxHash(choice.stream.infoHash)] ==
+              TorboxAvailability.cached;
+
+      // Preserve addon order within each tier.
+      final choices = [
+        for (final group in groups)
+          for (final choice in group.choices)
+            if (cached(choice)) (group, choice),
+        for (final group in groups)
+          for (final choice in group.choices)
+            if (!cached(choice)) (group, choice),
+      ];
+      Future<VideoSource?> resolve(
+        StremioLinkGroup group,
+        StremioLinkChoice choice,
+      ) async {
+        if (!session.isCurrent(choice)) return null;
+        String? torboxUrl;
+        if (cached(choice)) {
+          final stream = stremioTorboxStream(choice);
+          if (stream == null) return null;
+          torboxUrl = (await torbox!.resolveStream(stream)).url;
+          if (!session.isCurrent(choice) || torboxUrl == null) return null;
+        }
+        return stremioVideoSource(
+          choice,
+          streamAddonName: group.installation.name,
+          allowTorrent: allowTorrent && torbox?.blocksP2p != true,
+          torboxUrl: torboxUrl,
+        );
+      }
+
+      const concurrency = 4;
+      for (var offset = 0; offset < choices.length; offset += concurrency) {
+        final batch = choices.skip(offset).take(concurrency).toList();
+        final resolved = await Future.wait([
+          for (final (group, choice) in batch) resolve(group, choice),
+        ]);
+        for (var index = 0; index < batch.length; index++) {
+          final choice = batch[index].$2;
+          final source = resolved[index];
+          if (session.isCurrent(choice) &&
+              source != null &&
+              seen.add(source.url)) {
             manager.rememberSubtitleStream(ref, source.url, choice.stream);
             sources.add(source);
           }
         }
       }
-      return sources;
+      return torbox?.blocksP2p == true
+          ? sources
+                .where((source) => source.container != SourceContainer.torrent)
+                .toList()
+          : sources;
     } finally {
       session.dispose();
     }

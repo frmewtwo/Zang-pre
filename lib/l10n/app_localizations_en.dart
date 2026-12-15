@@ -9,6 +9,78 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get torboxInstant => 'TorBox Instant';
+
+  @override
+  String get torboxConnectedInstant => 'Connected · Instant';
+
+  @override
+  String get torboxAccount => 'Account';
+
+  @override
+  String get torboxSignIn => 'Sign in with TorBox';
+
+  @override
+  String get torboxEnterKey => 'Enter API key';
+
+  @override
+  String get torboxTestConnection => 'Test connection';
+
+  @override
+  String get torboxInstantPlayback => 'Instant playback';
+
+  @override
+  String get torboxEnable => 'Enable TorBox Instant';
+
+  @override
+  String get torboxExcludeP2p => 'Exclude uncached P2P streams';
+
+  @override
+  String get torboxExcludeP2pDescription => 'Hide torrents unless TorBox confirms they are cached. Direct links remain available.';
+
+  @override
+  String get torboxPrepareLinks => 'Pre-prepare top links';
+
+  @override
+  String get torboxPlanFree => 'Free';
+
+  @override
+  String get torboxInvalidKey => 'TorBox rejected the API key. Check it or reconnect.';
+
+  @override
+  String get torboxConnectionFailed => 'Could not reach TorBox. Try again.';
+
+  @override
+  String get torboxDeviceInstructions => 'Open this link on this or another device and enter the code shown below.';
+
+  @override
+  String get torboxCopyLink => 'Copy link';
+
+  @override
+  String get torboxLinkCopied => 'Link copied';
+
+  @override
+  String get torboxDeviceWaiting => 'Waiting for TorBox approval…';
+
+  @override
+  String get torboxDeviceExpired => 'The code expired. Start sign-in again.';
+
+  @override
+  String get torboxChecking => 'Checking TorBox cache…';
+
+  @override
+  String get torboxCached => 'CACHED';
+
+  @override
+  String get torboxUncached => 'UNCACHED';
+
+  @override
+  String get torboxUnknown => 'UNKNOWN';
+
+  @override
+  String get torboxLinkNotCached => 'This stream is no longer cached on TorBox.';
+
+  @override
   String get cancel => 'Cancel';
 
   @override

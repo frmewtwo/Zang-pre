@@ -9,6 +9,78 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
+  String get torboxInstant => 'TorBox Instant';
+
+  @override
+  String get torboxConnectedInstant => 'Connesso · Istantaneo';
+
+  @override
+  String get torboxAccount => 'Account';
+
+  @override
+  String get torboxSignIn => 'Accedi con TorBox';
+
+  @override
+  String get torboxEnterKey => 'Inserisci la chiave API';
+
+  @override
+  String get torboxTestConnection => 'Verifica connessione';
+
+  @override
+  String get torboxInstantPlayback => 'Riproduzione istantanea';
+
+  @override
+  String get torboxEnable => 'Attiva TorBox Instant';
+
+  @override
+  String get torboxExcludeP2p => 'Escludi i flussi P2P fuori cache';
+
+  @override
+  String get torboxExcludeP2pDescription => 'Nascondi i torrent finché TorBox non conferma che sono in cache. I link diretti restano disponibili.';
+
+  @override
+  String get torboxPrepareLinks => 'Prepara i link migliori';
+
+  @override
+  String get torboxPlanFree => 'Gratuito';
+
+  @override
+  String get torboxInvalidKey => 'TorBox ha rifiutato la chiave API. Controllala o riconnettiti.';
+
+  @override
+  String get torboxConnectionFailed => 'Impossibile raggiungere TorBox. Riprova.';
+
+  @override
+  String get torboxDeviceInstructions => 'Apri questo link su questo o un altro dispositivo e inserisci il codice qui sotto.';
+
+  @override
+  String get torboxCopyLink => 'Copia link';
+
+  @override
+  String get torboxLinkCopied => 'Link copiato';
+
+  @override
+  String get torboxDeviceWaiting => 'In attesa dell’approvazione di TorBox…';
+
+  @override
+  String get torboxDeviceExpired => 'Il codice è scaduto. Riavvia l’accesso.';
+
+  @override
+  String get torboxChecking => 'Controllo della cache di TorBox…';
+
+  @override
+  String get torboxCached => 'IN CACHE';
+
+  @override
+  String get torboxUncached => 'FUORI CACHE';
+
+  @override
+  String get torboxUnknown => 'SCONOSCIUTO';
+
+  @override
+  String get torboxLinkNotCached => 'Questo flusso non è più nella cache di TorBox.';
+
+  @override
   String get cancel => 'Annulla';
 
   @override
