@@ -3049,5 +3049,15 @@
 	"torboxCached": "已快取",
 	"torboxUncached": "未快取",
 	"torboxUnknown": "未知",
-	"torboxLinkNotCached": "此串流已不在 TorBox 快取中。"
+	"torboxLinkNotCached": "此串流已不在 TorBox 快取中。",
+	"torboxStreamFilters": "串流篩選",
+	"torboxMinQuality": "最低畫質",
+	"torboxMaxResults": "每個附加元件的結果上限",
+	"torboxUnlimited": "不限",
+	"torboxLargestFirst": "大小由大至小",
+	"torboxSmallestFirst": "大小由小至大",
+	"torboxCodec": "視訊編碼",
+	"torboxFilterExclude": "排除",
+	"torboxFilterPrefer": "優先",
+	"torboxFilterOnly": "僅限"
 }

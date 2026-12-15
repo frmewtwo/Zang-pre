@@ -9,6 +9,36 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get torboxStreamFilters => 'Yayın filtreleri';
+
+  @override
+  String get torboxMinQuality => 'En düşük kalite';
+
+  @override
+  String get torboxMaxResults => 'Eklenti başına en fazla sonuç';
+
+  @override
+  String get torboxUnlimited => 'Sınırsız';
+
+  @override
+  String get torboxLargestFirst => 'Önce en büyük';
+
+  @override
+  String get torboxSmallestFirst => 'Önce en küçük';
+
+  @override
+  String get torboxCodec => 'Video kodeği';
+
+  @override
+  String get torboxFilterExclude => 'Hariç tut';
+
+  @override
+  String get torboxFilterPrefer => 'Tercih et';
+
+  @override
+  String get torboxFilterOnly => 'Yalnızca';
+
+  @override
   String get torboxInstant => 'TorBox Instant';
 
   @override

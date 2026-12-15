@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../debrid/torbox_api_client.dart';
 import '../debrid/torbox_instant_service.dart';
+import '../debrid/torbox_prefs.dart';
 import '../models/episode.dart';
 import '../models/home_section.dart';
 import '../models/media_detail.dart';
@@ -53,7 +54,7 @@ class StremioProvider implements BaseProvider {
     String url,
     bool allowTorrent,
     int revision,
-    (int, bool, bool)? torboxRevision,
+    (int, bool, bool, TorboxStreamFilters)? torboxRevision,
     DateTime at,
     Future<List<VideoSource>> sources,
   })?
@@ -456,14 +457,21 @@ class StremioProvider implements BaseProvider {
           availability?[normalizeTorboxHash(choice.stream.infoHash)] ==
               TorboxAvailability.cached;
 
-      // Preserve addon order within each tier.
+      final playable = [
+        for (final group in groups)
+          for (final choice in _playableChoices(
+            group,
+            torbox: torbox,
+            allowTorrent: allowTorrent,
+            cached: cached,
+            isCurrent: session.isCurrent,
+          ))
+            (group, choice),
+      ];
+      // Keep cached choices ahead across addons as well as within each addon.
       final choices = [
-        for (final group in groups)
-          for (final choice in group.choices)
-            if (cached(choice)) (group, choice),
-        for (final group in groups)
-          for (final choice in group.choices)
-            if (!cached(choice)) (group, choice),
+        ...playable.where((entry) => cached(entry.$2)),
+        ...playable.where((entry) => !cached(entry.$2)),
       ];
       Future<VideoSource?> resolve(
         StremioLinkGroup group,
@@ -510,6 +518,29 @@ class StremioProvider implements BaseProvider {
     } finally {
       session.dispose();
     }
+  }
+
+  List<StremioLinkChoice> _playableChoices(
+    StremioLinkGroup group, {
+    required TorboxInstantService? torbox,
+    required bool allowTorrent,
+    required bool Function(StremioLinkChoice) cached,
+    required bool Function(StremioLinkChoice) isCurrent,
+  }) {
+    final choices = group.choices.where(
+      (choice) =>
+          isCurrent(choice) &&
+          (choice.stream.kind == StremioStreamKind.direct ||
+              (choice.stream.kind == StremioStreamKind.torrent &&
+                  (cached(choice) ||
+                      (allowTorrent && torbox?.blocksP2p != true)))),
+    );
+    if (torbox == null || !torbox.isReady) return choices.toList();
+    return rankTorboxStreams(
+      choices,
+      torbox.prefs.streamFilters,
+      isCached: cached,
+    );
   }
 
   Future<StremioMeta?> _metadataFor(StremioRef ref) async {

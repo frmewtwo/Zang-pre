@@ -9,6 +9,36 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get torboxStreamFilters => 'Filter stream';
+
+  @override
+  String get torboxMinQuality => 'Kualitas minimum';
+
+  @override
+  String get torboxMaxResults => 'Jumlah hasil maksimum per add-on';
+
+  @override
+  String get torboxUnlimited => 'Tanpa batas';
+
+  @override
+  String get torboxLargestFirst => 'Terbesar dahulu';
+
+  @override
+  String get torboxSmallestFirst => 'Terkecil dahulu';
+
+  @override
+  String get torboxCodec => 'Kodek video';
+
+  @override
+  String get torboxFilterExclude => 'Kecualikan';
+
+  @override
+  String get torboxFilterPrefer => 'Utamakan';
+
+  @override
+  String get torboxFilterOnly => 'Hanya';
+
+  @override
   String get torboxInstant => 'TorBox Instant';
 
   @override

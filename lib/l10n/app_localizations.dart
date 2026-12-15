@@ -117,6 +117,66 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @torboxStreamFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream filters'**
+  String get torboxStreamFilters;
+
+  /// No description provided for @torboxMinQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum quality'**
+  String get torboxMinQuality;
+
+  /// No description provided for @torboxMaxResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum results per addon'**
+  String get torboxMaxResults;
+
+  /// No description provided for @torboxUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get torboxUnlimited;
+
+  /// No description provided for @torboxLargestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest first'**
+  String get torboxLargestFirst;
+
+  /// No description provided for @torboxSmallestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest first'**
+  String get torboxSmallestFirst;
+
+  /// No description provided for @torboxCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Video codec'**
+  String get torboxCodec;
+
+  /// No description provided for @torboxFilterExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude'**
+  String get torboxFilterExclude;
+
+  /// No description provided for @torboxFilterPrefer.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer'**
+  String get torboxFilterPrefer;
+
+  /// No description provided for @torboxFilterOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only'**
+  String get torboxFilterOnly;
+
   /// No description provided for @torboxInstant.
   ///
   /// In en, this message translates to:

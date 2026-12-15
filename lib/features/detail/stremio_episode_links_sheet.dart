@@ -178,7 +178,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       _torbox?.isReady == true &&
           choice.stream.kind == StremioStreamKind.torrent
       ? _sheetAvailability[normalizeTorboxHash(choice.stream.infoHash)] ??
-          _torbox!.availabilityFor(choice.stream.infoHash)
+            _torbox!.availabilityFor(choice.stream.infoHash)
       : null;
 
   void _queueCacheCheck() {
@@ -214,7 +214,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       if (remaining > 0) {
         final streams = {
           for (final group in _groups)
-            for (final choice in group.choices)
+            for (final choice in _playable(group))
               if (_cacheState(choice) == TorboxAvailability.cached)
                 if (stremioTorboxStream(choice) case final TorboxStream stream)
                   if (!_prepared.contains(stream)) stream,
@@ -254,7 +254,8 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
         _resolutionError = result.url == null ? result.state : null;
         if (result.state == TorboxResolutionState.notCached) {
           final hash = normalizeTorboxHash(stream.hash);
-          if (hash != null) _sheetAvailability[hash] = TorboxAvailability.uncached;
+          if (hash != null)
+            _sheetAvailability[hash] = TorboxAvailability.uncached;
         }
       });
       torboxUrl = result.url;
@@ -287,25 +288,21 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
 
   List<StremioLinkChoice> _playable(StremioLinkGroup group) {
     final torbox = _torbox;
-    final cached = <StremioLinkChoice>[];
-    final other = <StremioLinkChoice>[];
-    for (final choice in group.choices) {
-      if (choice.stream.kind == StremioStreamKind.direct) {
-        other.add(choice);
-      } else if (choice.stream.kind == StremioStreamKind.torrent) {
-        final availability = _cacheState(choice) ?? TorboxAvailability.unknown;
-        if (availability == TorboxAvailability.cached) {
-          cached.add(choice);
-        } else if (torbox?.allowsTorrent(
-              allowP2p: _allowTorrent,
-              availability: availability,
-            ) ??
-            _allowTorrent) {
-          other.add(choice);
-        }
-      }
-    }
-    return [...cached, ...other];
+    final choices = group.choices.where((choice) {
+      if (choice.stream.kind == StremioStreamKind.direct) return true;
+      if (choice.stream.kind != StremioStreamKind.torrent) return false;
+      return torbox?.allowsTorrent(
+            allowP2p: _allowTorrent,
+            availability: _cacheState(choice) ?? TorboxAvailability.unknown,
+          ) ??
+          _allowTorrent;
+    });
+    if (torbox == null || !torbox.isReady) return choices.toList();
+    return rankTorboxStreams(
+      choices,
+      torbox.prefs.streamFilters,
+      isCached: (choice) => _cacheState(choice) == TorboxAvailability.cached,
+    );
   }
 
   Widget? _torboxStatus(StremioLinkChoice choice) {
@@ -374,17 +371,17 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     // Groups only ever resolve in place, so the tab index can't dangle —
     // clamp anyway so a removed addon can't point past the end.
     final tab = _tab.clamp(0, _groups.length);
-    final visible = tab == 0
-        ? _groups
-        : [_groups[tab - 1]];
+    final visible = tab == 0 ? _groups : [_groups[tab - 1]];
     // One flat row list for a single virtualized ListView: headers, cards,
     // placeholders and footers are all items, so a 300-link addon still only
     // builds what's on screen.
     final rows = <_SheetRow>[];
-    final playable = [
-      for (final group in visible)
-        for (final choice in _playable(group)) choice,
-    ];
+    final playableByGroup = {
+      for (final group in visible) group: _playable(group),
+    };
+    final playable = playableByGroup.values
+        .expand((choices) => choices)
+        .toList();
     // Best match first.
     if (playable.isNotEmpty && tab == 0) {
       final first = playable.first;
@@ -399,8 +396,8 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       );
     }
     for (final group in visible) {
-      rows.add(_HeaderRow(group: group, count: _playable(group).length));
-      final choices = _playable(group);
+      final choices = playableByGroup[group]!;
+      rows.add(_HeaderRow(group: group, count: choices.length));
       if (group.state == StremioLinkGroupState.pending && choices.isEmpty) {
         rows.add(const _PendingRow());
       }
@@ -432,7 +429,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
         (group) =>
             (group.state == StremioLinkGroupState.error ||
                 group.state == StremioLinkGroupState.stale) &&
-            _playable(group).isEmpty,
+            playableByGroup[group]!.isEmpty,
       );
       rows.add(_DoneEmptyRow(showRetry: !hasErrorRow));
     }
@@ -473,8 +470,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                 ),
               ),
             ],
-            if (widget.bannerUrl != null &&
-                widget.bannerUrl!.isNotEmpty)
+            if (widget.bannerUrl != null && widget.bannerUrl!.isNotEmpty)
               _BannerHeader(
                 bannerUrl: widget.bannerUrl!,
                 bannerHeaders: widget.bannerHeaders,

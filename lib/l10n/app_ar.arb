@@ -3200,5 +3200,15 @@
 	"torboxCached": "مخزّن مؤقتًا",
 	"torboxUncached": "غير مخزّن مؤقتًا",
 	"torboxUnknown": "غير معروف",
-	"torboxLinkNotCached": "لم يعد هذا التدفق مخزّنًا مؤقتًا في TorBox."
+	"torboxLinkNotCached": "لم يعد هذا التدفق مخزّنًا مؤقتًا في TorBox.",
+	"torboxStreamFilters": "تصفية التدفقات",
+	"torboxMinQuality": "الحد الأدنى للجودة",
+	"torboxMaxResults": "أقصى عدد للنتائج لكل إضافة",
+	"torboxUnlimited": "بلا حد",
+	"torboxLargestFirst": "الأكبر أولًا",
+	"torboxSmallestFirst": "الأصغر أولًا",
+	"torboxCodec": "ترميز الفيديو",
+	"torboxFilterExclude": "استبعاد",
+	"torboxFilterPrefer": "تفضيل",
+	"torboxFilterOnly": "فقط"
 }

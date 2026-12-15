@@ -9,6 +9,36 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get torboxStreamFilters => '流筛选';
+
+  @override
+  String get torboxMinQuality => '最低画质';
+
+  @override
+  String get torboxMaxResults => '每个插件的结果上限';
+
+  @override
+  String get torboxUnlimited => '不限';
+
+  @override
+  String get torboxLargestFirst => '大小从大到小';
+
+  @override
+  String get torboxSmallestFirst => '大小从小到大';
+
+  @override
+  String get torboxCodec => '视频编码';
+
+  @override
+  String get torboxFilterExclude => '排除';
+
+  @override
+  String get torboxFilterPrefer => '优先';
+
+  @override
+  String get torboxFilterOnly => '仅限';
+
+  @override
   String get torboxInstant => 'TorBox Instant';
 
   @override
@@ -6603,6 +6633,36 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get torboxStreamFilters => '串流篩選';
+
+  @override
+  String get torboxMinQuality => '最低畫質';
+
+  @override
+  String get torboxMaxResults => '每個附加元件的結果上限';
+
+  @override
+  String get torboxUnlimited => '不限';
+
+  @override
+  String get torboxLargestFirst => '大小由大至小';
+
+  @override
+  String get torboxSmallestFirst => '大小由小至大';
+
+  @override
+  String get torboxCodec => '視訊編碼';
+
+  @override
+  String get torboxFilterExclude => '排除';
+
+  @override
+  String get torboxFilterPrefer => '優先';
+
+  @override
+  String get torboxFilterOnly => '僅限';
 
   @override
   String get torboxInstant => 'TorBox Instant';

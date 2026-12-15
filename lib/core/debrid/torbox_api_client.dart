@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../logging/app_logger.dart';
+
 enum TorboxFailure implements Exception { notCached, authError, networkError }
 
 enum TorboxDeviceState { authorized, pending, expired }
@@ -80,25 +82,98 @@ class TorboxApiClient {
           validateStatus: (_) => true,
         ),
       );
-    } on DioException {
+    } on DioException catch (failure) {
+      final response = failure.response;
+      if (response != null) {
+        _logResponse(response, reason: failure.type.name);
+      } else {
+        AppLogger.instance.log(
+          '[torbox] /$path HTTP unavailable (${failure.type.name})',
+          level: 'W',
+        );
+      }
       throw TorboxFailure.networkError;
     }
   }
+
+  bool _isSuccess(int? status) =>
+      status != null && status >= 200 && status < 300;
 
   Map<dynamic, dynamic> _envelope(Response<dynamic> response) {
     final data = response.data;
     return data is Map ? data : const {};
   }
 
+  void _logResponse(Response<dynamic> response, {String? reason}) {
+    final options = response.requestOptions;
+    final authorization = options.headers.entries
+        .where((entry) => entry.key.toLowerCase() == 'authorization')
+        .firstOrNull
+        ?.value;
+    final body = options.data;
+    final secrets = <Object?>[
+      if (authorization is String)
+        authorization.replaceFirst(
+          RegExp(r'^Bearer\s+', caseSensitive: false),
+          '',
+        ),
+      options.queryParameters['token'],
+      if (body is Map) body['device_code'],
+    ].whereType<String>().where((secret) => secret.isNotEmpty);
+
+    String redact(Object? value) {
+      var text = value is String ? value : '-';
+      for (final secret in secrets) {
+        for (final variant in {
+          secret,
+          Uri.encodeComponent(secret),
+          Uri.encodeQueryComponent(secret),
+        }) {
+          text = text.replaceAll(
+            RegExp(RegExp.escape(variant), caseSensitive: false),
+            '[redacted]',
+          );
+        }
+      }
+      text = text.replaceAll(
+        RegExp(r'Bearer\s+[^\s,;]+', caseSensitive: false),
+        'Bearer [redacted]',
+      );
+      text = text.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
+      return text.length > 300 ? '${text.substring(0, 300)}…' : text;
+    }
+
+    final envelope = _envelope(response);
+    // Use only the path. requestdl carries the API key in the query.
+    AppLogger.instance.log(
+      '[torbox] ${options.uri.path} HTTP ${response.statusCode ?? 'unavailable'} '
+      'error=${redact(envelope['error'])} detail=${redact(envelope['detail'])}'
+      '${reason == null ? '' : ' ($reason)'}',
+      level: 'W',
+    );
+  }
+
+  Never _malformed(Response<dynamic> response, String reason) {
+    _logResponse(response, reason: reason);
+    throw TorboxFailure.networkError;
+  }
+
   Object? _data(Response<dynamic> response) {
     final envelope = _envelope(response);
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      throw TorboxFailure.authError;
-    }
-    if (envelope['error'] == 'DOWNLOAD_NOT_CACHED') {
+    final status = response.statusCode;
+    final error = _string(envelope['error'])?.toUpperCase() ?? '';
+    if (error.contains('NOT_CACHED')) {
+      _logResponse(response);
       throw TorboxFailure.notCached;
     }
-    if (response.statusCode != 200 || envelope['success'] != true) {
+    if (status == 401 || status == 403) {
+      _logResponse(response);
+      throw TorboxFailure.authError;
+    }
+    if (!_isSuccess(status) ||
+        response.data is! Map ||
+        envelope['success'] == false) {
+      _logResponse(response);
       throw TorboxFailure.networkError;
     }
     return envelope['data'];
@@ -106,21 +181,27 @@ class TorboxApiClient {
 
   Future<TorboxAccount?> validateApiKey(String apiKey) async {
     final response = await _request('user/me', apiKey: apiKey);
-    if (response.statusCode == 401) return null;
+    if (response.statusCode == 401) {
+      _logResponse(response);
+      return null;
+    }
     final data = _data(response);
-    if (data is! Map) throw TorboxFailure.networkError;
+    if (data is! Map) _malformed(response, 'missing account');
     return (email: _string(data['email']), plan: _int(data['plan']));
   }
 
   Future<TorboxDeviceAuth> startDeviceAuth({String app = 'Zangetsu'}) async {
-    final data = _data(
-      await _request('user/auth/device/start', query: {'app': app}),
+    final response = await _request(
+      'user/auth/device/start',
+      query: {'app': app},
     );
-    if (data is! Map) throw TorboxFailure.networkError;
+    final data = _data(response);
+    if (data is! Map) _malformed(response, 'missing device authorization');
     final deviceCode = _string(data['device_code']);
     final userCode = _string(data['code'] ?? data['user_code']);
-    if (deviceCode == null || userCode == null)
-      throw TorboxFailure.networkError;
+    if (deviceCode == null || userCode == null) {
+      _malformed(response, 'missing device or user code');
+    }
     final verification = Uri.tryParse(_string(data['verification_url']) ?? '');
     final expiresAt = DateTime.tryParse(_string(data['expires_at']) ?? '');
     return (
@@ -148,13 +229,14 @@ class TorboxApiClient {
     final key = data is Map
         ? _string(data['access_token'] ?? data['api_key'])
         : null;
-    if (response.statusCode == 200 &&
-        envelope['success'] == true &&
+    if (_isSuccess(response.statusCode) &&
+        envelope['success'] != false &&
         key != null) {
       return (state: TorboxDeviceState.authorized, apiKey: key);
     }
     final error = '${envelope['error']} ${envelope['detail']}'.toLowerCase();
     if (error.contains('expired') || response.statusCode == 410) {
+      _logResponse(response, reason: 'device authorization expired');
       return (state: TorboxDeviceState.expired, apiKey: null);
     }
     if (error.contains('pending') ||
@@ -168,9 +250,12 @@ class TorboxApiClient {
         response.statusCode == 202 ||
         response.statusCode == 429 ||
         response.statusCode == 403) {
+      if (!_isSuccess(response.statusCode)) {
+        _logResponse(response, reason: 'device authorization pending');
+      }
       return (state: TorboxDeviceState.pending, apiKey: null);
     }
-    throw TorboxFailure.networkError;
+    _malformed(response, 'device authorization failed');
   }
 
   Future<Set<String>> checkCached(String apiKey, List<String> hashes) async {
@@ -182,16 +267,16 @@ class TorboxApiClient {
     final cached = <String>{};
     for (var offset = 0; offset < normalized.length; offset += 80) {
       final chunk = normalized.skip(offset).take(80).toList();
-      final data = _data(
-        await _request(
-          'torrents/checkcached',
-          apiKey: apiKey,
-          method: 'POST',
-          query: {'format': 'object'},
-          body: {'hashes': chunk},
-        ),
+      final response = await _request(
+        'torrents/checkcached',
+        apiKey: apiKey,
+        method: 'POST',
+        query: {'format': 'object'},
+        body: {'hashes': chunk},
       );
-      if (data is! Map && data is! List) throw TorboxFailure.networkError;
+      final data = _data(response);
+      if (data is! Map && data is! List)
+        _malformed(response, 'missing cache data');
       if (data is Map) {
         for (final entry in data.entries) {
           if (entry.value is! Map && entry.value != true) continue;
@@ -238,32 +323,57 @@ class TorboxApiClient {
     String magnet, {
     bool addOnlyIfCached = true,
   }) async {
-    final data = _data(
-      await _request(
-        'torrents/createtorrent',
-        apiKey: apiKey,
-        method: 'POST',
-        body: FormData.fromMap({
-          'magnet': magnet,
-          'add_only_if_cached': addOnlyIfCached.toString(),
-        }),
-      ),
+    final response = await _request(
+      'torrents/createtorrent',
+      apiKey: apiKey,
+      method: 'POST',
+      body: FormData.fromMap({
+        'magnet': magnet,
+        'add_only_if_cached': addOnlyIfCached.toString(),
+        'allow_zip': 'false',
+      }),
     );
-    final id = data is Map ? _int(data['torrent_id']) : null;
-    if (id == null) throw TorboxFailure.networkError;
+    final data = _data(response);
+    final id = data is Map
+        ? _int(data['torrent_id']) ??
+              _int(data['queued_id']) ??
+              _int(data['id'])
+        : null;
+    if (id == null) _malformed(response, 'missing torrent ID');
     return id;
   }
 
   Future<List<TorboxFile>> getTorrent(String apiKey, int torrentId) async {
-    final data = _data(
-      await _request(
-        'torrents/mylist',
-        apiKey: apiKey,
-        query: {'id': torrentId, 'bypass_cache': true},
-      ),
+    Future<Response<dynamic>> fetch() => _request(
+      'torrents/mylist',
+      apiKey: apiKey,
+      query: {'id': torrentId, 'bypass_cache': true},
     );
-    final files = data is Map ? data['files'] : null;
-    if (files is! List) throw TorboxFailure.networkError;
+
+    List<dynamic> filesFor(Object? data) {
+      final torrent = switch (data) {
+        Map item => item,
+        List items =>
+          items
+                  .whereType<Map>()
+                  .where((item) => _int(item['id']) == torrentId)
+                  .firstOrNull ??
+              items.whereType<Map>().firstOrNull,
+        _ => null,
+      };
+      final files = torrent?['files'];
+      return files is List ? files : const [];
+    }
+
+    var response = await fetch();
+    var files = filesFor(_data(response));
+    if (files.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      response = await fetch();
+      files = filesFor(_data(response));
+      if (files.isEmpty)
+        _malformed(response, 'missing torrent files after retry');
+    }
     return [
       for (final file in files)
         if (file is Map)
@@ -283,30 +393,25 @@ class TorboxApiClient {
     required int torrentId,
     required int fileId,
   }) async {
-    final data = _data(
-      await _request(
-        'torrents/requestdl',
-        apiKey: apiKey,
-        query: {
-          'token': apiKey,
-          'torrent_id': torrentId,
-          'file_id': fileId,
-          'zip_link': false,
-        },
-      ),
+    final response = await _request(
+      'torrents/requestdl',
+      apiKey: apiKey,
+      query: {
+        'token': apiKey,
+        'torrent_id': torrentId,
+        'file_id': fileId,
+        'zip_link': 'false',
+        'redirect': 'false',
+        'append_name': 'false',
+      },
     );
-    final url = _string(data);
-    if (url == null) throw TorboxFailure.networkError;
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        url.contains(apiKey) ||
-        uri.queryParametersAll.values.any(
-          (values) => values.contains(apiKey),
-        )) {
-      throw TorboxFailure.networkError;
+    final url = _string(_data(response));
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (url == null ||
+        uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      _malformed(response, 'invalid download URL');
     }
     return url;
   }

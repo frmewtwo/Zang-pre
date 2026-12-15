@@ -3049,5 +3049,15 @@
 	"torboxCached": "IM CACHE",
 	"torboxUncached": "NICHT IM CACHE",
 	"torboxUnknown": "UNBEKANNT",
-	"torboxLinkNotCached": "Dieser Stream ist nicht mehr im TorBox-Cache."
+	"torboxLinkNotCached": "Dieser Stream ist nicht mehr im TorBox-Cache.",
+	"torboxStreamFilters": "Streamfilter",
+	"torboxMinQuality": "Mindestqualität",
+	"torboxMaxResults": "Maximale Ergebnisse pro Add-on",
+	"torboxUnlimited": "Unbegrenzt",
+	"torboxLargestFirst": "Größte zuerst",
+	"torboxSmallestFirst": "Kleinste zuerst",
+	"torboxCodec": "Videocodec",
+	"torboxFilterExclude": "Ausschließen",
+	"torboxFilterPrefer": "Bevorzugen",
+	"torboxFilterOnly": "Nur"
 }

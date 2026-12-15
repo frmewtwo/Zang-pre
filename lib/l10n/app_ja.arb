@@ -3049,5 +3049,15 @@
 	"torboxCached": "キャッシュ済み",
 	"torboxUncached": "未キャッシュ",
 	"torboxUnknown": "不明",
-	"torboxLinkNotCached": "このストリームは TorBox のキャッシュから削除されました。"
+	"torboxLinkNotCached": "このストリームは TorBox のキャッシュから削除されました。",
+	"torboxStreamFilters": "ストリームフィルター",
+	"torboxMinQuality": "最低画質",
+	"torboxMaxResults": "アドオンごとの最大結果数",
+	"torboxUnlimited": "無制限",
+	"torboxLargestFirst": "サイズが大きい順",
+	"torboxSmallestFirst": "サイズが小さい順",
+	"torboxCodec": "動画コーデック",
+	"torboxFilterExclude": "除外",
+	"torboxFilterPrefer": "優先",
+	"torboxFilterOnly": "のみ"
 }

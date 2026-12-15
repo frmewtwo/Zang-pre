@@ -3049,5 +3049,15 @@
 	"torboxCached": "EN CACHÉ",
 	"torboxUncached": "SIN CACHÉ",
 	"torboxUnknown": "DESCONOCIDO",
-	"torboxLinkNotCached": "Esta transmisión ya no está en la caché de TorBox."
+	"torboxLinkNotCached": "Esta transmisión ya no está en la caché de TorBox.",
+	"torboxStreamFilters": "Filtros de transmisiones",
+	"torboxMinQuality": "Calidad mínima",
+	"torboxMaxResults": "Máximo de resultados por complemento",
+	"torboxUnlimited": "Sin límite",
+	"torboxLargestFirst": "Mayor tamaño primero",
+	"torboxSmallestFirst": "Menor tamaño primero",
+	"torboxCodec": "Códec de vídeo",
+	"torboxFilterExclude": "Excluir",
+	"torboxFilterPrefer": "Priorizar",
+	"torboxFilterOnly": "Solo"
 }

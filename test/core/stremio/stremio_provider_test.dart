@@ -585,6 +585,12 @@ void main() {
     ]);
     expect(cached.first.torrentFileIndex, isNull);
 
+    await provider.prefetchVideoSources(episode);
+    await prefs.setMinQuality('2160p');
+    final filtered = await provider.getVideoSources(episode, fast: true);
+    expect(filtered.map((source) => source.url), ['https://cdn.example/v.m3u8']);
+    await prefs.setMinQuality('any');
+
     cacheAvailable = false;
     now = now.add(TorboxInstantService.availabilityTtl);
     await provider.prefetchVideoSources(episode, allowTorrent: true);

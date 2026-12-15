@@ -3049,5 +3049,15 @@
 	"torboxCached": "IN CACHE",
 	"torboxUncached": "FUORI CACHE",
 	"torboxUnknown": "SCONOSCIUTO",
-	"torboxLinkNotCached": "Questo flusso non è più nella cache di TorBox."
+	"torboxLinkNotCached": "Questo flusso non è più nella cache di TorBox.",
+	"torboxStreamFilters": "Filtri dei flussi",
+	"torboxMinQuality": "Qualità minima",
+	"torboxMaxResults": "Numero massimo di risultati per componente aggiuntivo",
+	"torboxUnlimited": "Illimitato",
+	"torboxLargestFirst": "Prima i più grandi",
+	"torboxSmallestFirst": "Prima i più piccoli",
+	"torboxCodec": "Codec video",
+	"torboxFilterExclude": "Escludi",
+	"torboxFilterPrefer": "Preferisci",
+	"torboxFilterOnly": "Solo"
 }

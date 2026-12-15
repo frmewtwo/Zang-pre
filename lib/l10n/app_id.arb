@@ -3200,5 +3200,15 @@
 	"torboxCached": "ADA DI CACHE",
 	"torboxUncached": "TIDAK ADA DI CACHE",
 	"torboxUnknown": "TIDAK DIKETAHUI",
-	"torboxLinkNotCached": "Stream ini tidak lagi ada di cache TorBox."
+	"torboxLinkNotCached": "Stream ini tidak lagi ada di cache TorBox.",
+	"torboxStreamFilters": "Filter stream",
+	"torboxMinQuality": "Kualitas minimum",
+	"torboxMaxResults": "Jumlah hasil maksimum per add-on",
+	"torboxUnlimited": "Tanpa batas",
+	"torboxLargestFirst": "Terbesar dahulu",
+	"torboxSmallestFirst": "Terkecil dahulu",
+	"torboxCodec": "Kodek video",
+	"torboxFilterExclude": "Kecualikan",
+	"torboxFilterPrefer": "Utamakan",
+	"torboxFilterOnly": "Hanya"
 }

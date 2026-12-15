@@ -1,6 +1,15 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive/hive.dart';
 
+typedef TorboxStreamFilters = ({
+  String streamSortMode,
+  String minQuality,
+  int maxResults,
+  String dolbyVisionFilter,
+  String hdrFilter,
+  String codecFilter,
+});
+
 class TorboxPrefs {
   TorboxPrefs(this._box, [this._storage = const FlutterSecureStorage()]);
 
@@ -18,6 +27,50 @@ class TorboxPrefs {
     final value = _box.get('prepareLinksLimit', defaultValue: 1);
     return value is int ? value.clamp(0, 3) : 1;
   }
+
+  static const _sortModes = ['default', 'quality', 'size_desc', 'size_asc'];
+  static const _qualities = ['any', '720p', '1080p', '2160p'];
+  static const _limits = [0, 5, 10, 20];
+  static const _rangeFilters = ['any', 'exclude', 'prefer', 'only'];
+  static const _codecFilters = ['any', 'hevc', 'avc', 'av1'];
+
+  String get streamSortMode => _filterValue('streamSortMode', _sortModes);
+  String get minQuality => _filterValue('minQuality', _qualities);
+  int get maxResults => _filterValue('maxResults', _limits);
+  String get dolbyVisionFilter =>
+      _filterValue('dolbyVisionFilter', _rangeFilters);
+  String get hdrFilter => _filterValue('hdrFilter', _rangeFilters);
+  String get codecFilter => _filterValue('codecFilter', _codecFilters);
+
+  TorboxStreamFilters get streamFilters => (
+    streamSortMode: streamSortMode,
+    minQuality: minQuality,
+    maxResults: maxResults,
+    dolbyVisionFilter: dolbyVisionFilter,
+    hdrFilter: hdrFilter,
+    codecFilter: codecFilter,
+  );
+
+  Future<void> setStreamSortMode(String value) =>
+      _setFilter('streamSortMode', value, _sortModes);
+  Future<void> setMinQuality(String value) =>
+      _setFilter('minQuality', value, _qualities);
+  Future<void> setMaxResults(int value) =>
+      _setFilter('maxResults', value, _limits);
+  Future<void> setDolbyVisionFilter(String value) =>
+      _setFilter('dolbyVisionFilter', value, _rangeFilters);
+  Future<void> setHdrFilter(String value) =>
+      _setFilter('hdrFilter', value, _rangeFilters);
+  Future<void> setCodecFilter(String value) =>
+      _setFilter('codecFilter', value, _codecFilters);
+
+  T _filterValue<T>(String key, List<T> options) {
+    final value = _box.get(key);
+    return value is T && options.contains(value) ? value : options.first;
+  }
+
+  Future<void> _setFilter<T>(String key, T value, List<T> options) =>
+      _box.put(key, options.contains(value) ? value : options.first);
 
   Future<void> load() async {
     try {

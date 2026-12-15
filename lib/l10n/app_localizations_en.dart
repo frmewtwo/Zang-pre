@@ -9,6 +9,36 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get torboxStreamFilters => 'Stream filters';
+
+  @override
+  String get torboxMinQuality => 'Minimum quality';
+
+  @override
+  String get torboxMaxResults => 'Maximum results per addon';
+
+  @override
+  String get torboxUnlimited => 'Unlimited';
+
+  @override
+  String get torboxLargestFirst => 'Largest first';
+
+  @override
+  String get torboxSmallestFirst => 'Smallest first';
+
+  @override
+  String get torboxCodec => 'Video codec';
+
+  @override
+  String get torboxFilterExclude => 'Exclude';
+
+  @override
+  String get torboxFilterPrefer => 'Prefer';
+
+  @override
+  String get torboxFilterOnly => 'Only';
+
+  @override
   String get torboxInstant => 'TorBox Instant';
 
   @override

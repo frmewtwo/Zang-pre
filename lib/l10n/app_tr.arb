@@ -3200,5 +3200,15 @@
 	"torboxCached": "ÖNBELLEKTE",
 	"torboxUncached": "ÖNBELLEKTE DEĞİL",
 	"torboxUnknown": "BİLİNMİYOR",
-	"torboxLinkNotCached": "Bu yayın artık TorBox önbelleğinde değil."
+	"torboxLinkNotCached": "Bu yayın artık TorBox önbelleğinde değil.",
+	"torboxStreamFilters": "Yayın filtreleri",
+	"torboxMinQuality": "En düşük kalite",
+	"torboxMaxResults": "Eklenti başına en fazla sonuç",
+	"torboxUnlimited": "Sınırsız",
+	"torboxLargestFirst": "Önce en büyük",
+	"torboxSmallestFirst": "Önce en küçük",
+	"torboxCodec": "Video kodeği",
+	"torboxFilterExclude": "Hariç tut",
+	"torboxFilterPrefer": "Tercih et",
+	"torboxFilterOnly": "Yalnızca"
 }

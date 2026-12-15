@@ -83,33 +83,45 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
     if (key != null && mounted) await _connect(key);
   });
 
-  Future<void> _prepareLinks() => _run(() async {
-    final l10n = context.l10n;
-    final value = await showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.torboxPrepareLinks),
-        children: [
-          for (var count = 0; count <= 3; count++)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, count),
-              child: Row(
+  SettingsTile _picker<T extends Object>({
+    required IconData icon,
+    required String title,
+    required T selected,
+    required Map<T, String> options,
+    required Future<void> Function(T) save,
+  }) => SettingsTile(
+    icon: icon,
+    title: title,
+    subtitle: options[selected],
+    onTap: _busy
+        ? null
+        : () => _run(() async {
+            final value = await showDialog<T>(
+              context: context,
+              builder: (context) => SimpleDialog(
+                title: Text(title),
                 children: [
-                  Icon(
-                    count == _torbox.prefs.prepareLinksLimit
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(count == 0 ? l10n.off : '$count'),
+                  for (final option in options.entries)
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context, option.key),
+                      child: Row(
+                        children: [
+                          Icon(
+                            option.key == selected
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(child: Text(option.value)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
-            ),
-        ],
-      ),
-    );
-    if (value != null) await _torbox.prefs.setPrepareLinksLimit(value);
-  });
+            );
+            if (value != null && value != selected) await save(value);
+          }),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +137,13 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
     };
     final enabled = connected && _torbox.prefs.enabled;
     final guard = _torbox.prefs.excludeUncachedP2p;
-    final limit = _torbox.prefs.prepareLinksLimit;
+    final prefs = _torbox.prefs;
+    final rangeOptions = {
+      'any': l10n.any,
+      'exclude': l10n.torboxFilterExclude,
+      'prefer': l10n.torboxFilterPrefer,
+      'only': l10n.torboxFilterOnly,
+    };
     return SettingsScaffold(
       title: l10n.torboxInstant,
       body: SettingsSearchList(
@@ -198,11 +216,77 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
                         () => _torbox.prefs.setExcludeUncachedP2p(value),
                       ),
               ),
-              SettingsTile(
+              _picker(
                 icon: Icons.speed_rounded,
                 title: l10n.torboxPrepareLinks,
-                subtitle: limit == 0 ? l10n.off : '$limit',
-                onTap: _busy ? null : _prepareLinks,
+                selected: prefs.prepareLinksLimit,
+                options: {
+                  0: l10n.off,
+                  for (var count = 1; count <= 3; count++) count: '$count',
+                },
+                save: prefs.setPrepareLinksLimit,
+              ),
+            ],
+          ),
+          SettingsSectionLabel(l10n.torboxStreamFilters),
+          SettingsCard(
+            children: [
+              _picker(
+                icon: Icons.sort_rounded,
+                title: l10n.sortBy,
+                selected: prefs.streamSortMode,
+                options: {
+                  'default': l10n.defaultLabel,
+                  'quality': l10n.quality,
+                  'size_desc': l10n.torboxLargestFirst,
+                  'size_asc': l10n.torboxSmallestFirst,
+                },
+                save: prefs.setStreamSortMode,
+              ),
+              _picker(
+                icon: Icons.high_quality_outlined,
+                title: l10n.torboxMinQuality,
+                selected: prefs.minQuality,
+                options: {
+                  'any': l10n.any,
+                  '720p': '720p',
+                  '1080p': '1080p',
+                  '2160p': '2160p',
+                },
+                save: prefs.setMinQuality,
+              ),
+              _picker(
+                icon: Icons.format_list_numbered_rounded,
+                title: l10n.torboxMaxResults,
+                selected: prefs.maxResults,
+                options: {0: l10n.torboxUnlimited, 5: '5', 10: '10', 20: '20'},
+                save: prefs.setMaxResults,
+              ),
+              _picker(
+                icon: Icons.movie_filter_outlined,
+                title: 'Dolby Vision',
+                selected: prefs.dolbyVisionFilter,
+                options: rangeOptions,
+                save: prefs.setDolbyVisionFilter,
+              ),
+              _picker(
+                icon: Icons.hdr_on_outlined,
+                title: 'HDR',
+                selected: prefs.hdrFilter,
+                options: rangeOptions,
+                save: prefs.setHdrFilter,
+              ),
+              _picker(
+                icon: Icons.video_settings_outlined,
+                title: l10n.torboxCodec,
+                selected: prefs.codecFilter,
+                options: {
+                  'any': l10n.any,
+                  'hevc': 'HEVC (H.265)',
+                  'avc': 'AVC (H.264)',
+                  'av1': 'AV1',
+                },
+                save: prefs.setCodecFilter,
               ),
             ],
           ),

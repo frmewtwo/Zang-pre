@@ -1,3 +1,4 @@
+import '../logging/app_logger.dart';
 import 'torbox_api_client.dart';
 import 'torbox_file_selector.dart';
 import 'torbox_prefs.dart';
@@ -51,7 +52,8 @@ class TorboxInstantService {
   final _inFlight = <TorboxStream, _ResolutionFlight>{};
   int _generation = 0;
 
-  (int, bool, bool) get playbackRevision => (_generation, isReady, blocksP2p);
+  (int, bool, bool, TorboxStreamFilters) get playbackRevision =>
+      (_generation, isReady, blocksP2p, prefs.streamFilters);
 
   bool get isConnected => prefs.apiKey != null;
   bool get isReady => prefs.enabled && isConnected;
@@ -199,6 +201,7 @@ class TorboxInstantService {
       if (!flight.wanted) throw TorboxFailure.networkError;
     }
 
+    var stage = 'createTorrent';
     try {
       checkActive();
       final torrentId = await api.createTorrent(
@@ -206,8 +209,10 @@ class TorboxInstantService {
         'magnet:?xt=urn:btih:${stream.hash}',
       );
       checkActive();
+      stage = 'getTorrent';
       final files = await api.getTorrent(key, torrentId);
       checkActive();
+      stage = 'selectFile';
       final file = selectTorboxFile(
         files,
         fileIndex: stream.fileIndex,
@@ -216,6 +221,7 @@ class TorboxInstantService {
         episode: stream.episode,
       );
       if (file == null) throw TorboxFailure.networkError;
+      stage = 'requestdl';
       final url = await api.requestDownloadLink(
         key,
         torrentId: torrentId,
@@ -225,6 +231,9 @@ class TorboxInstantService {
       _links[stream] = (expires: _now().add(linkTtl), url: url);
       return (state: TorboxResolutionState.resolved, url: url);
     } on TorboxFailure catch (failure) {
+      if (flight.wanted) {
+        AppLogger.instance.log('[torbox] $stage: $failure', level: 'W');
+      }
       if (failure == TorboxFailure.notCached &&
           generation == _generation &&
           isReady) {
