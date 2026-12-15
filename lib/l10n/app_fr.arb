@@ -3059,5 +3059,14 @@
 	"torboxCodec": "Codec vidéo",
 	"torboxFilterExclude": "Exclure",
 	"torboxFilterPrefer": "Privilégier",
-	"torboxFilterOnly": "Uniquement"
+	"torboxFilterOnly": "Uniquement",
+	"torboxFormatting": "Mise en forme",
+	"torboxNameTemplate": "Modèle de nom",
+	"torboxDescriptionTemplate": "Modèle de description",
+	"torboxResetFormatting": "Réinitialiser la mise en forme",
+	"torboxFormattingReset": "Mise en forme réinitialisée",
+	"torboxLivePreview": "Aperçu en direct",
+	"torboxCompactPreset": "Compact",
+	"torboxDetailedPreset": "Détaillé",
+	"torboxDefaultPreview": "Utilise le texte original de l’extension"
 }

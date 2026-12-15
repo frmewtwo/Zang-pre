@@ -3059,5 +3059,14 @@
 	"torboxCodec": "視訊編碼",
 	"torboxFilterExclude": "排除",
 	"torboxFilterPrefer": "優先",
-	"torboxFilterOnly": "僅限"
+	"torboxFilterOnly": "僅限",
+	"torboxFormatting": "格式設定",
+	"torboxNameTemplate": "名稱範本",
+	"torboxDescriptionTemplate": "描述範本",
+	"torboxResetFormatting": "重設格式",
+	"torboxFormattingReset": "格式已重設",
+	"torboxLivePreview": "即時預覽",
+	"torboxCompactPreset": "精簡",
+	"torboxDetailedPreset": "詳細",
+	"torboxDefaultPreview": "使用附加元件的原始文字"
 }

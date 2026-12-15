@@ -3059,5 +3059,14 @@
 	"torboxCodec": "视频编码",
 	"torboxFilterExclude": "排除",
 	"torboxFilterPrefer": "优先",
-	"torboxFilterOnly": "仅限"
+	"torboxFilterOnly": "仅限",
+	"torboxFormatting": "格式设置",
+	"torboxNameTemplate": "名称模板",
+	"torboxDescriptionTemplate": "描述模板",
+	"torboxResetFormatting": "重置格式",
+	"torboxFormattingReset": "格式已重置",
+	"torboxLivePreview": "实时预览",
+	"torboxCompactPreset": "精简",
+	"torboxDetailedPreset": "详细",
+	"torboxDefaultPreview": "使用插件的原始文本"
 }

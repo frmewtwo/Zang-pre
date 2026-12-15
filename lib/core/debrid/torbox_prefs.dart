@@ -72,6 +72,20 @@ class TorboxPrefs {
   Future<void> _setFilter<T>(String key, T value, List<T> options) =>
       _box.put(key, options.contains(value) ? value : options.first);
 
+  static const _nameTemplateKey = 'streamNameTemplate';
+  static const _descriptionTemplateKey = 'streamDescriptionTemplate';
+
+  String get streamNameTemplate => _box.get(_nameTemplateKey) as String? ?? '';
+  String get streamDescriptionTemplate =>
+      _box.get(_descriptionTemplateKey) as String? ?? '';
+
+  Future<void> setStreamNameTemplate(String value) =>
+      _box.put(_nameTemplateKey, value);
+  Future<void> setStreamDescriptionTemplate(String value) =>
+      _box.put(_descriptionTemplateKey, value);
+  Future<void> resetFormattingTemplates() =>
+      _box.putAll({_nameTemplateKey: '', _descriptionTemplateKey: ''});
+
   Future<void> load() async {
     try {
       _apiKey = await _storage.read(key: _keyName);

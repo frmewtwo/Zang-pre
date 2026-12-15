@@ -8,6 +8,7 @@ import 'package:zangetsu_source_bridge/stremio.dart';
 import '../../core/app_mode.dart';
 import '../../core/debrid/torbox_api_client.dart';
 import '../../core/debrid/torbox_instant_service.dart';
+import '../../core/debrid/torbox_stream_formatter.dart';
 import '../../core/ui/copy_playback_link.dart';
 import '../../core/di/injector.dart';
 import '../../core/models/video_source.dart';
@@ -325,6 +326,23 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
       choices,
       torbox.prefs.streamFilters,
       isCached: (choice) => _cacheState(choice) == TorboxAvailability.cached,
+    );
+  }
+
+  TorboxFormattedStream? _formattedChoice(
+    StremioLinkChoice choice,
+    String addonName,
+  ) {
+    final torbox = _torbox;
+    if (torbox == null || _cacheState(choice) != TorboxAvailability.cached) {
+      return null;
+    }
+    return const TorboxStreamFormatter().formatChoice(
+      choice,
+      addonName: addonName,
+      cached: true,
+      nameTemplate: torbox.prefs.streamNameTemplate,
+      descriptionTemplate: torbox.prefs.streamDescriptionTemplate,
     );
   }
 
@@ -679,6 +697,10 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                         child: _BestCard(
                           choice: choice,
                           installationName: installationName,
+                          formatting: _formattedChoice(
+                            choice,
+                            installationName,
+                          ),
                           onTap: () => _choose(choice),
                           torboxStatus: _torboxStatus(choice),
                           canCopy:
@@ -738,6 +760,10 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                         child: _LinkCard(
                           choice: choice,
                           installationName: group.installation.name,
+                          formatting: _formattedChoice(
+                            choice,
+                            group.installation.name,
+                          ),
                           onTap: () => _choose(choice),
                           torboxStatus: _torboxStatus(choice),
                           canCopy:
@@ -922,6 +948,7 @@ class _BestCard extends StatelessWidget {
   const _BestCard({
     required this.choice,
     required this.installationName,
+    required this.formatting,
     required this.onTap,
     required this.torboxStatus,
     required this.canCopy,
@@ -929,12 +956,21 @@ class _BestCard extends StatelessWidget {
 
   final StremioLinkChoice choice;
   final String installationName;
+  final TorboxFormattedStream? formatting;
   final VoidCallback onTap;
   final Widget? torboxStatus;
   final bool canCopy;
 
   @override
   Widget build(BuildContext context) {
+    final customized =
+        formatting?.title != null || formatting?.description != null;
+    final headline =
+        formatting?.title ??
+        (customized ? _addonHeadline(choice, installationName) : choice.label);
+    final description = customized
+        ? formatting?.description ?? choice.stream.description
+        : null;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: InkWell(
@@ -969,7 +1005,7 @@ class _BestCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      choice.label,
+                      headline,
                       style: AppText.body.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
@@ -982,6 +1018,16 @@ class _BestCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (torboxStatus != null) torboxStatus!,
+                    if (description != null &&
+                        description.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        style: AppText.body.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1177,6 +1223,7 @@ class _LinkCard extends StatelessWidget {
   const _LinkCard({
     required this.choice,
     required this.installationName,
+    required this.formatting,
     required this.onTap,
     required this.torboxStatus,
     required this.canCopy,
@@ -1184,6 +1231,7 @@ class _LinkCard extends StatelessWidget {
 
   final StremioLinkChoice choice;
   final String installationName;
+  final TorboxFormattedStream? formatting;
   final VoidCallback onTap;
   final Widget? torboxStatus;
   final bool canCopy;
@@ -1191,10 +1239,9 @@ class _LinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stream = choice.stream;
-    final headline = stream.name?.trim().isNotEmpty == true
-        ? stream.name!
-        : installationName;
-    final description = stream.description;
+    final headline =
+        formatting?.title ?? _addonHeadline(choice, installationName);
+    final description = formatting?.description ?? stream.description;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: InkWell(
@@ -1233,7 +1280,10 @@ class _LinkCard extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(7),
                       color: AppColors.surface,
@@ -1251,6 +1301,11 @@ class _LinkCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _addonHeadline(StremioLinkChoice choice, String installationName) {
+  final name = choice.stream.name;
+  return name == null || name.trim().isEmpty ? installationName : name;
 }
 
 String _countsLine(int links, int addons) =>

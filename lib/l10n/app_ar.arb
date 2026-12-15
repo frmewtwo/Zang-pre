@@ -3210,5 +3210,14 @@
 	"torboxCodec": "ترميز الفيديو",
 	"torboxFilterExclude": "استبعاد",
 	"torboxFilterPrefer": "تفضيل",
-	"torboxFilterOnly": "فقط"
+	"torboxFilterOnly": "فقط",
+	"torboxFormatting": "التنسيق",
+	"torboxNameTemplate": "قالب الاسم",
+	"torboxDescriptionTemplate": "قالب الوصف",
+	"torboxResetFormatting": "إعادة ضبط التنسيق",
+	"torboxFormattingReset": "أُعيد ضبط التنسيق",
+	"torboxLivePreview": "معاينة مباشرة",
+	"torboxCompactPreset": "مختصر",
+	"torboxDetailedPreset": "مفصّل",
+	"torboxDefaultPreview": "يُستخدم نص الإضافة الأصلي"
 }

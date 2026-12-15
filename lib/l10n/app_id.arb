@@ -3210,5 +3210,14 @@
 	"torboxCodec": "Kodek video",
 	"torboxFilterExclude": "Kecualikan",
 	"torboxFilterPrefer": "Utamakan",
-	"torboxFilterOnly": "Hanya"
+	"torboxFilterOnly": "Hanya",
+	"torboxFormatting": "Pemformatan",
+	"torboxNameTemplate": "Templat nama",
+	"torboxDescriptionTemplate": "Templat deskripsi",
+	"torboxResetFormatting": "Setel ulang format",
+	"torboxFormattingReset": "Format disetel ulang",
+	"torboxLivePreview": "Pratinjau langsung",
+	"torboxCompactPreset": "Ringkas",
+	"torboxDetailedPreset": "Terperinci",
+	"torboxDefaultPreview": "Menggunakan teks asli add-on"
 }

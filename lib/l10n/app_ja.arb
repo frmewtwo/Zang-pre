@@ -3059,5 +3059,14 @@
 	"torboxCodec": "動画コーデック",
 	"torboxFilterExclude": "除外",
 	"torboxFilterPrefer": "優先",
-	"torboxFilterOnly": "のみ"
+	"torboxFilterOnly": "のみ",
+	"torboxFormatting": "表示形式",
+	"torboxNameTemplate": "名前のテンプレート",
+	"torboxDescriptionTemplate": "説明のテンプレート",
+	"torboxResetFormatting": "表示形式をリセット",
+	"torboxFormattingReset": "表示形式をリセットしました",
+	"torboxLivePreview": "ライブプレビュー",
+	"torboxCompactPreset": "簡潔",
+	"torboxDetailedPreset": "詳細",
+	"torboxDefaultPreview": "アドオンの元のテキストを使用します"
 }

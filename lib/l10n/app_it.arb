@@ -3059,5 +3059,14 @@
 	"torboxCodec": "Codec video",
 	"torboxFilterExclude": "Escludi",
 	"torboxFilterPrefer": "Preferisci",
-	"torboxFilterOnly": "Solo"
+	"torboxFilterOnly": "Solo",
+	"torboxFormatting": "Formattazione",
+	"torboxNameTemplate": "Modello del nome",
+	"torboxDescriptionTemplate": "Modello della descrizione",
+	"torboxResetFormatting": "Ripristina formattazione",
+	"torboxFormattingReset": "Formattazione ripristinata",
+	"torboxLivePreview": "Anteprima in tempo reale",
+	"torboxCompactPreset": "Compatto",
+	"torboxDetailedPreset": "Dettagliato",
+	"torboxDefaultPreview": "Usa il testo originale del componente aggiuntivo"
 }

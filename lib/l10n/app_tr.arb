@@ -3210,5 +3210,14 @@
 	"torboxCodec": "Video kodeği",
 	"torboxFilterExclude": "Hariç tut",
 	"torboxFilterPrefer": "Tercih et",
-	"torboxFilterOnly": "Yalnızca"
+	"torboxFilterOnly": "Yalnızca",
+	"torboxFormatting": "Biçimlendirme",
+	"torboxNameTemplate": "Ad şablonu",
+	"torboxDescriptionTemplate": "Açıklama şablonu",
+	"torboxResetFormatting": "Biçimlendirmeyi sıfırla",
+	"torboxFormattingReset": "Biçimlendirme sıfırlandı",
+	"torboxLivePreview": "Canlı önizleme",
+	"torboxCompactPreset": "Kısa",
+	"torboxDetailedPreset": "Ayrıntılı",
+	"torboxDefaultPreview": "Eklentinin özgün metnini kullanır"
 }

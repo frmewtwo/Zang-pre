@@ -3059,5 +3059,14 @@
 	"torboxCodec": "Videocodec",
 	"torboxFilterExclude": "Ausschließen",
 	"torboxFilterPrefer": "Bevorzugen",
-	"torboxFilterOnly": "Nur"
+	"torboxFilterOnly": "Nur",
+	"torboxFormatting": "Formatierung",
+	"torboxNameTemplate": "Namensvorlage",
+	"torboxDescriptionTemplate": "Beschreibungsvorlage",
+	"torboxResetFormatting": "Formatierung zurücksetzen",
+	"torboxFormattingReset": "Formatierung zurückgesetzt",
+	"torboxLivePreview": "Live-Vorschau",
+	"torboxCompactPreset": "Kompakt",
+	"torboxDetailedPreset": "Detailliert",
+	"torboxDefaultPreview": "Verwendet den Originaltext des Add-ons"
 }
