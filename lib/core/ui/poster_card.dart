@@ -387,6 +387,7 @@ class _PosterCardState extends State<PosterCard> {
                 widget.logoItem!.landscapePoster?.trim().isNotEmpty != true &&
                 widget.logoItem!.banner?.trim().isNotEmpty == true &&
                 artUrl == widget.logoItem!.banner));
+    final rendersOverlayTitle = overlayTitle && widget.title.isNotEmpty;
     final artFit = BoxFit.cover;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final memW = (widget.cellWidth * dpr).round();
@@ -440,9 +441,7 @@ class _PosterCardState extends State<PosterCard> {
     if (_artUrl != artUrl || needsPalette != (_paletteRequest != null)) {
       _artUrl = artUrl;
       _paletteRequest = needsPalette ? Object() : null;
-      _extractedColor = needsPalette
-          ? PosterPaletteCache.lookup(artUrl)
-          : null;
+      _extractedColor = needsPalette ? PosterPaletteCache.lookup(artUrl) : null;
       _paletteUrl = _extractedColor == null ? null : artUrl;
     }
     final paletteRequest = _paletteRequest;
@@ -463,7 +462,7 @@ class _PosterCardState extends State<PosterCard> {
     );
     Widget networkArtwork(String url, [Set<String> failedUrls = const {}]) {
       // A custom URL gets exactly one silent retry with the real poster. The
-      // retry runs inside the same CachedNetworkImage error callback, so the
+      // retry runs inside the image's error builder, so the
       // layout never changes and a 404/timeout is invisible to the user.
       final fallbackUrl =
           originalArtUrl != null &&
@@ -471,30 +470,31 @@ class _PosterCardState extends State<PosterCard> {
               !failedUrls.contains(originalArtUrl)
           ? originalArtUrl
           : null;
-      return CachedNetworkImage(
-        imageUrl: url,
-        cacheManager: AppImageCache.manager,
-        httpHeaders: url == widget.imageUrl ? widget.headers : null,
-        memCacheWidth: memW,
+      final headers = url == widget.imageUrl ? widget.headers : null;
+      final isTv = sl.isRegistered<AppMode>() && sl<AppMode>().isTv;
+      return Image(
+        image: ResizeImage.resizeIfNeeded(
+          memW,
+          null,
+          CachedNetworkImageProvider(
+            url,
+            cacheManager: AppImageCache.manager,
+            headers: headers,
+          ),
+        ),
         fit: artFit,
-        fadeInDuration: sl.isRegistered<AppMode>() && sl<AppMode>().isTv
-            ? Duration.zero
-            // Match [imageFadeIn]'s 250ms so cached-network and native-image
-            // cards settle at the same speed while scrolling a row.
-            : const Duration(milliseconds: 250),
-        fadeInCurve: Curves.easeOut,
-        imageBuilder: paletteRequest == null
-            ? null
-            : (_, provider) {
-                _schedulePalette(
-                  url,
-                  paletteRequest,
-                  url == widget.imageUrl ? widget.headers : null,
-                );
-                return Image(image: provider, fit: artFit);
-              },
-        placeholder: (_, _) => ColoredBox(color: AppColors.surface2),
-        errorWidget: (_, _, _) {
+        gaplessPlayback: true,
+        frameBuilder: (context, child, frame, sync) {
+          if (frame != null) {
+            _schedulePalette(url, paletteRequest, headers);
+          }
+          if (sync) return child;
+          return ColoredBox(
+            color: AppColors.surface2,
+            child: isTv ? child : imageFadeIn(context, child, frame, sync),
+          );
+        },
+        errorBuilder: (_, _, _) {
           final failed = {...failedUrls, url};
           if (fallbackUrl != null) {
             // Show the original art in this frame, then rebuild so its labels
@@ -658,12 +658,10 @@ class _PosterCardState extends State<PosterCard> {
                                     children: [
                                       if (hasBottomBadges) ...[
                                         bottomBadges,
-                                        if (overlayTitle &&
-                                            widget.title.isNotEmpty)
+                                        if (rendersOverlayTitle)
                                           const SizedBox(height: 4),
                                       ],
-                                      if (overlayTitle &&
-                                          widget.title.isNotEmpty)
+                                      if (rendersOverlayTitle)
                                         ExcludeSemantics(
                                           excluding: !widget.showTitle,
                                           child: PosterCardTitle(
@@ -708,13 +706,16 @@ class _PosterCardState extends State<PosterCard> {
                 // follows the row.
                 SizedBox(
                   height: titleBoxHeight,
-                  child: PosterCardTitle(
-                    title: widget.title,
-                    logoItem: widget.logoItem,
-                    width: widget.cellWidth,
-                    maxHeight: titleBoxHeight,
-                    inside: false,
-                  ),
+                  // Keep the same artwork height on adaptive banner cards.
+                  child: rendersOverlayTitle
+                      ? null
+                      : PosterCardTitle(
+                          title: widget.title,
+                          logoItem: widget.logoItem,
+                          width: widget.cellWidth,
+                          maxHeight: titleBoxHeight,
+                          inside: false,
+                        ),
                 ),
               ],
             ],
