@@ -181,6 +181,26 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
             _torbox!.availabilityFor(choice.stream.infoHash)
       : null;
 
+  Iterable<String> _torrentHashes(StremioLinkGroup group) sync* {
+    for (final choice in group.choices) {
+      if (choice.stream.kind != StremioStreamKind.torrent) continue;
+      final hash = normalizeTorboxHash(choice.stream.infoHash);
+      if (hash != null) yield hash;
+    }
+  }
+
+  bool _hasPendingTorboxCheck(StremioLinkGroup group) {
+    final torbox = _torbox;
+    if (torbox == null || !torbox.isReady) return false;
+    return _torrentHashes(group).any(
+      (hash) =>
+          !_sheetAvailability.containsKey(hash) &&
+          (torbox.availabilityFor(hash) == TorboxAvailability.unknown ||
+              ((_checking || _checkTimer != null) &&
+                  !_checkedHashes.contains(hash))),
+    );
+  }
+
   void _queueCacheCheck() {
     final torbox = _torbox;
     final session = _session;
@@ -188,20 +208,23 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
         !torbox.isReady ||
         _dismissed ||
         _checking ||
-        _checkTimer != null)
+        _checkTimer != null) {
       return;
+    }
+    Iterable<String> uncheckedHashes() => _groups
+        .expand(_torrentHashes)
+        .where((hash) => !_checkedHashes.contains(hash));
+    // A timer represents real work so the footer can stop loading as soon as
+    // the final batch completes.
+    if (uncheckedHashes().isEmpty) return;
     _checkTimer = Timer(const Duration(milliseconds: 75), () async {
       _checkTimer = null;
       if (!mounted || _dismissed || !identical(session, _session)) return;
-      final pending = <String>{
-        for (final group in _groups)
-          for (final choice in group.choices)
-            if (choice.stream.kind == StremioStreamKind.torrent)
-              if (normalizeTorboxHash(choice.stream.infoHash)
-                  case final String hash)
-                if (!_checkedHashes.contains(hash)) hash,
-      };
-      if (pending.isEmpty) return;
+      final pending = uncheckedHashes().toSet();
+      if (pending.isEmpty) {
+        setState(() {});
+        return;
+      }
       _checkedHashes.addAll(pending);
       setState(() => _checking = true);
       final checked = await torbox.checkAvailability(pending);
@@ -310,49 +333,111 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     if (state == null) return null;
     final l10n = context.l10n;
     final cached = state == TorboxAvailability.cached;
-    final label = switch (state) {
-      TorboxAvailability.cached =>
-        '${l10n.torboxInstant} · ${l10n.torboxCached}',
-      TorboxAvailability.uncached => l10n.torboxUncached,
-      TorboxAvailability.unknown => l10n.torboxUnknown,
-    };
+    const mint = Color(0xFF34D399);
+    const emerald = Color(0xFF10B981);
+    const labelColor = Color(0xFF6EE7B7);
+    final neutral = AppColors.textTertiary;
+
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 4),
+      child: Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: cached
+            ? const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5)
+            : const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: cached
+              ? emerald.withValues(alpha: 0.14)
+              : Colors.white.withValues(alpha: 0.05),
+          border: Border.all(
+            color: cached
+                ? mint.withValues(alpha: 0.35)
+                : Colors.white.withValues(alpha: 0.10),
+          ),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: cached
+              ? [
+                  BoxShadow(
+                    color: emerald.withValues(alpha: 0.14),
+                    blurRadius: 8,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (cached)
+              SizedBox.square(
+                dimension: 13,
+                child: Center(
+                  child: identical(choice, _resolving)
+                      ? const SizedBox.square(
+                          dimension: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            color: mint,
+                          ),
+                        )
+                      : const Icon(Icons.bolt_rounded, size: 13, color: mint),
+                ),
+              )
+            else
+              Icon(
+                state == TorboxAvailability.uncached
+                    ? Icons.cloud_off_rounded
+                    : Icons.help_outline_rounded,
+                size: 12,
+                color: neutral,
+              ),
+            const SizedBox(width: 4),
             Flexible(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: cached
-                      ? AppColors.accent.withValues(alpha: 0.14)
-                      : null,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: cached ? 8 : 0,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    label,
-                    style: AppText.caption.copyWith(
-                      color: cached ? AppColors.accent : AppColors.textTertiary,
-                      fontWeight: FontWeight.w700,
+              child: cached
+                  ? Text.rich(
+                      TextSpan(
+                        text: l10n.torboxInstant,
+                        children: [
+                          TextSpan(
+                            text: ' · ',
+                            style: TextStyle(
+                              color: mint.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          TextSpan(
+                            text: l10n.torboxCached,
+                            style: const TextStyle(
+                              color: mint,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: AppText.caption.copyWith(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: labelColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                    )
+                  : Text(
+                      state == TorboxAvailability.uncached
+                          ? l10n.torboxUncached
+                          : l10n.torboxUnknown,
+                      style: AppText.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: neutral,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
                     ),
-                  ),
-                ),
-              ),
             ),
-            if (identical(choice, _resolving)) ...[
-              const SizedBox(width: 8),
-              const SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ],
           ],
         ),
       ),
@@ -372,6 +457,11 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     // clamp anyway so a removed addon can't point past the end.
     final tab = _tab.clamp(0, _groups.length);
     final visible = tab == 0 ? _groups : [_groups[tab - 1]];
+    final visibleHasPending = visible.any(_hasPendingTorboxCheck);
+    final torboxCheckingVisible =
+        _checking || _checkTimer != null || visibleHasPending;
+    final showTorboxChecking =
+        _checking || (_checkTimer != null && visibleHasPending);
     // One flat row list for a single virtualized ListView: headers, cards,
     // placeholders and footers are all items, so a 300-link addon still only
     // builds what's on screen.
@@ -398,13 +488,16 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     for (final group in visible) {
       final choices = playableByGroup[group]!;
       rows.add(_HeaderRow(group: group, count: choices.length));
-      if (group.state == StremioLinkGroupState.pending && choices.isEmpty) {
-        rows.add(const _PendingRow());
-      }
-      if ((group.state == StremioLinkGroupState.error ||
-              group.state == StremioLinkGroupState.stale) &&
-          choices.isEmpty) {
-        rows.add(_ErrorRow(group: group));
+      if (choices.isEmpty) {
+        if (group.state == StremioLinkGroupState.pending ||
+            _hasPendingTorboxCheck(group)) {
+          rows.add(const _PendingRow());
+        } else if (group.state == StremioLinkGroupState.error ||
+            group.state == StremioLinkGroupState.stale) {
+          rows.add(_ErrorRow(group: group));
+        } else {
+          rows.add(const _EmptyRow());
+        }
       }
       for (final choice in choices) {
         rows.add(
@@ -415,14 +508,8 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
           ),
         );
       }
-      if (choices.isEmpty &&
-          group.state != StremioLinkGroupState.pending &&
-          group.state != StremioLinkGroupState.error &&
-          group.state != StremioLinkGroupState.stale) {
-        rows.add(const _EmptyRow());
-      }
     }
-    if (_done && !_checking && playable.isEmpty) {
+    if (_done && !torboxCheckingVisible && playable.isEmpty) {
       // An error row already carries its own retry; the footer button is
       // only for the silent-empty case.
       final hasErrorRow = visible.any(
@@ -440,7 +527,14 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
           _stopPreparation();
         }
       },
-      child: _buildContent(context, error, tab, playable, rows),
+      child: _buildContent(
+        context,
+        error,
+        tab,
+        playable,
+        rows,
+        showTorboxChecking: showTorboxChecking,
+      ),
     );
   }
 
@@ -449,8 +543,9 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
     String? error,
     int tab,
     List<StremioLinkChoice> playable,
-    List<_SheetRow> rows,
-  ) {
+    List<_SheetRow> rows, {
+    required bool showTorboxChecking,
+  }) {
     final l10n = context.l10n;
     return SafeArea(
       child: SizedBox(
@@ -544,7 +639,7 @@ class _StremioLinksSheetState extends State<_StremioLinksSheet> {
                 ],
               ),
             ),
-            if (_checking)
+            if (showTorboxChecking)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
