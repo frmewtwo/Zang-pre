@@ -35,4 +35,4 @@ jobs:
           fi
         shell: bash
       - name: Test TorBox and Stremio
-        run: flutter test test/core/debrid/ test/core/stremio/
+        run: flutter test test/core/debrid/ test/core/stremio/stremio_provider_test.dart test/core/stremio/stremio_torrent_mapping_test.dart

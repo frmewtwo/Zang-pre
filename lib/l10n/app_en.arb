@@ -1044,7 +1044,6 @@
 	"otherApps": "Other apps",
 	"seeAll2": "See All",
 	"webView": "WebView",
-	"openInBrowser": "Open in browser",
 	"markAsRead": "Mark as read",
 	"copyLink": "Copy link",
 	"removeTracking": "Remove tracking",
@@ -1952,8 +1951,6 @@
 	"libraryBundle": "Library",
 	"myListAndContinueWatching": "My List and Continue Watching",
 	"appSettingsBundle": "App settings",
-	"notificationsBundle": "Notifications",
-	"subscribedShowsAndNotifications": "Subscribed shows and your notifications list",
 	"notificationsBundle": "Notifications",
 	"subscribedShowsAndNotifications": "Subscribed shows and your notifications list",
 	"playerSubtitlesQualityPreferences": "Player, subtitles, quality and preferences",
@@ -3638,6 +3635,18 @@
 	"downloadLiveUpdates": "Live download updates",
 	"downloadLiveUpdatesSubtitle": "Show active download progress on supported Android system surfaces.",
 	"downloadLiveUpdatesSettings": "System Live Update settings",
+	"playerTorrentFindingPeers": "Finding peers…",
+	"playerTorrentBuffering": "Buffering {percent}%",
+	"@playerTorrentBuffering": {
+		"placeholders": {
+			"percent": {
+				"type": "String"
+			}
+		}
+	},
+	"playerTorrentStarting": "Starting…",
+	"playerTorrentWifiOnly": "Torrents are set to Wi-Fi only. Turn on mobile data for torrents in Settings › Torrents.",
+	"playerTorrentFailed": "Couldn't stream this torrent — no peers or it timed out. Try another source.",
 	"torboxInstant": "TorBox Instant",
 	"torboxConnectedInstant": "Connected · Instant",
 	"torboxAccount": "Account",
