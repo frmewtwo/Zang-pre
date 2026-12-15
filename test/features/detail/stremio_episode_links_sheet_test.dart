@@ -193,6 +193,9 @@ void main() {
     testWidgets('cached TorBox rows with custom templates = $custom', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      server.videoSize = 1073741824;
       server.torrent = true;
       final prefs = await tester.runAsync(() async {
         final box = await Hive.openBox<dynamic>(TorboxPrefs.boxName);
@@ -212,7 +215,26 @@ void main() {
       await openSheet(tester, () => picked, (value) => picked = value);
       await tester.pumpAndSettle();
 
-      expect(find.text('BEST MATCH'), findsOneWidget);
+      final eyebrow = find.text('BEST MATCH');
+      final badges = find.text('TorBox Instant · CACHED', findRichText: true);
+      final size = find.text('SIZE 1.0 GB');
+      expect(eyebrow, findsOneWidget);
+      expect(badges, findsNWidgets(2));
+      expect(size, findsOneWidget);
+
+      expect(
+        tester.getCenter(badges.first).dy,
+        closeTo(tester.getCenter(eyebrow).dy, 2),
+      );
+
+      final metadataRow = find.ancestor(of: size, matching: find.byType(Wrap));
+      final streamBadge = find.descendant(of: metadataRow, matching: badges);
+      expect(streamBadge, findsOneWidget);
+      final streamDescription = find.text(custom ? 'Via Test Addon' : 'WEB-DL');
+      expect(
+        tester.getTopLeft(streamBadge).dy,
+        greaterThan(tester.getBottomLeft(streamDescription.last).dy),
+      );
       if (custom) {
         expect(find.text('2160p TB'), findsNWidgets(2));
         expect(find.text('Via Test Addon'), findsNWidgets(2));

@@ -7,10 +7,72 @@ import '../../core/debrid/torbox_api_client.dart';
 import '../../core/debrid/torbox_instant_service.dart';
 import '../../core/debrid/torbox_stream_formatter.dart';
 import '../../core/di/injector.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text.dart';
 import '../../core/ui/settings_search_target.dart';
 import '../../core/ui/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'settings_scaffold.dart';
+
+Future<T?> _showTorboxDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) => showDialog<T>(
+  context: context,
+  builder: (context) {
+    final theme = Theme.of(context);
+    final accent = AppColors.accent;
+    return Theme(
+      data: theme.copyWith(
+        dialogTheme: theme.dialogTheme.copyWith(
+          backgroundColor: SettingsPresentation.sheetColor(context),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: SettingsPresentation.borderColor(context)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: SettingsPresentation.subtitleColor(context),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: accent.computeLuminance() > .179
+                ? Colors.black
+                : Colors.white,
+            shape: const StadiumBorder(),
+          ),
+        ),
+        progressIndicatorTheme: theme.progressIndicatorTheme.copyWith(
+          color: accent,
+        ),
+      ),
+      child: Builder(builder: builder),
+    );
+  },
+);
+
+InputDecoration _tonalInput(BuildContext context, String hint) {
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide(color: SettingsPresentation.borderColor(context)),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: SettingsPresentation.subtitleColor(context)),
+    filled: true,
+    fillColor: AppColors.surface2,
+    contentPadding: const EdgeInsets.all(14),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: border.copyWith(
+      borderSide: BorderSide(color: AppColors.accent, width: 1.5),
+    ),
+  );
+}
 
 class TorboxSettingsScreen extends StatefulWidget {
   const TorboxSettingsScreen({super.key});
@@ -69,7 +131,7 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
   Future<void> _signIn() => _run(() async {
     final auth = await _torbox.api.startDeviceAuth();
     if (!mounted) return;
-    final key = await showDialog<String>(
+    final key = await _showTorboxDialog<String>(
       context: context,
       builder: (_) => _DeviceAuthDialog(api: _torbox.api, auth: auth),
     );
@@ -77,7 +139,7 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
   });
 
   Future<void> _enterApiKey() => _run(() async {
-    final key = await showDialog<String>(
+    final key = await _showTorboxDialog<String>(
       context: context,
       builder: (_) => const _ApiKeyDialog(),
     );
@@ -97,7 +159,7 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
     onTap: _busy
         ? null
         : () => _run(() async {
-            final value = await showDialog<T>(
+            final value = await _showTorboxDialog<T>(
               context: context,
               builder: (context) => SimpleDialog(
                 title: Text(title),
@@ -111,6 +173,9 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
                             option.key == selected
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_unchecked,
+                            color: option.key == selected
+                                ? AppColors.accent
+                                : SettingsPresentation.subtitleColor(context),
                           ),
                           const SizedBox(width: 12),
                           Flexible(child: Text(option.value)),
@@ -129,7 +194,7 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
     final current = name
         ? prefs.streamNameTemplate
         : prefs.streamDescriptionTemplate;
-    final value = await showDialog<String>(
+    final value = await _showTorboxDialog<String>(
       context: context,
       builder: (_) => _StreamTemplateDialog(initial: current, name: name),
     );
@@ -177,7 +242,7 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
       body: SettingsSearchList(
         padding: const EdgeInsets.only(top: 4, bottom: 28),
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) LinearProgressIndicator(color: AppColors.accent),
           SettingsSectionLabel(l10n.torboxAccount, first: true),
           SettingsCard(
             children: [
@@ -369,7 +434,11 @@ class _TorboxSettingsScreenState extends State<TorboxSettingsScreen> {
     subtitleMaxLines: null,
     onTap: onChanged == null ? null : () => onChanged(!value),
     trailing: ExcludeFocus(
-      child: Switch.adaptive(value: value, onChanged: onChanged),
+      child: Switch.adaptive(
+        value: value,
+        onChanged: onChanged,
+        activeTrackColor: useMobileSettings ? null : AppColors.accent,
+      ),
     ),
   );
 }
@@ -431,7 +500,7 @@ class _StreamTemplateDialogState extends State<_StreamTemplateDialog> {
     final preset = widget.name
         ? TorboxStreamFormatter.compactNameTemplate
         : TorboxStreamFormatter.detailedDescriptionTemplate;
-    final palette = Theme.of(context).colorScheme;
+    final caption = AppText.caption.copyWith(color: AppColors.textSecondary);
     const mono = TextStyle(fontFamily: 'monospace');
     return AlertDialog(
       scrollable: true,
@@ -445,70 +514,99 @@ class _StreamTemplateDialogState extends State<_StreamTemplateDialog> {
             TextField(
               controller: _editor,
               style: mono,
+              cursorColor: AppColors.accent,
               minLines: widget.name ? 1 : 3,
               maxLines: widget.name ? 1 : 8,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: title,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: _tonalInput(context, title),
             ),
             const SizedBox(height: 12),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _editor,
+              builder: (context, value, _) {
+                final preview = TorboxStreamFormatter.renderTemplate(
+                  value.text,
+                  TorboxStreamFormatter.samplePreviewValues,
+                  singleLine: widget.name,
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _TemplateChip(
+                          label: l10n.defaultLabel,
+                          selected: value.text.trim().isEmpty,
+                          onPressed: _editor.clear,
+                        ),
+                        _TemplateChip(
+                          label: widget.name
+                              ? l10n.torboxCompactPreset
+                              : l10n.torboxDetailedPreset,
+                          selected: value.text == preset,
+                          onPressed: () => _editor.value = TextEditingValue(
+                            text: preset,
+                            selection: TextSelection.collapsed(
+                              offset: preset.length,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface2,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: SettingsPresentation.borderColor(context),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.torboxLivePreview.toUpperCase(),
+                            style: caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            preview ?? l10n.torboxDefaultPreview,
+                            style: preview == null
+                                ? caption.copyWith(
+                                    fontStyle: FontStyle.italic,
+                                    color: SettingsPresentation.subtitleColor(
+                                      context,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text('Insert variable', style: caption),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
-              children: [
-                ActionChip(
-                  label: Text(l10n.defaultLabel),
-                  onPressed: _editor.clear,
-                ),
-                ActionChip(
-                  label: Text(
-                    widget.name
-                        ? l10n.torboxCompactPreset
-                        : l10n.torboxDetailedPreset,
-                  ),
-                  onPressed: () => _editor.value = TextEditingValue(
-                    text: preset,
-                    selection: TextSelection.collapsed(offset: preset.length),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.torboxLivePreview,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: palette.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _editor,
-                builder: (context, value, _) => Text(
-                  TorboxStreamFormatter.renderTemplate(
-                        value.text,
-                        TorboxStreamFormatter.samplePreviewValues,
-                        singleLine: widget.name,
-                      ) ??
-                      l10n.torboxDefaultPreview,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              runSpacing: 8,
               children: [
                 for (final token
                     in widget.name ? _nameVariables : _descriptionVariables)
-                  ActionChip(
-                    label: Text(token, style: mono.copyWith(fontSize: 11)),
+                  _TemplateChip(
+                    label: token,
+                    monospace: true,
                     onPressed: () => _insert(token),
                   ),
               ],
@@ -526,6 +624,53 @@ class _StreamTemplateDialogState extends State<_StreamTemplateDialog> {
           child: Text(l10n.save),
         ),
       ],
+    );
+  }
+}
+
+class _TemplateChip extends StatelessWidget {
+  const _TemplateChip({
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+    this.monospace = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool selected;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accent;
+    final foreground = selected ? accent : AppColors.textSecondary;
+    return Semantics(
+      selected: monospace ? null : selected,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: foreground,
+          backgroundColor: selected
+              ? accent.withValues(alpha: 0.18)
+              : AppColors.surface2,
+          shape: const StadiumBorder(),
+          side: BorderSide(
+            color: selected
+                ? accent.withValues(alpha: 0.55)
+                : SettingsPresentation.borderColor(context),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: AppText.caption.copyWith(
+            fontFamily: monospace ? 'monospace' : null,
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        child: Text(label),
+      ),
     );
   }
 }
@@ -555,9 +700,12 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
     }
 
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.torboxEnterKey),
       content: TextField(
         controller: _key,
+        cursorColor: AppColors.accent,
+        decoration: _tonalInput(context, l10n.apiKeyLabel),
         autofocus: true,
         obscureText: true,
         autocorrect: false,
@@ -649,13 +797,24 @@ class _DeviceAuthDialogState extends State<_DeviceAuthDialog> {
         children: [
           Text(l10n.torboxDeviceInstructions),
           const SizedBox(height: 12),
-          SelectableText(
-            widget.auth.userCode,
-            style: Theme.of(context).textTheme.headlineMedium,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.surface2,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: SettingsPresentation.borderColor(context),
+              ),
+            ),
+            child: SelectableText(
+              widget.auth.userCode,
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontFamily: 'monospace'),
+            ),
           ),
           const SizedBox(height: 8),
           const SelectableText(TorboxApiClient.deviceUrl),
-          TextButton.icon(
+          FilledButton.icon(
             autofocus: true,
             onPressed: () async {
               await Clipboard.setData(
