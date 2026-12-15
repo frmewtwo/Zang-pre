@@ -9,6 +9,7 @@ import '../models/media_item.dart';
 import '../models/provider_info.dart';
 import '../models/video_source.dart';
 import '../provider/base_provider.dart';
+import 'stremio_link_session.dart';
 import 'stremio_manager.dart';
 import 'stremio_ref.dart';
 import 'stremio_stream_mapping.dart';
