@@ -3071,6 +3071,8 @@
   "settingsPosterAudioLabel": "تسمية الترجمة والدبلجة",
   "settingsPosterAdultLabel": "تصنيف ‎18+",
   "settingsPosterProgress": "تقدم المشاهدة",
+  "settingsPosterStatusBadge": "شارة حالة القائمة",
+  "settingsPosterStatusBadgeSubtitle": "عرض شارات الحالة على بطاقات قائمتي",
   "settingsHomeBanner": "لافتة الصفحة الرئيسية",
   "settingsNavigationStyle": "نمط التنقل",
   "settingsGlassQuality": "جودة التأثير الزجاجي",

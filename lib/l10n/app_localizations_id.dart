@@ -6346,6 +6346,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsPosterProgress => 'Progres menonton';
 
   @override
+  String get settingsPosterStatusBadge => 'Lencana status daftar';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Tampilkan lencana status pada kartu Daftar Saya';
+
+  @override
   String get settingsHomeBanner => 'Banner Beranda';
 
   @override

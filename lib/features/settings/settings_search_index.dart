@@ -1337,6 +1337,11 @@ List<_MobileLeafGroup> _mobileLeafGroups(AppLocalizations l) => [
       ('genres', l.genres, ''),
       ('settingsPosterAdultLabel', l.settingsPosterAdultLabel, ''),
       ('settingsPosterProgress', l.settingsPosterProgress, ''),
+      (
+        'settingsPosterStatusBadge',
+        l.settingsPosterStatusBadge,
+        'my list watching reading planning completed paused dropped',
+      ),
     ],
     null,
   ),

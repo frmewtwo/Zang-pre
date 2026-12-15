@@ -3467,6 +3467,8 @@
   "settingsPosterAudioLabel": "Sub / dub label",
   "settingsPosterAdultLabel": "18+ rating",
   "settingsPosterProgress": "Watch progress",
+  "settingsPosterStatusBadge": "List status badge",
+  "settingsPosterStatusBadgeSubtitle": "Show status pills on My List cards",
   "settingsHomeBanner": "Home banner",
   "settingsNavigationStyle": "Navigation style",
   "settingsGlassQuality": "Glass quality",

@@ -6359,6 +6359,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsPosterProgress => 'Avanzamento della visione';
 
   @override
+  String get settingsPosterStatusBadge => 'Badge di stato della lista';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Mostra i badge di stato sulle schede di La mia lista';
+
+  @override
   String get settingsHomeBanner => 'Banner della Home';
 
   @override

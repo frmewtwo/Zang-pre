@@ -11038,6 +11038,18 @@ abstract class AppLocalizations {
   /// **'Watch progress'**
   String get settingsPosterProgress;
 
+  /// No description provided for @settingsPosterStatusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'List status badge'**
+  String get settingsPosterStatusBadge;
+
+  /// No description provided for @settingsPosterStatusBadgeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show status pills on My List cards'**
+  String get settingsPosterStatusBadgeSubtitle;
+
   /// No description provided for @settingsHomeBanner.
   ///
   /// In en, this message translates to:

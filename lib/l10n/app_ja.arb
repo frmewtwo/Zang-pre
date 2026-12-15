@@ -2920,6 +2920,8 @@
   "settingsPosterAudioLabel": "字幕・吹替ラベル",
   "settingsPosterAdultLabel": "18歳以上の表示",
   "settingsPosterProgress": "視聴の進み具合",
+  "settingsPosterStatusBadge": "リストのステータスバッジ",
+  "settingsPosterStatusBadgeSubtitle": "マイリストのカードにステータスバッジを表示する",
   "settingsHomeBanner": "ホームバナー",
   "settingsNavigationStyle": "ナビゲーションのスタイル",
   "settingsGlassQuality": "ガラス効果の品質",

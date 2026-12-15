@@ -2920,6 +2920,8 @@
   "settingsPosterAudioLabel": "Untertitel- und Synchro-Label",
   "settingsPosterAdultLabel": "18+-Einstufung",
   "settingsPosterProgress": "Wiedergabefortschritt",
+  "settingsPosterStatusBadge": "Listenstatus",
+  "settingsPosterStatusBadgeSubtitle": "Status-Badges auf Karten in „Meine Liste“ anzeigen",
   "settingsHomeBanner": "Startseitenbanner",
   "settingsNavigationStyle": "Navigationsstil",
   "settingsGlassQuality": "Glasqualität",

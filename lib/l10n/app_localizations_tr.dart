@@ -6341,6 +6341,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsPosterProgress => 'İzleme ilerlemesi';
 
   @override
+  String get settingsPosterStatusBadge => 'Liste durum rozeti';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Listem kartlarında durum rozetlerini göster';
+
+  @override
   String get settingsHomeBanner => 'Ana sayfa afişi';
 
   @override

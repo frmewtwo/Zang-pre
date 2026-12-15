@@ -6406,6 +6406,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsPosterProgress => 'تقدم المشاهدة';
 
   @override
+  String get settingsPosterStatusBadge => 'شارة حالة القائمة';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'عرض شارات الحالة على بطاقات قائمتي';
+
+  @override
   String get settingsHomeBanner => 'لافتة الصفحة الرئيسية';
 
   @override

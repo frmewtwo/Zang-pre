@@ -26,6 +26,7 @@ import '../../l10n/l10n.dart';
 import '../../core/tracker/tracker_hub.dart';
 import '../../core/tv/tv_poster_tile.dart';
 import '../../core/tv/tv_shell_tab_scope.dart';
+import '../../core/ui/list_status_badge.dart';
 import '../../core/ui/poster_card.dart';
 import '../../core/poster_source/custom_poster_prefs.dart';
 import '../../core/ui/list_status_sheet.dart';
@@ -766,6 +767,15 @@ class _MyListScreenTvState extends State<MyListScreenTv> {
       logoItem: entry.item,
       surface: CustomPosterSurface.library,
       topLeftBadge: behindLabel(entry, context.l10n.comingSoonShort),
+      statusBadge: switch (entry.status) {
+        final status? => ListStatusBadge(
+          status: status,
+          reading:
+              entry.item.type == ProviderType.manga ||
+              entry.item.type == ProviderType.novel,
+        ),
+        null => null,
+      },
       topRightBadge: entry.item.sourceId == stremioSourceId
           ? const StremioLibraryBadge()
           : entry.isPrivate
@@ -890,6 +900,7 @@ class _FilterChips extends StatelessWidget {
   final VoidCallback onCycleSort;
   final VoidCallback onToggleSortDir;
   final VoidCallback? onShuffle;
+
   /// All, status and category tab ids, in the order they show.
   final List<String> tabIds;
   final VoidCallback? onArrange;

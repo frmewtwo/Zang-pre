@@ -6320,6 +6320,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPosterProgress => 'Watch progress';
 
   @override
+  String get settingsPosterStatusBadge => 'List status badge';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Show status pills on My List cards';
+
+  @override
   String get settingsHomeBanner => 'Home banner';
 
   @override

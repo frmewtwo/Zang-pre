@@ -6370,6 +6370,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsPosterProgress => 'Wiedergabefortschritt';
 
   @override
+  String get settingsPosterStatusBadge => 'Listenstatus';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Status-Badges auf Karten in „Meine Liste“ anzeigen';
+
+  @override
   String get settingsHomeBanner => 'Startseitenbanner';
 
   @override

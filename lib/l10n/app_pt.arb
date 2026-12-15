@@ -3071,6 +3071,8 @@
   "settingsPosterAudioLabel": "Rótulo de legendas e dublagem",
   "settingsPosterAdultLabel": "Classificação 18+",
   "settingsPosterProgress": "Progresso de reprodução",
+  "settingsPosterStatusBadge": "Selo de status da lista",
+  "settingsPosterStatusBadgeSubtitle": "Mostrar selos de status nos cartões da Minha lista",
   "settingsHomeBanner": "Banner da tela inicial",
   "settingsNavigationStyle": "Estilo de navegação",
   "settingsGlassQuality": "Qualidade do efeito de vidro",

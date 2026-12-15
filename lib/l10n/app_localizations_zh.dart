@@ -6184,6 +6184,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPosterProgress => '观看进度';
 
   @override
+  String get settingsPosterStatusBadge => '列表状态徽章';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => '在“我的列表”卡片上显示状态徽章';
+
+  @override
   String get settingsHomeBanner => '首页横幅';
 
   @override
@@ -11589,6 +11595,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsPosterProgress => '觀看進度';
+
+  @override
+  String get settingsPosterStatusBadge => '清單狀態徽章';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => '在「我的清單」卡片上顯示狀態徽章';
 
   @override
   String get settingsHomeBanner => '首頁橫幅';

@@ -46,6 +46,7 @@ class PosterCard extends StatefulWidget {
     this.isAdult = false,
     this.progressBadge,
     this.topRightBadge,
+    this.statusBadge,
     this.wideOverride,
     this.surface,
   });
@@ -88,6 +89,7 @@ class PosterCard extends StatefulWidget {
   final bool isAdult;
   final String? progressBadge;
   final Widget? topRightBadge;
+  final Widget? statusBadge;
 
   /// Home catalogue artwork can declare its shape independently of preferences.
   final bool? wideOverride;
@@ -379,6 +381,22 @@ class _PosterCardState extends State<PosterCard> {
     // parent gets the tap. (D-pad is unaffected; it never uses the arena.)
     final interactive = widget.onTap != null || widget.onLongPress != null;
     final prefs = _posterPrefs;
+    final count = (prefs?.posterBehindBadge ?? true)
+        ? widget.topLeftBadge
+        : null;
+    final dub = (prefs?.posterAudioBadge ?? true) ? widget.dubBadge : null;
+    final quality = widget.qualityBadge;
+    final score = widget.scoreBadge;
+    final ratingOrQuality =
+        quality != null && (prefs?.posterQualityBadge ?? true)
+        ? _PosterTag(quality)
+        : score != null && quality == null && (prefs?.posterScoreBadge ?? true)
+        ? _ScoreTag(score)
+        : null;
+    final status = (prefs?.posterStatusBadge ?? true)
+        ? widget.statusBadge
+        : null;
+    final source = widget.topRightBadge;
     final hasBottomBadges =
         !hideLabels &&
         (widget.tags.isNotEmpty ||
@@ -503,62 +521,21 @@ class _PosterCardState extends State<PosterCard> {
                           decoration: BoxDecoration(gradient: _posterTextScrim),
                         ),
                       if (!hideLabels &&
-                          (widget.topRightBadge != null ||
-                          (widget.qualityBadge != null &&
-                              (prefs?.posterQualityBadge ?? true)) ||
-                          (widget.scoreBadge != null &&
-                              widget.qualityBadge == null &&
-                              (prefs?.posterScoreBadge ?? true))))
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (widget.qualityBadge != null &&
-                                  (prefs?.posterQualityBadge ?? true))
-                                _PosterTag(widget.qualityBadge!)
-                              else if (widget.scoreBadge != null &&
-                                  widget.qualityBadge == null &&
-                                  (prefs?.posterScoreBadge ?? true))
-                                _ScoreTag(widget.scoreBadge!),
-                              if (widget.topRightBadge != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 4),
-                                  child: IgnorePointer(
-                                    child: widget.topRightBadge!,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      if (!hideLabels &&
-                          ((widget.topLeftBadge != null &&
-                              (prefs?.posterBehindBadge ?? true)) ||
-                          (widget.dubBadge != null &&
-                              (prefs?.posterAudioBadge ?? true))))
+                          (count != null ||
+                              dub != null ||
+                              ratingOrQuality != null ||
+                              status != null ||
+                              source != null))
                         Positioned(
                           top: 6,
                           left: 6,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (widget.topLeftBadge != null &&
-                                  (prefs?.posterBehindBadge ?? true))
-                                _CountChip(widget.topLeftBadge!),
-                              if (widget.dubBadge != null &&
-                                  (prefs?.posterAudioBadge ?? true))
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    left:
-                                        widget.topLeftBadge != null &&
-                                            (prefs?.posterBehindBadge ?? true)
-                                        ? 4
-                                        : 0,
-                                  ),
-                                  child: _PosterTag(widget.dubBadge!),
-                                ),
-                            ],
+                          right: 6,
+                          child: _PosterTopBadges(
+                            count: count,
+                            dub: dub,
+                            ratingOrQuality: ratingOrQuality,
+                            status: status,
+                            source: source,
                           ),
                         ),
                       if (overlayTitle || hasBottomBadges || hasRightBadges)
@@ -843,6 +820,89 @@ double posterGridAspect(BuildContext context) => posterCellAspect(
 ///
 /// Carried as 0-100 because that is what the catalogues agree on, shown out of
 /// 10 because that is what people read a rating as.
+class _PosterTopBadges extends StatelessWidget {
+  const _PosterTopBadges({
+    this.count,
+    this.dub,
+    this.ratingOrQuality,
+    this.status,
+    this.source,
+  });
+
+  final String? count;
+  final String? dub;
+  final Widget? ratingOrQuality;
+  final Widget? status;
+  final Widget? source;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLeft = count != null || dub != null;
+    final hasRight =
+        ratingOrQuality != null || status != null || source != null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        // On compact cards the count moves down a line to give the pill room.
+        final stackLeft =
+            hasLeft && status != null && width < (source == null ? 112 : 140);
+        final left = ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: hasRight && !stackLeft ? width * 0.45 : width,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (count case final label?) Flexible(child: _CountChip(label)),
+              if (dub case final label?) Flexible(child: _PosterTag(label)),
+            ],
+          ),
+        );
+        final right = Align(
+          alignment: Alignment.topRight,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            textDirection: TextDirection.ltr,
+            spacing: 4,
+            children: [
+              if (ratingOrQuality case final badge?)
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: badge),
+                ),
+              if (status case final badge?) Flexible(flex: 3, child: badge),
+              if (source case final badge?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: width * 0.35),
+                  child: IgnorePointer(child: badge),
+                ),
+            ],
+          ),
+        );
+        if (!hasLeft) return right;
+        if (!hasRight) return Align(alignment: Alignment.topLeft, child: left);
+        if (stackLeft) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            textDirection: TextDirection.ltr,
+            spacing: 4,
+            children: [right, left],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          textDirection: TextDirection.ltr,
+          spacing: 4,
+          children: [
+            left,
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _ScoreTag extends StatelessWidget {
   const _ScoreTag(this.score);
 
@@ -911,7 +971,7 @@ class _CountChip extends StatelessWidget {
         text,
         maxLines: 1,
         softWrap: false,
-        overflow: TextOverflow.visible,
+        overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: AppText.fontFamily,

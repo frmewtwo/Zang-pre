@@ -6371,6 +6371,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsPosterProgress => 'Progression du visionnage';
 
   @override
+  String get settingsPosterStatusBadge => 'Badge de statut de la liste';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Afficher les badges de statut sur les cartes de Ma liste';
+
+  @override
   String get settingsHomeBanner => 'Bannière d’accueil';
 
   @override

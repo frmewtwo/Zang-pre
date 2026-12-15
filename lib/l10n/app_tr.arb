@@ -3071,6 +3071,8 @@
   "settingsPosterAudioLabel": "Altyazı ve dublaj etiketi",
   "settingsPosterAdultLabel": "18+ derecelendirmesi",
   "settingsPosterProgress": "İzleme ilerlemesi",
+  "settingsPosterStatusBadge": "Liste durum rozeti",
+  "settingsPosterStatusBadgeSubtitle": "Listem kartlarında durum rozetlerini göster",
   "settingsHomeBanner": "Ana sayfa afişi",
   "settingsNavigationStyle": "Gezinme stili",
   "settingsGlassQuality": "Cam efekti kalitesi",

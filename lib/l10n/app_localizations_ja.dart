@@ -6226,6 +6226,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPosterProgress => '視聴の進み具合';
 
   @override
+  String get settingsPosterStatusBadge => 'リストのステータスバッジ';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'マイリストのカードにステータスバッジを表示する';
+
+  @override
   String get settingsHomeBanner => 'ホームバナー';
 
   @override

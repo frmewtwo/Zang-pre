@@ -41,6 +41,7 @@ import '../../core/ui/placement_slide.dart';
 import '../../core/ui/animation_prefs.dart';
 import 'animated_library_grid.dart';
 import '../../core/ui/disintegrating_poster.dart';
+import '../../core/ui/list_status_badge.dart';
 import '../../core/ui/poster_card.dart';
 import '../../core/poster_source/custom_poster_prefs.dart';
 import '../../core/ui/series_stacked_cover.dart';
@@ -1543,6 +1544,15 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       logoItem: entry.item,
       surface: CustomPosterSurface.library,
       topLeftBadge: behindLabel(entry, context.l10n.comingSoonShort),
+      statusBadge: switch (entry.status) {
+        final status? => ListStatusBadge(
+          status: status,
+          reading:
+              entry.item.type == ProviderType.manga ||
+              entry.item.type == ProviderType.novel,
+        ),
+        null => null,
+      },
       topRightBadge: entry is SeriesCardEntry
           ? null
           : isMyList && entry.item.sourceId == stremioSourceId

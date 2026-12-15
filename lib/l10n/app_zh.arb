@@ -2920,6 +2920,8 @@
   "settingsPosterAudioLabel": "字幕与配音标签",
   "settingsPosterAdultLabel": "18+ 分级",
   "settingsPosterProgress": "观看进度",
+  "settingsPosterStatusBadge": "列表状态徽章",
+  "settingsPosterStatusBadgeSubtitle": "在“我的列表”卡片上显示状态徽章",
   "settingsHomeBanner": "首页横幅",
   "settingsNavigationStyle": "导航样式",
   "settingsGlassQuality": "玻璃效果质量",

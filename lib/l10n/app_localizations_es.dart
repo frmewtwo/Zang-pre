@@ -6362,6 +6362,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsPosterProgress => 'Progreso de reproducción';
 
   @override
+  String get settingsPosterStatusBadge => 'Insignia de estado de la lista';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Mostrar insignias de estado en las tarjetas de Mi lista';
+
+  @override
   String get settingsHomeBanner => 'Banner de inicio';
 
   @override

@@ -26,6 +26,7 @@ class TvPosterTile extends StatelessWidget {
     this.isAdult = false,
     this.progressBadge,
     this.topRightBadge,
+    this.statusBadge,
     this.logoItem,
     this.surface,
     required this.onTap,
@@ -48,6 +49,7 @@ class TvPosterTile extends StatelessWidget {
   final bool isAdult;
   final String? progressBadge;
   final Widget? topRightBadge;
+  final Widget? statusBadge;
   final MediaItem? logoItem;
   final CustomPosterSurface? surface;
 
@@ -106,6 +108,7 @@ class TvPosterTile extends StatelessWidget {
                     isAdult: isAdult,
                     progressBadge: progressBadge,
                     topRightBadge: topRightBadge,
+                    statusBadge: statusBadge,
                     cellWidth: constraints.maxWidth,
                     showTitle: false,
                     wideOverride: aspect == null ? null : wide,

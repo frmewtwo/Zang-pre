@@ -6373,6 +6373,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsPosterProgress => 'Progresso de reprodução';
 
   @override
+  String get settingsPosterStatusBadge => 'Selo de status da lista';
+
+  @override
+  String get settingsPosterStatusBadgeSubtitle => 'Mostrar selos de status nos cartões da Minha lista';
+
+  @override
   String get settingsHomeBanner => 'Banner da tela inicial';
 
   @override

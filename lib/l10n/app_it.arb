@@ -2920,6 +2920,8 @@
   "settingsPosterAudioLabel": "Etichetta sottotitoli e doppiaggio",
   "settingsPosterAdultLabel": "Classificazione 18+",
   "settingsPosterProgress": "Avanzamento della visione",
+  "settingsPosterStatusBadge": "Badge di stato della lista",
+  "settingsPosterStatusBadgeSubtitle": "Mostra i badge di stato sulle schede di La mia lista",
   "settingsHomeBanner": "Banner della Home",
   "settingsNavigationStyle": "Stile di navigazione",
   "settingsGlassQuality": "Qualità dell’effetto vetro",

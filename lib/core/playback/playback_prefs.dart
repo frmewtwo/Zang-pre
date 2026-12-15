@@ -984,6 +984,9 @@ class PlaybackPrefs {
   bool get posterBehindBadge =>
       _box.get('posterBehindBadge', defaultValue: true) as bool;
 
+  bool get posterStatusBadge =>
+      _box.get('posterStatusBadge', defaultValue: true) as bool;
+
   Future<void> _setPosterBadge(String key, bool value) async {
     await _box.put(key, value);
     posterRevision.value++;
@@ -1003,6 +1006,9 @@ class PlaybackPrefs {
       _setPosterBadge('posterProgressBadge', value);
   Future<void> setPosterBehindBadge(bool value) =>
       _setPosterBadge('posterBehindBadge', value);
+
+  Future<void> setPosterStatusBadge(bool value) =>
+      _setPosterBadge('posterStatusBadge', value);
 
   Future<void> setQualityBadges(bool value) async {
     await _box.put('qualityBadges', value);
